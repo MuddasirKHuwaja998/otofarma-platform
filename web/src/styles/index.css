@@ -1,0 +1,200 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------------------
+   Otofarma design system
+   - Semantic colour tokens switch with data-mode (light/dark)
+   - Accent palettes switch with data-accent
+   - Typeface switches with data-font, spacing with data-density
+   --------------------------------------------------------------------------- */
+
+@custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
+
+:root {
+  --accent-h: 150;
+  --accent-c: 0.158;
+  /* Otofarma brand green (logo), used for the cross mark */
+  --brand-green: #008f3f;
+  --radius: 12px;
+  --ring-w: 3px;
+
+  /* Light surfaces */
+  --bg: oklch(0.982 0.004 255);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.972 0.005 255);
+  --surface-3: oklch(0.948 0.007 255);
+  --line: oklch(0.915 0.007 255);
+  --line-strong: oklch(0.86 0.009 255);
+  --fg: oklch(0.21 0.022 262);
+  --muted: oklch(0.5 0.02 262);
+  --subtle: oklch(0.64 0.016 262);
+
+  --accent: oklch(0.53 var(--accent-c) var(--accent-h));
+  --accent-hover: oklch(0.47 var(--accent-c) var(--accent-h));
+  --accent-fg: oklch(0.99 0 0);
+  --accent-text: oklch(0.48 var(--accent-c) var(--accent-h));
+  --accent-soft: oklch(0.95 calc(var(--accent-c) * 0.28) var(--accent-h));
+  --accent-soft-strong: oklch(0.9 calc(var(--accent-c) * 0.45) var(--accent-h));
+
+  --success: oklch(0.58 0.14 152);
+  --success-soft: oklch(0.95 0.04 152);
+  --warning: oklch(0.66 0.15 70);
+  --warning-soft: oklch(0.96 0.05 80);
+  --danger: oklch(0.57 0.2 25);
+  --danger-soft: oklch(0.95 0.035 25);
+
+  --shadow-color: 220 40% 12%;
+  --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.06), 0 1px 1px hsl(var(--shadow-color) / 0.04);
+  --shadow-md: 0 4px 16px -4px hsl(var(--shadow-color) / 0.1), 0 2px 4px -2px hsl(var(--shadow-color) / 0.06);
+  --shadow-lg: 0 24px 48px -12px hsl(var(--shadow-color) / 0.18), 0 8px 16px -8px hsl(var(--shadow-color) / 0.1);
+
+  --app-font: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --control-h: 2.375rem;
+  --pad-card: 1.25rem;
+  --row-y: 0.7rem;
+  color-scheme: light;
+}
+
+[data-mode='dark'] {
+  --bg: oklch(0.155 0.014 262);
+  --surface: oklch(0.192 0.015 262);
+  --surface-2: oklch(0.222 0.016 262);
+  --surface-3: oklch(0.258 0.017 262);
+  --line: oklch(0.285 0.016 262);
+  --line-strong: oklch(0.355 0.017 262);
+  --fg: oklch(0.955 0.005 262);
+  --muted: oklch(0.73 0.016 262);
+  --subtle: oklch(0.59 0.016 262);
+
+  --brand-green: #2bc46a;
+  --accent: oklch(0.66 var(--accent-c) var(--accent-h));
+  --accent-hover: oklch(0.72 var(--accent-c) var(--accent-h));
+  --accent-fg: oklch(0.16 0.02 var(--accent-h));
+  --accent-text: oklch(0.78 calc(var(--accent-c) * 0.9) var(--accent-h));
+  --accent-soft: oklch(0.27 calc(var(--accent-c) * 0.4) var(--accent-h));
+  --accent-soft-strong: oklch(0.33 calc(var(--accent-c) * 0.55) var(--accent-h));
+
+  --success: oklch(0.72 0.14 152);
+  --success-soft: oklch(0.27 0.05 152);
+  --warning: oklch(0.8 0.14 78);
+  --warning-soft: oklch(0.29 0.05 75);
+  --danger: oklch(0.7 0.17 25);
+  --danger-soft: oklch(0.28 0.06 25);
+
+  --shadow-color: 230 50% 2%;
+  --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.4);
+  --shadow-md: 0 6px 18px -6px hsl(var(--shadow-color) / 0.55);
+  --shadow-lg: 0 28px 56px -16px hsl(var(--shadow-color) / 0.7);
+  color-scheme: dark;
+}
+
+/* Accent palettes */
+[data-accent='otofarma'] { --accent-h: 150; --accent-c: 0.158; }
+[data-accent='blue'] { --accent-h: 252; --accent-c: 0.16; }
+[data-accent='teal'] { --accent-h: 192; --accent-c: 0.11; }
+[data-accent='violet'] { --accent-h: 286; --accent-c: 0.17; }
+[data-accent='rose'] { --accent-h: 12; --accent-c: 0.17; }
+[data-accent='amber'] { --accent-h: 62; --accent-c: 0.14; }
+[data-accent='graphite'] { --accent-h: 262; --accent-c: 0.025; }
+
+/* Typefaces */
+[data-font='inter'] { --app-font: 'Inter Variable', ui-sans-serif, system-ui, sans-serif; }
+[data-font='manrope'] { --app-font: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif; }
+[data-font='jakarta'] { --app-font: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif; }
+[data-font='geist'] { --app-font: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; }
+
+/* Density */
+[data-density='compact'] { --control-h: 2.125rem; --pad-card: 1rem; --row-y: 0.45rem; }
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-strong: var(--accent-soft-strong);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: var(--app-font);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --radius-card: var(--radius);
+}
+
+@theme {
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-fade-in: fade-in 0.35s ease both;
+  --animate-pop: pop 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-aurora: aurora 18s ease-in-out infinite alternate;
+  @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+  @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes aurora {
+    0% { transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1); }
+    100% { transform: translate3d(6%, 5%, 0) rotate(14deg) scale(1.12); }
+  }
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--app-font);
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--accent-soft-strong); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  * { border-color: var(--line); }
+  input, textarea, select, button { font: inherit; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+[data-motion='reduced'] *, [data-motion='reduced'] *::before, [data-motion='reduced'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@layer components {
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  .card-pad { padding: var(--pad-card); }
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 40%, var(--surface-2) 80%);
+    background-size: 800px 100%;
+    animation: var(--animate-shimmer);
+    border-radius: 8px;
+  }
+  .glass {
+    background: color-mix(in oklch, var(--surface) 78%, transparent);
+    backdrop-filter: saturate(1.6) blur(14px);
+    -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  }
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .label-caps { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--subtle); font-weight: 600; }
+  .hover-lift { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+  .hover-lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--line-strong); }
+  .accent-glow { box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 35%, transparent), 0 12px 32px -12px color-mix(in oklch, var(--accent) 55%, transparent); }
+}

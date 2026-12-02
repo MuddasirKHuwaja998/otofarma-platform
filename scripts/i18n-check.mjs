@@ -1,0 +1,225 @@
+/**
+ * Checks the web app's translations (run with `npm run i18n:check`):
+ *   1. every key used in the code exists in English and Italian (plural keys may use _one/_other),
+ *   2. every {{variable}} in a translation is passed where the key is used,
+ *   3. English and Italian define exactly the same keys, and none is empty.
+ * Dynamic keys such as t(`stage.${s}`) are expanded from the vocabularies in DYNAMIC below.
+ * Exits with code 1 on any problem.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = path.join(ROOT, 'web', 'src');
+
+// ---------------------------------------------------------------------------
+// 1. Find every t('key', { vars }) call in the web app.
+
+function walk(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) return walk(p);
+    return /\.(ts|tsx)$/.test(e.name) ? [p] : [];
+  });
+}
+
+/** From an opening bracket at `i`, return the text up to and including its matching bracket. */
+function balanced(s, i) {
+  let depth = 0;
+  let quote = null;
+  for (let j = i; j < s.length; j++) {
+    const c = s[j];
+    if (quote) {
+      if (c === '\\') j++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c;
+    else if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c) && --depth === 0) return s.slice(i, j + 1);
+  }
+  return s.slice(i);
+}
+
+/** Top-level property names of an object literal "{ a: 1, b, c: f(x) }". */
+function topKeys(obj) {
+  const body = obj.slice(1, -1);
+  const parts = [];
+  let cur = '';
+  let depth = 0;
+  let quote = null;
+  for (const c of body) {
+    if (quote) {
+      cur += c;
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c;
+    if ('([{'.includes(c)) depth++;
+    if (')]}'.includes(c)) depth--;
+    if (c === ',' && depth === 0) {
+      parts.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  parts.push(cur);
+  return parts.map((p) => p.trim().match(/^([A-Za-z_$][\w$]*)\s*(:|$)/)?.[1]).filter(Boolean);
+}
+
+const usage = new Map();
+for (const file of walk(SRC)) {
+  if (file.includes(`${path.sep}locales${path.sep}`)) continue;
+  const s = fs.readFileSync(file, 'utf8');
+  const re = /\b(?:i18n\.)?t\(\s*(['`])/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const call = balanced(s, s.indexOf('(', m.index));
+    const km = call.match(/^\(\s*(['`])((?:(?!\1).)*)\1\s*(,\s*(\{[\s\S]*\}))?/);
+    if (!km) continue;
+    const key = km[2];
+    const entry = usage.get(key) ?? { vars: new Set(), files: new Set() };
+    entry.files.add(path.relative(SRC, file));
+    if (km[4]) for (const v of topKeys(balanced(km[4], 0))) if (v !== 'defaultValue') entry.vars.add(v);
+    usage.set(key, entry);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Vocabularies for dynamic keys, read from the shared enums and the server's gate codes.
+
+const enumsSrc = fs.readFileSync(path.join(ROOT, 'shared/src/enums.ts'), 'utf8');
+const ENUMS = {};
+for (const m of enumsSrc.matchAll(/export const (\w+)\s*(?::[^=]+)?=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+const gatesSrc = fs.readFileSync(path.join(ROOT, 'server/src/modules/deals/gates.ts'), 'utf8');
+
+// Activity and notification messages: codes the server writes (msg: 'code' / kind: 'code' with params).
+const serverSrc = ['server/src/modules', 'server/src/jobs', 'server/src/db/seed.ts']
+  .flatMap((p) => {
+    const full = path.join(ROOT, p);
+    return fs.statSync(full).isDirectory() ? walk(full) : [full];
+  })
+  .map((f) => fs.readFileSync(f, 'utf8'))
+  .join('\n');
+const logCodes = [...new Set([...serverSrc.matchAll(/msg: (?:[^,{}]*\? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean))];
+// Approval decisions build their code from the status: approved / rejected, with or without a comment.
+logCodes.push('approved', 'approvedWithComment', 'rejected', 'rejectedWithComment');
+const notifCodes = [...new Set([...serverSrc.matchAll(/kind: '(\w+)',[^\n]*params:|kind: '(\w+)',\n(?:[^\n]*\n){0,5}?\s*params:/g)].map((m) => m[1] ?? m[2]))];
+
+const DYNAMIC = {
+  acquisitionType: ENUMS.ACQUISITION_TYPES,
+  activityKind: ENUMS.ACTIVITY_KINDS,
+  'appearance.accents': ['otofarma', 'blue', 'teal', 'violet', 'rose', 'amber', 'graphite'],
+  'appearance.modes': ['light', 'dark', 'system'],
+  'appearance.theme': ['light', 'dark', 'system'],
+  'approvals.empty': ['pending', 'decided', 'submitted'],
+  'approvals.tab': ['pending', 'decided', 'submitted'],
+  'auth.asidePoint': ['one', 'two', 'three'],
+  basis: ENUMS.OBLIGATION_BASIS,
+  businessType: ENUMS.BUSINESS_TYPES,
+  'centre.items': ['staff', 'hours', 'launch', 'stock'].flatMap((k) => [`${k}.title`, `${k}.body`]),
+  dealModel: ENUMS.DEAL_MODELS,
+  'deals.view': ['board', 'list'],
+  diffField: ['kind', 'title', 'validUntil', 'acquisitionType', 'percentAcquired', 'agreedPrice', 'fixedConsideration', 'payableToSellers', 'debt', 'terms', 'sites', 'obligations', 'payments', 'payFigures'],
+  'diligence.filter': ['all', 'offer', 'closing'],
+  'diligence.for': ENUMS.MILESTONES,
+  'diligence.status': ENUMS.DILIGENCE_STATUS,
+  docClass: ENUMS.DOC_CLASSES,
+  docKind: ['diligence', 'signed_agreement', 'authority', 'other', 'offer_pdf'],
+  duplicate: ENUMS.DUPLICATE_REVIEW,
+  entity: ['deal', 'offer_version', 'diligence_item', 'document', 'party', 'deal_site', 'user', 'assignment', 'invitation', 'approval_rule', 'checklist_template', 'doc_template', 'region', 'brand', 'audit'],
+  focus: ENUMS.REVIEWER_FOCUS,
+  frequency: ENUMS.FREQUENCIES,
+  gate: [...new Set([...gatesSrc.matchAll(/req\('([a-z_]+)'/g)].map((m) => m[1]))],
+  health: ['overdue', 'stale', 'awaiting_approval', 'blocking_items', 'duplicate', 'offer_expired', 'offer_expiring'],
+  obligation: ENUMS.OBLIGATION_TYPES,
+  'offer.status': ENUMS.OFFER_STATUS,
+  offerKind: ENUMS.OFFER_KINDS,
+  partyRole: ENUMS.PARTY_ROLES,
+  payFigure: ENUMS.PAY_FIGURE_KINDS,
+  paymentKind: ENUMS.PAYMENT_KINDS,
+  role: ENUMS.ROLES,
+  scope: ENUMS.SCOPE_KINDS,
+  'search.type': ['deal', 'party', 'site', 'user'],
+  settings: ['regions', 'brands'],
+  side: ['seller', 'otofarma'],
+  stage: ENUMS.STAGES,
+  treatment: ENUMS.PRICE_TREATMENT,
+  treatmentShort: ENUMS.PRICE_TREATMENT,
+  useRights: ENUMS.USE_RIGHTS,
+  'users.scopeId': ['deal', 'location'],
+  // Values arrive from the server, so their variables are not checked here.
+  log: [...new Set(logCodes)],
+  notif: notifCodes,
+  field: ['name', 'businessType', 'dealModel', 'town', 'province', 'regionId', 'brandId', 'leadSource', 'referrer', 'vatNumber', 'rationale', 'siteVisitOn', 'nextMeetingAt', 'nextActionText', 'nextActionDue', 'nextActionOwnerId', 'ownerId'],
+};
+const SERVER_VALUES = new Set(['log', 'notif', 'field']);
+
+// ---------------------------------------------------------------------------
+// 3. Compare against the locale files.
+
+const flatten = (obj, prefix = '') =>
+  Object.entries(obj).flatMap(([k, v]) => (v && typeof v === 'object' ? flatten(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v]]));
+const base = (k) => k.replace(/_(zero|one|two|few|many|other)$/, '');
+
+const load = async (name) => Object.fromEntries(flatten((await import(pathToFileURL(path.join(SRC, 'locales', `${name}.ts`)).href)).default));
+const locales = { en: await load('en'), it: await load('it') };
+const bases = Object.fromEntries(Object.entries(locales).map(([n, l]) => [n, new Set(Object.keys(l).map(base))]));
+
+const problems = [];
+const used = new Set();
+
+function check(key, vars) {
+  used.add(key);
+  const skipVars = vars === null;
+  for (const [name, loc] of Object.entries(locales)) {
+    if (!(key in loc) && !bases[name].has(key)) {
+      problems.push(`missing in ${name}: ${key}`);
+      continue;
+    }
+    for (const [k, text] of Object.entries(loc)) {
+      if (k !== key && base(k) !== key) continue;
+      for (const [, v] of String(text).matchAll(/\{\{\s*(\w+)\s*\}\}/g)) {
+        if (!skipVars && !vars.has(v)) problems.push(`${name}: "${k}" uses {{${v}}} but the code does not pass it`);
+      }
+    }
+  }
+}
+
+for (const [key, info] of usage) {
+  if (!key.includes('${')) {
+    check(key, info.vars);
+    continue;
+  }
+  // lib/messages.ts builds its keys from a scope and a namespace map; expand those to every family it can reach.
+  const families = { '${scope}.${code}': ['log', 'notif'], '${ns}.${v}': ['stage', 'partyRole', 'diligence.status', 'offerKind', 'offer.status', 'duplicate'] }[key];
+  if (families) {
+    for (const f of families) for (const v of DYNAMIC[f]) check(`${f}.${v}`, SERVER_VALUES.has(f) ? null : new Set());
+    continue;
+  }
+  const prefix = key.split('${')[0].replace(/\.$/, '');
+  const values = DYNAMIC[prefix];
+  if (!values) {
+    problems.push(`dynamic key without a vocabulary in scripts/i18n-check.mjs: ${key} (${[...info.files].join(', ')})`);
+    continue;
+  }
+  const vars = SERVER_VALUES.has(prefix) ? null : new Set(info.vars);
+  if (prefix === 'gate') vars.add('count');
+  for (const v of values) check(`${prefix}.${v}`, vars);
+}
+
+const enKeys = new Set(Object.keys(locales.en));
+const itKeys = new Set(Object.keys(locales.it));
+for (const k of enKeys) if (!itKeys.has(k)) problems.push(`only in en: ${k}`);
+for (const k of itKeys) if (!enKeys.has(k)) problems.push(`only in it: ${k}`);
+for (const [name, loc] of Object.entries(locales)) for (const [k, v] of Object.entries(loc)) if (!String(v).trim()) problems.push(`empty text in ${name}: ${k}`);
+
+const unused = [...bases.en].filter((k) => !used.has(k)).sort();
+if (unused.length) console.log(`note: ${unused.length} key(s) defined but not used: ${unused.join(', ')}`);
+
+if (problems.length) {
+  console.error(problems.join('\n'));
+  console.error(`\n${problems.length} problem(s)`);
+  process.exit(1);
+}
+console.log(`translations OK: ${usage.size} key patterns used, ${enKeys.size} strings per language`);

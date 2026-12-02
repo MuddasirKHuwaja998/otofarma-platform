@@ -1,0 +1,237 @@
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import { setAuthProblemHandler } from "./lib/api";
+import { useSession } from "./lib/session";
+import { useTheme } from "./lib/theme";
+import { InvitePage } from "./pages/auth/InvitePage";
+import { MfaPage } from "./pages/auth/MfaPage";
+import { SignInPage } from "./pages/auth/SignInPage";
+import { NotFound } from "./pages/NotFound";
+
+// Signed-in screens load on demand, so the sign-in page stays light on slow connections.
+const named = <K extends string>(
+  load: () => Promise<Record<K, ComponentType>>,
+  name: K,
+) => lazy(() => load().then((m) => ({ default: m[name] })));
+const AppShell = named(
+  () => import("./components/layout/AppShell"),
+  "AppShell",
+) as unknown as ComponentType<{ children?: ReactNode }>;
+const AccountPage = named(
+  () => import("./pages/account/AccountPage"),
+  "AccountPage",
+);
+const CentreHome = named(
+  () => import("./pages/centre/CentreHome"),
+  "CentreHome",
+);
+const ApprovalsPage = named(
+  () => import("./pages/hq/ApprovalsPage"),
+  "ApprovalsPage",
+);
+const AuditPage = named(() => import("./pages/hq/AuditPage"), "AuditPage");
+const DealPage = named(() => import("./pages/hq/DealPage"), "DealPage");
+const DealsPage = named(() => import("./pages/hq/DealsPage"), "DealsPage");
+const HqHome = named(() => import("./pages/hq/HqHome"), "HqHome");
+const OfferEditorPage = named(
+  () => import("./pages/hq/OfferEditorPage"),
+  "OfferEditorPage",
+);
+const OfferPage = named(() => import("./pages/hq/OfferPage"), "OfferPage");
+const SettingsPage = named(
+  () => import("./pages/hq/SettingsPage"),
+  "SettingsPage",
+);
+const UsersPage = named(() => import("./pages/hq/UsersPage"), "UsersPage");
+
+function hidePreloader() {
+  const el = document.getElementById("oto-preloader");
+  if (!el || el.classList.contains("is-done")) return;
+  el.classList.add("is-done");
+  setTimeout(() => el.remove(), 600);
+}
+
+/** Routes auth problems from any request (MFA required, signed out) to the right screen. */
+function AuthEvents() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  useEffect(() => {
+    setAuthProblemHandler((code) => {
+      void qc.invalidateQueries({ queryKey: ["session"] });
+      if (code === "unauthenticated") navigate("/signin");
+      else navigate("/mfa");
+    });
+  }, [navigate, qc]);
+  return null;
+}
+
+function RequireAuth({
+  panel,
+  children,
+}: {
+  panel?: "hq" | "centre";
+  children: ReactNode;
+}) {
+  const { data, isLoading } = useSession();
+  const location = useLocation();
+  const { hydrateFromServer } = useTheme();
+  const ready = !isLoading;
+  useEffect(() => {
+    if (ready) hidePreloader();
+  }, [ready]);
+  useEffect(() => {
+    if (!data?.user) return;
+    // Bring the account's appearance to this device once signed in.
+    fetch("/api/me/preferences", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => p && hydrateFromServer(p.preferences ?? {}, p.locale))
+      .catch(() => undefined);
+  }, [data?.user?.id, hydrateFromServer]);
+  if (isLoading) return null;
+  if (!data?.user)
+    return (
+      <Navigate
+        to={`/signin?next=${encodeURIComponent(location.pathname + location.search)}`}
+        replace
+      />
+    );
+  if ((data.mfa?.enabled && !data.mfa.verified) || data.mfa?.enrolmentRequired)
+    return <Navigate to="/mfa" replace />;
+  if (panel === "hq" && !data.panels?.hq)
+    return (
+      <Navigate to={data.panels?.centre ? "/centre" : "/account"} replace />
+    );
+  if (panel === "centre" && !data.panels?.centre)
+    return <Navigate to="/hq" replace />;
+  return <>{children}</>;
+}
+
+function Landing() {
+  const { data, isLoading } = useSession();
+  useEffect(() => {
+    if (!isLoading) hidePreloader();
+  }, [isLoading]);
+  if (isLoading) return null;
+  if (!data?.user) return <Navigate to="/signin" replace />;
+  return (
+    <Navigate
+      to={
+        data.panels?.hq ? "/hq" : data.panels?.centre ? "/centre" : "/account"
+      }
+      replace
+    />
+  );
+}
+
+/** Shown while the signed-in shell loads for the first time (normally a fraction of a second). */
+function ShellFallback() {
+  return (
+    <div className="grid min-h-dvh place-items-center" aria-busy="true">
+      <span className="size-8 animate-spin rounded-full border-2 border-line border-t-accent" />
+    </div>
+  );
+}
+
+function PublicPage({ children }: { children: ReactNode }) {
+  useEffect(() => hidePreloader(), []);
+  return <>{children}</>;
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AuthEvents />
+      <Suspense fallback={<ShellFallback />}>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route
+            path="/signin"
+            element={
+              <PublicPage>
+                <SignInPage />
+              </PublicPage>
+            }
+          />
+          <Route
+            path="/invite/:token"
+            element={
+              <PublicPage>
+                <InvitePage />
+              </PublicPage>
+            }
+          />
+          <Route
+            path="/mfa"
+            element={
+              <PublicPage>
+                <MfaPage />
+              </PublicPage>
+            }
+          />
+          <Route
+            path="/hq"
+            element={
+              <RequireAuth panel="hq">
+                <AppShell />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<HqHome />} />
+            <Route path="deals" element={<DealsPage />} />
+            <Route path="deals/:id" element={<DealPage />} />
+            <Route path="deals/:id/offers/new" element={<OfferEditorPage />} />
+            <Route path="offers/:id" element={<OfferPage />} />
+            <Route path="offers/:id/edit" element={<OfferEditorPage />} />
+            <Route path="approvals" element={<ApprovalsPage />} />
+            <Route path="users" element={<UsersPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="audit" element={<AuditPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+          <Route
+            path="/centre"
+            element={
+              <RequireAuth panel="centre">
+                <Suspense fallback={null}>
+                  <CentreHome />
+                </Suspense>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/account"
+            element={
+              <RequireAuth>
+                <AppShell>
+                  <AccountPage />
+                </AppShell>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <PublicPage>
+                <NotFound standalone />
+              </PublicPage>
+            }
+          />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}

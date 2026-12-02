@@ -1,0 +1,45 @@
+# Render Blueprint: one web service (API + web app) and one Postgres database, both on the free plan.
+# Deploy: Render dashboard → New → Blueprint → pick this repository → Apply.
+services:
+  - type: web
+    name: otofarma-platform
+    runtime: node
+    plan: free
+    region: frankfurt
+    # Dev dependencies (TypeScript, Vite) are needed to build, so include them explicitly.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: otofarma-db
+          property: connectionString
+      # The connection above is Render's internal address, which does not need TLS.
+      - key: DATABASE_SSL
+        value: "false"
+      - key: SESSION_SECRET
+        generateValue: true
+      # Pilot demo: show the demo accounts on the sign-in page and load fictional data on first start.
+      # Set both to "false" before real data is entered.
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_SEED
+        value: "true"
+      - key: TIME_ZONE
+        value: Europe/Rome
+      - key: MAX_UPLOAD_MB
+        value: "10"
+
+databases:
+  - name: otofarma-db
+    plan: free
+    region: frankfurt
+    databaseName: otofarma
+    user: otofarma
+    postgresMajorVersion: "16"

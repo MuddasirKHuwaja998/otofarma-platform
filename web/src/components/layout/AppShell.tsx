@@ -1,0 +1,390 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Bell,
+  Briefcase,
+  ChartColumn,
+  CheckCheck,
+  ChevronsLeft,
+  ClipboardCheck,
+  FileClock,
+  Home,
+  LayoutGrid,
+  LifeBuoy,
+  LogOut,
+  MapPin,
+  Menu as MenuIcon,
+  Monitor,
+  Moon,
+  Package,
+  Search,
+  Settings,
+  Sun,
+  UserRound,
+  Users,
+} from 'lucide-react';
+import { AnimatePresence, m as motion } from 'motion/react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { get, post } from '@/lib/api';
+import { relative } from '@/lib/format';
+import { message } from '@/lib/messages';
+import { useSession } from '@/lib/session';
+import { useTheme } from '@/lib/theme';
+import { cn } from '@/lib/utils';
+import { Button } from '../ui/button';
+import { Avatar, Kbd, Skeleton, Tooltip } from '../ui/misc';
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger } from '../ui/overlay';
+import { BrandLogo, BrandMark } from './brand';
+import { CommandPalette } from './CommandPalette';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: typeof Home;
+  permission?: string;
+  soon?: string;
+  badge?: number;
+  badgeTone?: 'danger' | 'accent';
+  end?: boolean;
+}
+
+interface HomeSummary {
+  overdue: unknown[];
+  awaiting: unknown[];
+}
+
+function useNavItems(): { main: NavItem[]; admin: NavItem[] } {
+  const { t } = useTranslation();
+  const { data: s } = useSession();
+  const can = (p?: string) => !p || !!s?.permissions?.includes(p);
+  const { data: home } = useQuery({ queryKey: ['home'], queryFn: () => get<HomeSummary>('/api/home'), refetchInterval: 60_000, enabled: !!s?.panels?.hq });
+  const main = ([
+    { to: '/hq', label: t('nav.home'), icon: Home, end: true },
+    { to: '/hq/deals', label: t('nav.deals'), icon: Briefcase, permission: 'deal.view', badge: home?.overdue.length, badgeTone: 'danger' },
+    { to: '/hq/approvals', label: t('nav.approvals'), icon: ClipboardCheck, permission: 'approvals.view', badge: home?.awaiting.length, badgeTone: 'accent' },
+    { to: '/hq/locations', label: t('nav.locations'), icon: MapPin, permission: 'location.view', soon: 'M2' },
+    { to: '/hq/requests', label: t('nav.requests'), icon: LifeBuoy, permission: 'request.queue', soon: 'M3' },
+    { to: '/hq/fulfilment', label: t('nav.fulfilment'), icon: Package, permission: 'fulfilment.manage', soon: 'M3' },
+    { to: '/hq/reports', label: t('nav.reports'), icon: ChartColumn, permission: 'reports.view', soon: 'M4' },
+  ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
+  // People with only centre roles reach their account page through the shell: home is the centre panel.
+  if (!s?.panels?.hq) main.splice(0, main.length, { to: '/centre', label: t('nav.home'), icon: Home, end: true });
+  const admin = ([
+    { to: '/hq/users', label: t('nav.users'), icon: Users, permission: 'users.manage' },
+    { to: '/hq/catalogues', label: t('nav.catalogues'), icon: LayoutGrid, permission: 'catalogue.manage', soon: 'M3' },
+    { to: '/hq/settings', label: t('nav.settings'), icon: Settings, permission: 'settings.manage' },
+    { to: '/hq/audit', label: t('nav.audit'), icon: FileClock, permission: 'audit.view' },
+  ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
+  return { main, admin };
+}
+
+function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed: boolean; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="grid gap-0.5">
+      {items.map((item) => {
+        const Icon = item.icon;
+        const content = (
+          <NavLink
+            to={item.soon ? '#' : item.to}
+            end={item.end}
+            onClick={(e) => {
+              if (item.soon) e.preventDefault();
+              else onNavigate?.();
+            }}
+            aria-disabled={item.soon ? true : undefined}
+            className={({ isActive }) =>
+              cn(
+                'group relative flex h-9 items-center gap-3 rounded-[10px] px-2.5 text-[13.5px] font-medium transition-colors',
+                isActive && !item.soon ? 'bg-accent-soft text-accent-text' : 'text-muted hover:bg-surface-2 hover:text-fg',
+                item.soon && 'cursor-not-allowed opacity-55 hover:bg-transparent hover:text-muted',
+                collapsed && 'justify-center px-0',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                {isActive && !item.soon && <motion.span layoutId="nav-active" className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-accent" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+                <Icon className="size-[18px] shrink-0" aria-hidden />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+                {!collapsed && item.soon && <span className="ml-auto rounded-md bg-surface-3 px-1.5 py-px text-[10px] font-semibold text-subtle">{item.soon}</span>}
+                {!item.soon && !!item.badge && (
+                  <span
+                    className={cn(
+                      'grid min-w-5 place-items-center rounded-full px-1.5 text-[10.5px] font-bold leading-5 tabular',
+                      collapsed ? 'absolute right-0.5 top-0.5 min-w-4 px-1 leading-4' : 'ml-auto',
+                      item.badgeTone === 'danger' ? 'bg-danger text-white' : 'bg-accent text-accent-fg',
+                    )}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </>
+            )}
+          </NavLink>
+        );
+        return (
+          <li key={item.to}>
+            {collapsed || item.soon ? (
+              <Tooltip side="right" content={item.soon ? `${item.label} · ${t('nav.soon', { m: item.soon })}` : item.label}>
+                {content}
+              </Tooltip>
+            ) : (
+              content
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Sidebar({ collapsed, onToggle, onNavigate, mobile }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void; mobile?: boolean }) {
+  const { t } = useTranslation();
+  const { main, admin } = useNavItems();
+  return (
+    <aside className={cn('flex h-full flex-col border-r border-line bg-surface transition-[width] duration-200', collapsed ? 'w-[68px]' : 'w-[248px]', mobile && 'w-[272px]')}>
+      <div className={cn('flex h-16 items-center px-4', collapsed && 'justify-center px-0')}>
+        <Link to="/hq" onClick={onNavigate} aria-label="Otofarma — Home">
+          {collapsed ? <BrandMark size={30} /> : <BrandLogo />}
+        </Link>
+      </div>
+      <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4" aria-label={t('nav.main')}>
+        <NavList items={main} collapsed={collapsed} onNavigate={onNavigate} />
+        {admin.length > 0 && (
+          <>
+            {!collapsed && <div className="label-caps mb-1.5 mt-6 px-2.5">{t('nav.administration')}</div>}
+            {collapsed && <div className="mx-3 my-4 h-px bg-line" />}
+            <NavList items={admin} collapsed={collapsed} onNavigate={onNavigate} />
+          </>
+        )}
+      </nav>
+      {onToggle && (
+        <div className={cn('border-t border-line p-3', collapsed && 'flex justify-center')}>
+          <Button variant="ghost" size={collapsed ? 'icon-sm' : 'sm'} onClick={onToggle} className={cn(!collapsed && 'w-full justify-start')} aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}>
+            <ChevronsLeft className={cn('transition-transform', collapsed && 'rotate-180')} />
+            {!collapsed && t('nav.collapse')}
+          </Button>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+  kind: string;
+  params: Record<string, string | number> | null;
+}
+
+/** Kinds whose stored body is an English sentence already covered by the translated title. */
+const BODY_IN_TITLE = new Set(['duplicate', 'hold_review', 'approval_requested']);
+
+function Notifications() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const { data } = useQuery({ queryKey: ['notifications'], queryFn: () => get<{ items: NotificationItem[]; unread: number }>('/api/notifications'), refetchInterval: 45_000 });
+  const markAll = async () => {
+    await post('/api/notifications/read', {});
+    void qc.invalidateQueries({ queryKey: ['notifications'] });
+  };
+  const openItem = async (n: NotificationItem) => {
+    if (!n.readAt) await post('/api/notifications/read', { ids: [n.id] });
+    void qc.invalidateQueries({ queryKey: ['notifications'] });
+    setOpen(false);
+    if (n.link) navigate(n.link);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={t('notifications.title')} className="relative">
+          <Bell />
+          {!!data?.unread && <span className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white tabular">{data.unread > 9 ? '9+' : data.unread}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[380px] p-0">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <p className="font-semibold">{t('notifications.title')}</p>
+          <Button variant="ghost" size="sm" onClick={markAll} disabled={!data?.unread}>
+            <CheckCheck />
+            {t('notifications.markAll')}
+          </Button>
+        </div>
+        <div className="scroll-thin max-h-[420px] overflow-y-auto p-1.5">
+          {!data?.items.length && <p className="px-4 py-10 text-center text-sm text-muted">{t('notifications.empty')}</p>}
+          {data?.items.map((n) => (
+            <button key={n.id} onClick={() => openItem(n)} className="flex w-full gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-2">
+              <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-accent')} aria-hidden />
+              <span className="grid min-w-0 gap-0.5">
+                <span className={cn('text-sm', !n.readAt && 'font-semibold')}>{message('notif', n.kind, n.params, n.title)}</span>
+                {n.body && !(n.params && BODY_IN_TITLE.has(n.kind)) && <span className="truncate text-xs text-muted">{n.body}</span>}
+                <span className="text-[11px] text-subtle">{relative(n.createdAt)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function ThemeToggle() {
+  const { t } = useTranslation();
+  const { appearance, update } = useTheme();
+  const order = ['light', 'dark', 'system'] as const;
+  const next = order[(order.indexOf(appearance.theme) + 1) % order.length]!;
+  const Icon = appearance.theme === 'light' ? Sun : appearance.theme === 'dark' ? Moon : Monitor;
+  return (
+    <Tooltip content={t(`appearance.theme.${appearance.theme}`)}>
+      <Button variant="ghost" size="icon" onClick={() => update({ theme: next })} aria-label={t('appearance.switchTheme')}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span key={appearance.theme} initial={{ rotate: -90, opacity: 0, scale: 0.6 }} animate={{ rotate: 0, opacity: 1, scale: 1 }} exit={{ rotate: 90, opacity: 0, scale: 0.6 }} transition={{ duration: 0.18 }} className="grid">
+            <Icon className="size-[18px]" />
+          </motion.span>
+        </AnimatePresence>
+      </Button>
+    </Tooltip>
+  );
+}
+
+function UserMenu() {
+  const { t } = useTranslation();
+  const { data: s } = useSession();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  if (!s?.user) return null;
+  const signOut = async () => {
+    await post('/api/auth/logout');
+    qc.clear();
+    navigate('/signin');
+  };
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <button className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1 transition-colors hover:bg-surface-2 sm:pr-3" aria-label={t('nav.account')}>
+          <Avatar name={s.user.name} size={30} />
+          <span className="hidden text-left leading-tight sm:grid">
+            <span className="text-[13px] font-semibold">{s.user.name}</span>
+            <span className="text-[11px] text-subtle">{s.roles?.map((r) => t(`role.${r}`)).join(' · ')}</span>
+          </span>
+        </button>
+      </MenuTrigger>
+      <MenuContent className="w-60">
+        <MenuLabel>{s.user.email}</MenuLabel>
+        <MenuItem onSelect={() => navigate('/account')}>
+          <UserRound />
+          {t('nav.account')}
+        </MenuItem>
+        <MenuItem onSelect={() => navigate('/account?tab=appearance')}>
+          <Sun />
+          {t('appearance.title')}
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem onSelect={signOut}>
+          <LogOut />
+          {t('auth.signOut')}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** Shown for the moment a screen's code is loading. */
+function PageFallback() {
+  return (
+    <div className="grid gap-5" aria-busy="true">
+      <Skeleton className="h-9 w-64" />
+      <Skeleton className="h-4 w-96 max-w-full" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-28 rounded-[var(--radius)]" />
+        ))}
+      </div>
+      <Skeleton className="h-72 rounded-[var(--radius)]" />
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('oto-nav') === 'collapsed');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('oto-nav', collapsed ? 'collapsed' : 'open');
+  }, [collapsed]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => setMobileOpen(false), [location.pathname]);
+
+  return (
+    <div className="flex h-full">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lg">
+        {t('nav.skip')}
+      </a>
+      <div className="hidden lg:block">
+        <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
+      </div>
+      <AnimatePresence>
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <motion.div className="absolute inset-0 bg-[oklch(0.15_0.02_262/0.45)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
+            <motion.div className="absolute inset-y-0 left-0" initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}>
+              <Sidebar collapsed={false} mobile onNavigate={() => setMobileOpen(false)} />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="glass sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line px-3 sm:px-6">
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label={t('nav.openMenu')}>
+            <MenuIcon />
+          </Button>
+          <button
+            onClick={() => setPaletteOpen(true)}
+            className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-[10px] border border-line bg-surface-2/70 px-3 text-sm text-subtle transition-colors hover:border-line-strong hover:bg-surface-2"
+          >
+            <Search className="size-4" aria-hidden />
+            <span className="flex-1 truncate text-left">{t('search.placeholder')}</span>
+            <span className="hidden items-center gap-1 sm:flex">
+              <Kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}</Kbd>
+              <Kbd>K</Kbd>
+            </span>
+          </button>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <ThemeToggle />
+            <Notifications />
+            <div className="mx-1 hidden h-6 w-px bg-line sm:block" />
+            <UserMenu />
+          </div>
+        </header>
+        <main id="main" className="scroll-thin flex-1 overflow-y-auto">
+          <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <Suspense fallback={<PageFallback />}>{children ?? <Outlet />}</Suspense>
+          </motion.div>
+        </main>
+      </div>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+    </div>
+  );
+}

@@ -1,0 +1,29 @@
+{
+  "name": "otofarma-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Otofarma acquisition and franchise platform",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "predev": "npm run build -w shared",
+    "dev": "concurrently -k -n server,web -c blue,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w shared && npm run build -w web && npm run build -w server",
+    "start": "npm run start -w server",
+    "test": "npm run build -w shared && npm run test -w shared && npm run test -w server",
+    "typecheck": "npm run build -w shared && npm run typecheck -w server && npm run typecheck -w web",
+    "i18n:check": "tsx scripts/i18n-check.mjs",
+    "db:migrate": "npm run db:migrate -w server",
+    "db:seed": "npm run db:seed -w server",
+    "docs:permissions": "tsx scripts/permission-matrix.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  }
+}

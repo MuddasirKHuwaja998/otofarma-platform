@@ -1,0 +1,577 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  bigserial,
+  boolean,
+  customType,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+/**
+ * Database schema. Conventions:
+ * - stable internal UUIDs plus separate human-readable numbers (brief section 9);
+ * - all times stored as UTC timestamptz, shown in the configured zone;
+ * - money as integer cents (bigint);
+ * - `lockVersion` columns give optimistic locking (409 when a record changed since it was opened);
+ * - who-and-when on every significant change, plus an append-only audit table.
+ */
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return 'bytea';
+  },
+});
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+const money = (name: string) => bigint(name, { mode: 'number' });
+
+// ---------------------------------------------------------------------------
+// Reference data
+
+export const regions = pgTable('regions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const brands = pgTable('brands', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// People and access
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    email: text('email').notNull(),
+    name: text('name').notNull(),
+    passwordHash: text('password_hash'),
+    locale: text('locale').notNull().default('en'),
+    preferences: jsonb('preferences').$type<Record<string, unknown>>().notNull().default({}),
+    mfaSecret: text('mfa_secret'),
+    mfaEnabled: boolean('mfa_enabled').notNull().default(false),
+    status: text('status').$type<'active' | 'disabled'>().notNull().default('active'),
+    lastLoginAt: ts('last_login_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('users_email_unique').on(sql`lower(${t.email})`)],
+);
+
+export const assignments = pgTable(
+  'assignments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+    scopeKind: text('scope_kind').notNull(),
+    scopeId: uuid('scope_id'),
+    reviewerFocus: text('reviewer_focus'),
+    validFrom: date('valid_from', { mode: 'string' }).notNull().default(sql`current_date`),
+    validTo: date('valid_to', { mode: 'string' }),
+    revokedAt: ts('revoked_at'),
+    revokedBy: uuid('revoked_by'),
+    createdBy: uuid('created_by'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('assignments_user_idx').on(t.userId)],
+);
+
+export const invitations = pgTable('invitations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: text('email').notNull(),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  role: text('role').notNull(),
+  scopeKind: text('scope_kind').notNull(),
+  scopeId: uuid('scope_id'),
+  reviewerFocus: text('reviewer_focus'),
+  validTo: date('valid_to', { mode: 'string' }),
+  expiresAt: ts('expires_at').notNull(),
+  acceptedAt: ts('accepted_at'),
+  revokedAt: ts('revoked_at'),
+  invitedBy: uuid('invited_by'),
+  userId: uuid('user_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    mfaVerified: boolean('mfa_verified').notNull().default(false),
+    activeLocationId: uuid('active_location_id'),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
+    expiresAt: ts('expires_at').notNull(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId)],
+);
+
+// ---------------------------------------------------------------------------
+// Platform: audit, idempotency, notifications
+
+export const auditEvents = pgTable(
+  'audit_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    occurredAt: ts('occurred_at').notNull().defaultNow(),
+    actorId: uuid('actor_id'),
+    action: text('action').notNull(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id'),
+    dealId: uuid('deal_id'),
+    summary: text('summary'),
+    data: jsonb('data').$type<Record<string, unknown>>(),
+    ip: text('ip'),
+    requestId: text('request_id'),
+  },
+  (t) => [index('audit_entity_idx').on(t.entityType, t.entityId), index('audit_deal_idx').on(t.dealId)],
+);
+
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    key: text('key').notNull(),
+    userId: uuid('user_id').notNull(),
+    route: text('route').notNull(),
+    statusCode: integer('status_code').notNull(),
+    response: jsonb('response'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.userId] })],
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    body: text('body'),
+    link: text('link'),
+    /** Values the web app uses to phrase the notification in the reader's language. */
+    params: jsonb('params').$type<Record<string, string | number>>(),
+    eventKey: text('event_key').notNull(),
+    readAt: ts('read_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('notifications_event_unique').on(t.userId, t.eventKey)],
+);
+
+// ---------------------------------------------------------------------------
+// Head-office configuration
+
+export const approvalRules = pgTable('approval_rules', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  appliesTo: text('applies_to').notNull().default('any'),
+  minAmountCents: money('min_amount_cents').notNull().default(0),
+  maxAmountCents: money('max_amount_cents'),
+  approverId: uuid('approver_id')
+    .notNull()
+    .references(() => users.id),
+  mandate: text('mandate'),
+  active: boolean('active').notNull().default(true),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const checklistTemplates = pgTable('checklist_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  dealModel: text('deal_model').notNull(),
+  active: boolean('active').notNull().default(true),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const checklistTemplateItems = pgTable('checklist_template_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  templateId: uuid('template_id')
+    .notNull()
+    .references(() => checklistTemplates.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  category: text('category').notNull(),
+  requiredFor: text('required_for').notNull(),
+  waivable: boolean('waivable').notNull().default(false),
+  docClass: text('doc_class').notNull().default('general'),
+  perSite: boolean('per_site').notNull().default(false),
+  sort: integer('sort').notNull().default(0),
+});
+
+export const docTemplates = pgTable('doc_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  body: text('body').notNull(),
+  version: integer('version').notNull().default(1),
+  active: boolean('active').notNull().default(true),
+  updatedBy: uuid('updated_by'),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Deals
+
+export const deals = pgTable(
+  'deals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    name: text('name').notNull(),
+    businessType: text('business_type').notNull(),
+    dealModel: text('deal_model'),
+    stage: text('stage').notNull().default('prospect'),
+    priorStage: text('prior_stage'),
+    ownerId: uuid('owner_id').references(() => users.id),
+    brandId: uuid('brand_id').references(() => brands.id),
+    regionId: uuid('region_id').references(() => regions.id),
+    town: text('town').notNull(),
+    province: text('province'),
+    leadSource: text('lead_source'),
+    referrer: text('referrer'),
+    vatNumber: text('vat_number'),
+    rationale: text('rationale'),
+    siteVisitOn: date('site_visit_on', { mode: 'string' }),
+    nextMeetingAt: ts('next_meeting_at'),
+    nextActionText: text('next_action_text'),
+    nextActionDue: ts('next_action_due'),
+    nextActionOwnerId: uuid('next_action_owner_id').references(() => users.id),
+    checklistTemplateId: uuid('checklist_template_id').references(() => checklistTemplates.id),
+    duplicateReview: text('duplicate_review').notNull().default('none'),
+    duplicateOfId: uuid('duplicate_of_id'),
+    duplicateNote: text('duplicate_note'),
+    holdReason: text('hold_reason'),
+    holdReviewOwnerId: uuid('hold_review_owner_id').references(() => users.id),
+    holdReviewOn: date('hold_review_on', { mode: 'string' }),
+    lostReason: text('lost_reason'),
+    lostDecidedOn: date('lost_decided_on', { mode: 'string' }),
+    signedOn: date('signed_on', { mode: 'string' }),
+    effectiveOn: date('effective_on', { mode: 'string' }),
+    closedAt: ts('closed_at'),
+    lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdBy: uuid('created_by'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedBy: uuid('updated_by'),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('deals_stage_idx').on(t.stage), index('deals_owner_idx').on(t.ownerId), index('deals_region_idx').on(t.regionId)],
+);
+
+export const dealParties = pgTable(
+  'deal_parties',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dealId: uuid('deal_id')
+      .notNull()
+      .references(() => deals.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+    kind: text('kind').notNull().default('person'),
+    name: text('name').notNull(),
+    vatNumber: text('vat_number'),
+    taxCode: text('tax_code'),
+    email: text('email'),
+    phone: text('phone'),
+    capacity: text('capacity'),
+    sharePercent: integer('share_percent_bp'),
+    notes: text('notes'),
+    createdBy: uuid('created_by'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('deal_parties_deal_idx').on(t.dealId)],
+);
+
+export const dealSites = pgTable(
+  'deal_sites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dealId: uuid('deal_id')
+      .notNull()
+      .references(() => deals.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    addressLine: text('address_line').notNull(),
+    city: text('city').notNull(),
+    province: text('province'),
+    postcode: text('postcode'),
+    useRights: text('use_rights'),
+    floorAreaM2: integer('floor_area_m2'),
+    availableOn: date('available_on', { mode: 'string' }),
+    accessibility: text('accessibility'),
+    equipment: text('equipment'),
+    proposedWorks: text('proposed_works'),
+    matchedLocationId: uuid('matched_location_id'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('deal_sites_deal_idx').on(t.dealId)],
+);
+
+export const dealActivities = pgTable(
+  'deal_activities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dealId: uuid('deal_id')
+      .notNull()
+      .references(() => deals.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    body: text('body').notNull(),
+    occurredAt: ts('occurred_at').notNull().defaultNow(),
+    actorId: uuid('actor_id'),
+    data: jsonb('data').$type<Record<string, unknown>>(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('deal_activities_deal_idx').on(t.dealId, t.occurredAt)],
+);
+
+export const diligenceItems = pgTable(
+  'diligence_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dealId: uuid('deal_id')
+      .notNull()
+      .references(() => deals.id, { onDelete: 'cascade' }),
+    siteId: uuid('site_id').references(() => dealSites.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    category: text('category').notNull(),
+    requiredFor: text('required_for').notNull(),
+    waivable: boolean('waivable').notNull().default(false),
+    docClass: text('doc_class').notNull().default('general'),
+    status: text('status').notNull().default('requested'),
+    ownerId: uuid('owner_id').references(() => users.id),
+    reviewerId: uuid('reviewer_id').references(() => users.id),
+    dueOn: date('due_on', { mode: 'string' }),
+    decision: text('decision'),
+    decidedBy: uuid('decided_by'),
+    decidedAt: ts('decided_at'),
+    waiverReason: text('waiver_reason'),
+    sort: integer('sort').notNull().default(0),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('diligence_deal_idx').on(t.dealId)],
+);
+
+export const documents = pgTable(
+  'documents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'cascade' }),
+    diligenceItemId: uuid('diligence_item_id').references(() => diligenceItems.id, { onDelete: 'set null' }),
+    offerVersionId: uuid('offer_version_id'),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    filename: text('filename').notNull(),
+    mime: text('mime').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    docClass: text('doc_class').notNull().default('general'),
+    version: integer('version').notNull().default(1),
+    supersedesId: uuid('supersedes_id'),
+    scanStatus: text('scan_status').notNull().default('clean'),
+    uploadedBy: uuid('uploaded_by'),
+    uploadedAt: ts('uploaded_at').notNull().defaultNow(),
+  },
+  (t) => [index('documents_deal_idx').on(t.dealId)],
+);
+
+/** Profile photos, kept apart from users so the photo is only read when it is shown. */
+export const userAvatars = pgTable('user_avatars', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  contentType: text('content_type').notNull(),
+  content: bytea('content').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const documentBlobs = pgTable('document_blobs', {
+  documentId: uuid('document_id')
+    .primaryKey()
+    .references(() => documents.id, { onDelete: 'cascade' }),
+  content: bytea('content').notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// Offers, agreements and approvals
+
+export const offerVersions = pgTable(
+  'offer_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dealId: uuid('deal_id')
+      .notNull()
+      .references(() => deals.id, { onDelete: 'cascade' }),
+    versionNo: integer('version_no').notNull(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull().default('draft'),
+    title: text('title').notNull(),
+    validUntil: date('valid_until', { mode: 'string' }),
+    currency: text('currency').notNull().default('EUR'),
+    acquisitionType: text('acquisition_type').notNull().default('none'),
+    percentAcquiredBp: integer('percent_acquired_bp'),
+    fixedConsiderationCents: money('fixed_consideration_cents').notNull().default(0),
+    payableToSellersCents: money('payable_to_sellers_cents').notNull().default(0),
+    payableTreatment: text('payable_treatment').notNull().default('included'),
+    debtAssumedCents: money('debt_assumed_cents').notNull().default(0),
+    debtTreatment: text('debt_treatment').notNull().default('included'),
+    agreedPriceCents: money('agreed_price_cents').notNull().default(0),
+    terms: text('terms'),
+    changeSummary: text('change_summary'),
+    basedOnId: uuid('based_on_id'),
+    approvalRuleId: uuid('approval_rule_id'),
+    mandate: text('mandate'),
+    designatedApproverId: uuid('designated_approver_id'),
+    submittedBy: uuid('submitted_by'),
+    submittedAt: ts('submitted_at'),
+    decidedBy: uuid('decided_by'),
+    decidedAt: ts('decided_at'),
+    decisionNote: text('decision_note'),
+    issuedBy: uuid('issued_by'),
+    issuedAt: ts('issued_at'),
+    issuedTo: jsonb('issued_to').$type<string[]>(),
+    pdfDocumentId: uuid('pdf_document_id'),
+    templateId: uuid('template_id'),
+    templateVersion: integer('template_version'),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdBy: uuid('created_by'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('offer_versions_deal_version_unique').on(t.dealId, t.versionNo)],
+);
+
+export const offerSites = pgTable(
+  'offer_sites',
+  {
+    offerVersionId: uuid('offer_version_id')
+      .notNull()
+      .references(() => offerVersions.id, { onDelete: 'cascade' }),
+    dealSiteId: uuid('deal_site_id')
+      .notNull()
+      .references(() => dealSites.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.offerVersionId, t.dealSiteId] })],
+);
+
+export const offerObligations = pgTable('offer_obligations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  offerVersionId: uuid('offer_version_id')
+    .notNull()
+    .references(() => offerVersions.id, { onDelete: 'cascade' }),
+  type: text('type').notNull(),
+  description: text('description'),
+  payer: text('payer').notNull(),
+  payee: text('payee').notNull(),
+  basis: text('basis').notNull(),
+  amountCents: money('amount_cents'),
+  percentBp: integer('percent_bp'),
+  frequency: text('frequency').notNull(),
+  startOn: date('start_on', { mode: 'string' }),
+  endOn: date('end_on', { mode: 'string' }),
+  ownerId: uuid('owner_id'),
+  sort: integer('sort').notNull().default(0),
+});
+
+export const offerPayments = pgTable('offer_payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  offerVersionId: uuid('offer_version_id')
+    .notNull()
+    .references(() => offerVersions.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  description: text('description'),
+  amountCents: money('amount_cents').notNull(),
+  dueOn: date('due_on', { mode: 'string' }),
+  milestone: text('milestone'),
+  settlementRef: text('settlement_ref'),
+  sort: integer('sort').notNull().default(0),
+});
+
+export const offerPayFigures = pgTable('offer_pay_figures', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  offerVersionId: uuid('offer_version_id')
+    .notNull()
+    .references(() => offerVersions.id, { onDelete: 'cascade' }),
+  personLabel: text('person_label').notNull(),
+  figureKind: text('figure_kind').notNull(),
+  amountCents: money('amount_cents').notNull(),
+  frequency: text('frequency').notNull().default('yearly'),
+  sort: integer('sort').notNull().default(0),
+});
+
+export const approvals = pgTable(
+  'approvals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    subjectType: text('subject_type').notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'cascade' }),
+    requestedBy: uuid('requested_by').notNull(),
+    approverId: uuid('approver_id').notNull(),
+    ruleId: uuid('rule_id'),
+    amountCents: money('amount_cents'),
+    status: text('status').notNull().default('pending'),
+    comment: text('comment'),
+    decidedAt: ts('decided_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('approvals_approver_idx').on(t.approverId, t.status)],
+);
+
+export const agreementSignatories = pgTable('agreement_signatories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  dealId: uuid('deal_id')
+    .notNull()
+    .references(() => deals.id, { onDelete: 'cascade' }),
+  offerVersionId: uuid('offer_version_id').notNull(),
+  partyId: uuid('party_id'),
+  name: text('name').notNull(),
+  capacity: text('capacity').notNull(),
+  side: text('side').notNull().default('seller'),
+  signedOn: date('signed_on', { mode: 'string' }).notNull(),
+  authorityDocumentId: uuid('authority_document_id'),
+  recordedBy: uuid('recorded_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const dealConditions = pgTable('deal_conditions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  dealId: uuid('deal_id')
+    .notNull()
+    .references(() => deals.id, { onDelete: 'cascade' }),
+  description: text('description').notNull(),
+  ownerId: uuid('owner_id').references(() => users.id),
+  dueOn: date('due_on', { mode: 'string' }),
+  mandatory: boolean('mandatory').notNull().default(true),
+  status: text('status').notNull().default('open'),
+  note: text('note'),
+  resolvedBy: uuid('resolved_by'),
+  resolvedAt: ts('resolved_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});

@@ -1,0 +1,115 @@
+import type { DocClass, Role, ReviewerFocus } from './enums.js';
+
+/**
+ * Every permission the platform checks. The server enforces these on every request
+ * (screens, search, exports, attachments, reports, notifications — brief section 1);
+ * the web app only uses them to decide what to show.
+ */
+export const PERMISSIONS = [
+  // Head-office administration
+  'users.manage',
+  'settings.manage',
+  'audit.view',
+  // Deals
+  'deal.view',
+  'deal.create',
+  'deal.edit',
+  'deal.advance',
+  'deal.hold',
+  'deal.reopen',
+  'deal.duplicate_review',
+  'deal.assign_owner',
+  'deal.restricted_view',
+  'deal.document_upload',
+  'diligence.manage',
+  'diligence.review',
+  'diligence.waive',
+  'offer.prepare',
+  'offer.submit',
+  'offer.approve',
+  'offer.issue',
+  'deal.sign',
+  'deal.close',
+  'approvals.view',
+  // Later milestones (declared now so the matrix is complete)
+  'location.view',
+  'location.manage',
+  'location.activate',
+  'catalogue.manage',
+  'request.queue',
+  'fulfilment.manage',
+  'reports.view',
+  'centre.workspace',
+  'centre.team',
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+/** Role → permissions. One place, used by server enforcement, docs and the web app. */
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  hq_admin: ['users.manage', 'settings.manage', 'audit.view', 'catalogue.manage', 'reports.view'],
+  deal_manager: [
+    'deal.view',
+    'deal.create',
+    'deal.edit',
+    'deal.advance',
+    'deal.hold',
+    'deal.restricted_view',
+    'deal.document_upload',
+    'diligence.manage',
+    'offer.prepare',
+    'offer.submit',
+    'offer.issue',
+    'deal.sign',
+    'approvals.view',
+  ],
+  hq_approver: [
+    'deal.view',
+    'deal.advance',
+    'deal.hold',
+    'deal.reopen',
+    'deal.duplicate_review',
+    'deal.assign_owner',
+    'deal.restricted_view',
+    'deal.document_upload',
+    'diligence.review',
+    'diligence.waive',
+    'offer.approve',
+    'deal.sign',
+    'deal.close',
+    'approvals.view',
+    'location.view',
+    'location.activate',
+    'reports.view',
+  ],
+  hq_reviewer: ['deal.view', 'deal.restricted_view', 'diligence.review', 'deal.document_upload'],
+  network_ops: ['location.view', 'location.manage', 'request.queue', 'reports.view'],
+  warehouse: ['fulfilment.manage'],
+  centre_manager: ['centre.workspace', 'centre.team'],
+  centre_staff: ['centre.workspace'],
+};
+
+export function roleHas(role: Role, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+/**
+ * Which document classes a role may open inside a deal it can see.
+ * Reviewers see only the restricted sections assigned to them (brief section 1).
+ */
+export function visibleDocClasses(role: Role, focus: ReviewerFocus | null): readonly DocClass[] {
+  switch (role) {
+    case 'deal_manager':
+    case 'hq_approver':
+      return ['general', 'finance', 'payroll', 'identity', 'legal'];
+    case 'hq_reviewer':
+      return focus === 'finance' ? ['general', 'finance', 'payroll'] : ['general', 'legal', 'identity'];
+    default:
+      return [];
+  }
+}
+
+/** Reviewers with a finance focus may see commercial terms; legal reviewers may not. */
+export function canSeeTerms(role: Role, focus: ReviewerFocus | null): boolean {
+  if (role === 'deal_manager' || role === 'hq_approver') return true;
+  return role === 'hq_reviewer' && focus === 'finance';
+}
