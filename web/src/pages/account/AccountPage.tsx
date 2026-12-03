@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, KeyRound, Laptop, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, Copy, ExternalLink, KeyRound, Laptop, Moon, Share2, ShieldCheck, Sun } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -9,7 +9,7 @@ import { Field, Input } from '@/components/ui/input';
 import { PhotoEditor } from '@/components/people/PhotoEditor';
 import { DefinitionList, PageHeader, Section, Skeleton } from '@/components/ui/misc';
 import { TabPanel, Tabs } from '@/components/ui/overlay';
-import { ApiError, post } from '@/lib/api';
+import { ApiError, get, post } from '@/lib/api';
 import { date } from '@/lib/format';
 import { useMeta, useSession } from '@/lib/session';
 import { ACCENTS, FONTS, useTheme, type Appearance } from '@/lib/theme';
@@ -63,6 +63,7 @@ function Profile() {
           </div>
         </div>
       </Section>
+      <MyFormLink />
       <Section title={t('account.access')} description={t('account.accessBody')}>
         <ul className="grid gap-2">
           {s.assignments?.map((a) => (
@@ -335,5 +336,56 @@ function Security() {
         </Section>
       )}
     </div>
+  );
+}
+
+/** A person's own client-form link, to send to the shops they meet (shown only when they have one). */
+function MyFormLink() {
+  const { t } = useTranslation();
+  const { data } = useQuery({ queryKey: ['my-intake-link'], queryFn: () => get<{ link: { label: string; url: string; qr: string } | null }>('/api/me/intake-link') });
+  const link = data?.link;
+  if (!link) return null;
+  return (
+    <Section title={t('account.formLink')} description={t('account.formLinkBody')}>
+      <div className="flex flex-wrap items-center gap-5">
+        <img src={link.qr} alt={link.url} className="size-28 rounded-xl border border-line bg-white p-1.5" />
+        <div className="grid min-w-0 flex-1 gap-3">
+          <code className="break-all rounded-lg bg-surface-2 px-3 py-2 text-xs">{link.url}</code>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={async () => {
+                if (navigator.share) await navigator.share({ title: 'Otofarma', text: t('account.formLinkShare'), url: link.url }).catch(() => undefined);
+                else {
+                  await navigator.clipboard.writeText(link.url);
+                  toast.success(t('common.copied'));
+                }
+              }}
+            >
+              <Share2 />
+              {t('account.formLinkSend')}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={async () => {
+                await navigator.clipboard.writeText(link.url);
+                toast.success(t('common.copied'));
+              }}
+            >
+              <Copy />
+              {t('common.copy')}
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <a href={link.url} target="_blank" rel="noreferrer">
+                <ExternalLink />
+                {t('account.formLinkOpen')}
+              </a>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Section>
   );
 }

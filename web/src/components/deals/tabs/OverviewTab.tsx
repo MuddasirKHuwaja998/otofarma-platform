@@ -1,4 +1,5 @@
 import { CalendarCheck, ListChecks, Save } from 'lucide-react';
+import { IntakeCard } from '../IntakeCard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -108,6 +109,7 @@ export function OverviewTab({ data }: { data: DealDetail }) {
 
   return (
     <div className="grid gap-5">
+      {d.leadSource === 'Modulo clienti' && <IntakeCard dealId={d.id} />}
       <Section
         title={t('deal.qualification')}
         description={t('deal.qualificationBody')}

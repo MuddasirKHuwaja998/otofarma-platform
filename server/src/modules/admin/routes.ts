@@ -396,7 +396,7 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
 
   r.put(
     '/api/admin/doc-templates/:kind',
-    { schema: { params: z.object({ kind: z.enum(OFFER_KINDS) }), body: z.object({ name: z.string().trim().min(2).max(120), body: z.string().min(20).max(20000) }) } },
+    { schema: { params: z.object({ kind: z.enum([...OFFER_KINDS, 'privacy_form']) }), body: z.object({ name: z.string().trim().min(2).max(120), body: z.string().min(20).max(20000) }) } },
     async (req) => {
       const actor = actorOf(req);
       requireGlobalPermission(actor, 'settings.manage');

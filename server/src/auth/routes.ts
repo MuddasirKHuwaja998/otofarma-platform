@@ -230,6 +230,13 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
           [user] = await tx.insert(users).values({ email: inv.email, name: inv.name, passwordHash }).returning();
         }
         const uid = user!.id;
+        // The very first person in a new installation runs it: full access, so nothing is out of reach on day one.
+        const [{ n: others }] = (await tx.select({ n: sql<number>`count(*)::int` }).from(users).where(sql`${users.id} <> ${uid}`)) as [{ n: number }];
+        if (others === 0 && inv.role === 'hq_admin') {
+          for (const role of ['hq_approver', 'deal_manager'] as const) {
+            await tx.insert(assignments).values({ userId: uid, role, scopeKind: 'all', createdBy: inv.invitedBy });
+          }
+        }
         await tx.insert(assignments).values({
           userId: uid,
           role: inv.role,

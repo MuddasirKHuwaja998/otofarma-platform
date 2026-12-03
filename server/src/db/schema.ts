@@ -401,6 +401,35 @@ export const documents = pgTable(
   (t) => [index('documents_deal_idx').on(t.dealId)],
 );
 
+/** Public client form links: a general one, and personal ones whose submissions go to a named person. */
+export const intakeLinks = pgTable('intake_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull().unique(),
+  label: text('label').notNull(),
+  ownerId: uuid('owner_id').references(() => users.id),
+  isDefault: boolean('is_default').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+  createdBy: uuid('created_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+/** What a shop owner sent through the form, kept as received together with their privacy consent. */
+export const intakeSubmissions = pgTable(
+  'intake_submissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    linkId: uuid('link_id').references(() => intakeLinks.id),
+    dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    consentAt: ts('consent_at').notNull(),
+    privacyVersion: integer('privacy_version').notNull(),
+    ipHash: text('ip_hash'),
+    userAgent: text('user_agent'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('intake_submissions_deal_idx').on(t.dealId)],
+);
+
 /** Profile photos, kept apart from users so the photo is only read when it is shown. */
 export const userAvatars = pgTable('user_avatars', {
   userId: uuid('user_id')

@@ -1,8 +1,8 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
-import { userAvatars, users } from '../../db/schema.js';
+import { intakeLinks, userAvatars, users } from '../../db/schema.js';
 import { requireGlobalPermission } from '../../lib/access.js';
 import { badRequest, notFound, unauthorized } from '../../lib/errors.js';
 import { audit } from '../../lib/platform.js';
@@ -53,7 +53,10 @@ export function registerAvatarRoutes(app: App, ctx: AppContext) {
 
   // Anyone signed in sees colleagues' photos. In demo mode the sign-in page shows them too.
   r.get('/api/users/:id/avatar', { schema: { params: z.object({ id: z.string().uuid() }) } }, async (req, reply) => {
-    if (!req.actor && !config.DEMO_MODE) throw unauthorized();
+    if (!req.actor && !config.DEMO_MODE) {
+      const [link] = await db.select({ id: intakeLinks.id }).from(intakeLinks).where(and(eq(intakeLinks.ownerId, req.params.id), eq(intakeLinks.active, true)));
+      if (!link) throw unauthorized();
+    }
     const [row] = await db.select().from(userAvatars).where(eq(userAvatars.userId, req.params.id));
     if (!row) throw notFound();
     return reply

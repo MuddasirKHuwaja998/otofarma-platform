@@ -1,5 +1,6 @@
-# Render Blueprint: one web service (API + web app) and one Postgres database, both on the free plan.
-# Deploy: Render dashboard → New → Blueprint → pick this repository → Apply.
+# Render Blueprint: the platform as one free web service (API + web app) in Frankfurt.
+# The database is a Neon Postgres project (free, no expiry) in the EU: Render asks for its address on Apply.
+# Step-by-step guide: docs/go-live.md. You can also create the same service by hand (New → Web Service).
 services:
   - type: web
     name: otofarma-platform
@@ -16,30 +17,24 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
+      # Neon connection string (the direct one, not the "pooled" one).
       - key: DATABASE_URL
-        fromDatabase:
-          name: otofarma-db
-          property: connectionString
-      # The connection above is Render's internal address, which does not need TLS.
+        sync: false
       - key: DATABASE_SSL
-        value: "false"
+        value: "true"
       - key: SESSION_SECRET
         generateValue: true
-      # Pilot demo: show the demo accounts on the sign-in page and load fictional data on first start.
-      # Set both to "false" before real data is entered.
+      # Real mode: no demo accounts, no fictional data, two-step sign-in for privileged roles.
       - key: DEMO_MODE
-        value: "true"
+        value: "false"
       - key: DEMO_SEED
-        value: "true"
+        value: "false"
+      # On the first start with no users, the log prints a one-time link to create this administrator.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_NAME
+        sync: false
       - key: TIME_ZONE
         value: Europe/Rome
       - key: MAX_UPLOAD_MB
         value: "10"
-
-databases:
-  - name: otofarma-db
-    plan: free
-    region: frankfurt
-    databaseName: otofarma
-    user: otofarma
-    postgresMajorVersion: "16"

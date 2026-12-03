@@ -26,12 +26,14 @@ import { registerAdminRoutes } from './modules/admin/routes.js';
 import { registerDealRoutes } from './modules/deals/routes.js';
 import { registerOfferRoutes } from './modules/offers/routes.js';
 import { registerAvatarRoutes } from './modules/people/avatars.js';
+import { registerIntakeRoutes } from './modules/intake/routes.js';
 import { registerWorkspaceRoutes } from './modules/workspace/routes.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** Requests allowed before MFA is completed (sign-in, MFA itself, session, sign-out). */
-const MFA_OPEN_PATHS = ['/api/auth/', '/api/me/preferences', '/api/health', '/api/meta'];
+// The public client form needs no session at all.
+const MFA_OPEN_PATHS = ['/api/auth/', '/api/me/preferences', '/api/health', '/api/meta', '/api/public/'];
 
 export async function buildApp(db: Db, config: AppConfig) {
   const app = Fastify({
@@ -146,6 +148,7 @@ export async function buildApp(db: Db, config: AppConfig) {
   registerOfferRoutes(app, ctx);
   registerWorkspaceRoutes(app, ctx);
   registerAvatarRoutes(app, ctx);
+  registerIntakeRoutes(app, ctx);
 
   // Serve the built web app with a single-page fallback.
   const webDist = path.resolve(here, '..', '..', 'web', 'dist');

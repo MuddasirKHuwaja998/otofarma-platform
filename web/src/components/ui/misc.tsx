@@ -65,14 +65,19 @@ export function Switch({ checked, onCheckedChange, label, id }: { checked: boole
   );
 }
 
-export function Checkbox({ checked, onCheckedChange, id, label }: { checked: boolean; onCheckedChange: (v: boolean) => void; id?: string; label?: string }) {
+export function Checkbox({ checked, onCheckedChange, id, label, invalid, className }: { checked: boolean; onCheckedChange: (v: boolean) => void; id?: string; label?: string; invalid?: boolean; className?: string }) {
   return (
     <CheckboxPrimitive.Root
       id={id}
       checked={checked}
       onCheckedChange={(v) => onCheckedChange(v === true)}
       aria-label={label}
-      className="grid size-[18px] shrink-0 place-items-center rounded-[5px] border border-line-strong bg-surface transition-colors data-[state=checked]:border-accent data-[state=checked]:bg-accent"
+      aria-invalid={invalid || undefined}
+      className={cn(
+        'grid size-[18px] shrink-0 place-items-center rounded-[5px] border border-line-strong bg-surface transition-colors data-[state=checked]:border-accent data-[state=checked]:bg-accent',
+        invalid && 'border-danger',
+        className,
+      )}
     >
       <CheckboxPrimitive.Indicator>
         <Check className="size-3.5 text-accent-fg" strokeWidth={3} />

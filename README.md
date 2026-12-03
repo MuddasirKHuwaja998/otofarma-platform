@@ -21,6 +21,7 @@ The platform runs on its own: it has no dependency on OtoGo or any other interna
 | Offers | Offer, letter of intent and final agreement versions with structured terms (price, ongoing obligations, payment schedule, pay terms), field-by-field differences between versions, approvals by amount band with no self-approval, PDF issued from HQ templates |
 | Signing | Executed agreement, every authorised signatory, conditions to meet before closing |
 | Administration | Users and access, approval rules, checklist templates, document templates (versioned), regions and brands, audit log |
+| Client form | A public, Italian-first form (`/modulo`) to send to the shops you meet: four short steps on any phone, privacy notice and consent, bot filtering. Each form sent becomes a new deal in Prospect with the shop, site and contact filled in, and notifies whoever owns the link. Personal links with QR codes (`/modulo/<name>`) under Settings → Client form |
 | People | Profile photos: everyone uploads and crops their own; without one, initials on a colour of their own are shown. Administrators can take a photo down |
 | Everywhere | English and Italian, light and dark themes, seven accent colours, four typefaces, compact density, reduced motion, command palette (Ctrl/⌘ K), notifications, reminders for overdue actions and expiring offers |
 
@@ -49,27 +50,27 @@ The demo data includes deals at every stage: an offer waiting for approval with 
 possible duplicate, an overdue deal, an expiring letter of intent, a signed deal with open conditions,
 a deal on hold and a lost deal.
 
-## Deploy on Render (free)
+## Go live (free, real mode)
 
-1. Push this repository to GitHub.
-2. In the Render dashboard choose **New → Blueprint**, pick the repository and click **Apply**.
-   `render.yaml` creates the web service and the Postgres database in Frankfurt and links them.
-3. Wait for the first build (about 3–4 minutes). Open the service URL: the sign-in page shows the demo accounts.
+**Step-by-step guide: [docs/go-live.md](docs/go-live.md).** In short:
 
-Migrations run automatically at start-up, and the demo data is loaded the first time the database is empty.
-Invitation links use the service's public address automatically (`RENDER_EXTERNAL_URL`); set `APP_URL` to
-override it, for example with a custom domain.
+1. Create a Postgres project on **Neon** in Frankfurt and copy its direct connection string.
+2. Deploy the repository's `Dockerfile` on a free host (Northflank or Zeabur; `render.yaml` for Render)
+   with `DEMO_MODE=false`, `DEMO_SEED=false`, `DATABASE_URL`, `DATABASE_SSL=true`, `SESSION_SECRET`,
+   `ADMIN_EMAIL`, `ADMIN_NAME` and, once known, `APP_URL`.
+3. On the first start with no users, the log prints a one-time link that creates the first administrator.
+   Everyone else is invited from **Users & access**.
 
-**Free plan limits, worth telling anyone you share the link with:**
+On every start the server adds whatever is missing on an empty database (regions, brands, checklists,
+document templates and the main client-form link), so a fresh database is ready to use. Migrations run
+automatically. Invitation and form links use `APP_URL`; on Render and Zeabur the service's public address is picked up
+automatically when `APP_URL` is not set.
 
-- The service goes to sleep after 15 minutes without visits. The next visit wakes it in about a minute.
-- The free database expires 30 days after it is created (Render allows 14 more days to upgrade before
-  deleting it). For a longer pilot, move the database to a paid plan.
-- Uploaded files are stored in the database, so they survive restarts and redeploys.
+Files are stored in the database, so they survive restarts and redeploys. The same image runs on any
+server: `docker build -t otofarma . && docker run -p 3000:3000 --env-file .env otofarma`.
 
-**Before entering real data:** set `DEMO_MODE=false` and `DEMO_SEED=false` in the service's environment,
-use a fresh database, and sign in with the account created by an invitation. With demo mode off,
-two-step sign-in becomes mandatory for privileged roles.
+**Demo instead of real mode:** set `DEMO_MODE=true` and `DEMO_SEED=true` on an empty database to get the demo
+accounts and fictional deals described above. Never mix demo data with real clients.
 
 ## Run it locally
 
@@ -125,6 +126,8 @@ waivers, signing, reminders, invitations, two-step sign-in, removal of access an
 | `SESSION_SECRET` | dev value | Required in production; Render generates it |
 | `SESSION_DAYS` | `7` | How long a sign-in lasts |
 | `APP_URL` | Render URL or `http://localhost:5173` | Public address, used in invitation links |
+| `ADMIN_EMAIL` | — | On a database with no users, print a one-time link at start-up to create this administrator |
+| `ADMIN_NAME` | `Amministratore` | Name for that first administrator |
 | `DEMO_MODE` | `false` | Demo accounts on the sign-in page; privileged roles may skip two-step enrolment |
 | `DEMO_SEED` | `false` | Load the fictional demo data when the database is empty |
 | `RUN_MIGRATIONS` | `true` | Apply database migrations at start-up |

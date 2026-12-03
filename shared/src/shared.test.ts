@@ -95,5 +95,8 @@ describe('provinces', () => {
     expect(regionForProvince(' MI ')).toBe('Lombardia');
     expect(regionForProvince('XX')).toBeNull();
     expect(Object.keys(PROVINCE_REGION)).toHaveLength(107);
+    const { PROVINCE_NAMES, ITALIAN_REGIONS } = await import('./provinces.js');
+    expect(Object.keys(PROVINCE_NAMES).sort()).toEqual(Object.keys(PROVINCE_REGION).sort());
+    expect(new Set(Object.values(PROVINCE_REGION))).toEqual(new Set(ITALIAN_REGIONS.map((r) => r.name)));
   });
 });

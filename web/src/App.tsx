@@ -57,6 +57,10 @@ const SettingsPage = named(
   "SettingsPage",
 );
 const UsersPage = named(() => import("./pages/hq/UsersPage"), "UsersPage");
+const ClientFormPage = named(
+  () => import("./pages/public/ClientFormPage"),
+  "ClientFormPage",
+);
 
 function hidePreloader() {
   const el = document.getElementById("oto-preloader");
@@ -158,6 +162,23 @@ export function App() {
       <Suspense fallback={<ShellFallback />}>
         <Routes>
           <Route path="/" element={<Landing />} />
+          {/* The public client form: no sign-in, for shop owners. */}
+          <Route
+            path="/modulo"
+            element={
+              <PublicPage>
+                <ClientFormPage />
+              </PublicPage>
+            }
+          />
+          <Route
+            path="/modulo/:slug"
+            element={
+              <PublicPage>
+                <ClientFormPage />
+              </PublicPage>
+            }
+          />
           <Route
             path="/signin"
             element={

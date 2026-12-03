@@ -91,6 +91,7 @@ for (const file of walk(SRC)) {
 const enumsSrc = fs.readFileSync(path.join(ROOT, 'shared/src/enums.ts'), 'utf8');
 const ENUMS = {};
 for (const m of enumsSrc.matchAll(/export const (\w+)\s*(?::[^=]+)?=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/intake.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 const gatesSrc = fs.readFileSync(path.join(ROOT, 'server/src/modules/deals/gates.ts'), 'utf8');
 
 // Activity and notification messages: codes the server writes (msg: 'code' / kind: 'code' with params).
@@ -129,6 +130,19 @@ const DYNAMIC = {
   duplicate: ENUMS.DUPLICATE_REVIEW,
   entity: ['deal', 'offer_version', 'diligence_item', 'document', 'party', 'deal_site', 'user', 'assignment', 'invitation', 'approval_rule', 'checklist_template', 'doc_template', 'region', 'brand', 'audit'],
   focus: ENUMS.REVIEWER_FOCUS,
+  // Client form (shared/src/intake.ts).
+  'form.bestTime': ENUMS.INTAKE_BEST_TIME,
+  'form.business': ENUMS.INTAKE_BUSINESS_TYPES,
+  'form.done': ['one', 'two', 'three'],
+  'form.error': ['required', 'choose', 'chooseOne', 'vat', 'area', 'postcode', 'phone', 'email', 'consent'],
+  'form.interest': ENUMS.INTAKE_INTERESTS.flatMap((k) => [`${k}.title`, `${k}.body`]),
+  'form.premises': ENUMS.INTAKE_PREMISES,
+  'form.role': ENUMS.INTAKE_ROLES,
+  'form.shops': ENUMS.INTAKE_SHOPS,
+  'form.staff': ENUMS.INTAKE_STAFF,
+  'form.step': ['shop', 'location', 'contact', 'interest'].flatMap((k) => [`${k}.title`, `${k}.body`, `${k}.short`]),
+  'form.timing': ENUMS.INTAKE_TIMING,
+  'form.years': ENUMS.INTAKE_YEARS,
   frequency: ENUMS.FREQUENCIES,
   gate: [...new Set([...gatesSrc.matchAll(/req\('([a-z_]+)'/g)].map((m) => m[1]))],
   health: ['overdue', 'stale', 'awaiting_approval', 'blocking_items', 'duplicate', 'offer_expired', 'offer_expiring'],
@@ -192,7 +206,9 @@ for (const [key, info] of usage) {
     continue;
   }
   // lib/messages.ts builds its keys from a scope and a namespace map; expand those to every family it can reach.
-  const families = { '${scope}.${code}': ['log', 'notif'], '${ns}.${v}': ['stage', 'partyRole', 'diligence.status', 'offerKind', 'offer.status', 'duplicate'] }[key];
+  const families = { '${scope}.${code}': ['log', 'notif'], '${ns}.${v}': ['stage', 'partyRole', 'diligence.status', 'offerKind', 'offer.status', 'duplicate'],
+    // The form's <Chips> component receives its namespace as a prop.
+    '${prefix}.${o}': ['form.years', 'form.staff', 'form.shops', 'form.premises', 'form.role', 'form.bestTime', 'form.timing'] }[key];
   if (families) {
     for (const f of families) for (const v of DYNAMIC[f]) check(`${f}.${v}`, SERVER_VALUES.has(f) ? null : new Set());
     continue;

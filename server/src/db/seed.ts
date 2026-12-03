@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 import { agreedPriceCents, type DealModel } from '@oto/shared';
 import { DEMO_PASSWORD } from '../auth/routes.js';
 import { addDays, todayIn } from '../lib/platform.js';
+import { createDealFromIntake, ensureDefaultIntakeLink } from '../modules/intake/routes.js';
 import { saveAvatar } from '../modules/people/avatars.js';
 import type { Db, Tx } from './client.js';
 import {
@@ -29,8 +30,7 @@ import {
   offerSites,
   offerVersions,
   regions,
-  users,
-} from './schema.js';
+  users, intakeLinks } from './schema.js';
 
 /** Demo photos live in server/assets/seed, next to src/ and dist/ alike. */
 const SEED_ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'seed');
@@ -134,6 +134,28 @@ This letter sets out the principal terms on which Otofarma S.p.A. intends to pro
 The parties intend to sign a final agreement by {{valid_until}}.
 
 Otofarma S.p.A.`,
+  },
+  privacy_form: {
+    name: 'Informativa privacy — modulo clienti',
+    body: `Informativa sul trattamento dei dati personali ai sensi dell'art. 13 del Regolamento (UE) 2016/679 (GDPR).
+
+# Titolare del trattamento
+Otofarma S.p.A., Viale Antonio Gramsci 17/B, 80122 Napoli (NA), P.IVA 08431301210.
+
+# Quali dati trattiamo
+I dati che ci comunichi con questo modulo: nome, cognome, ruolo, telefono ed email; i dati della tua attività (denominazione, partita IVA, indirizzo e le informazioni che scegli di indicare) e il messaggio facoltativo.
+
+# Perché li trattiamo
+Per ricontattarti e valutare insieme, su tua richiesta, una possibile collaborazione con Otofarma (cessione dell'attività, franchising o apertura di un punto Otofarma). La base giuridica è l'esecuzione di misure precontrattuali adottate su tua richiesta (art. 6, par. 1, lett. b GDPR). Non usiamo questi dati per finalità di marketing e non li cediamo a terzi.
+
+# Per quanto tempo
+Per il tempo necessario a valutare la collaborazione e comunque non oltre 24 mesi dall'ultimo contatto, salvo che ne nasca un rapporto contrattuale.
+
+# Chi può vederli
+Il personale Otofarma autorizzato e i fornitori che gestiscono per nostro conto i sistemi informatici, nominati responsabili del trattamento.
+
+# I tuoi diritti
+Puoi chiedere l'accesso ai tuoi dati, la rettifica, la cancellazione o la limitazione del trattamento, opporti al trattamento e proporre reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it). Per esercitare i tuoi diritti puoi scrivere a Otofarma S.p.A. presso la sede legale o rivolgerti al referente che ti contatterà.`,
   },
   final_agreement: {
     name: 'Final agreement — cover terms',
@@ -451,6 +473,27 @@ export async function seedDemo(db: Db, timeZone: string) {
     await version(d10.id, { versionNo: 1, kind: 'loi', status: 'approved', title: 'Letter of intent — Odiens franchise Bologna', validUntil: day(3), fixed: 0, acquisitionType: 'none' }, [s10.id], [{ type: 'franchise_fee', payer: 'Ottica Rinascimento', payee: 'Otofarma', basis: 'percent_of_revenue', percentBp: 500, frequency: 'monthly', startOn: day(45) }]);
 
     void d4;
+
+    // 11. A shop that signed up through Miko's personal client-form link.
+    await ensureDefaultIntakeLink(tx);
+    const [mikoLink] = await tx.insert(intakeLinks).values({ slug: 'miko', label: 'Miko', ownerId: U.miko, createdBy: U.admin }).returning();
+    await createDealFromIntake(
+      tx,
+      {
+        link: 'miko',
+        shop: { name: 'Centro Acustico Flegreo', businessType: 'hearing_care', vatNumber: undefined, yearsOpen: '5to10', staff: '2to5', shops: '1', floorArea: 65, premises: 'rented' },
+        location: { address: 'Via Napoli 112', postcode: '80078', town: 'Pozzuoli', province: 'NA' },
+        contact: { firstName: 'Laura', lastName: 'Russo', role: 'owner', phone: '+39 081 555 0190', email: 'laura.russo@example.test', bestTime: 'morning' },
+        interest: { options: ['franchise', 'info'], timing: 'within6m', message: 'Vorrei capire come funziona il franchising Otofarma per un centro già avviato.' },
+        consent: true,
+        privacyVersion: 1,
+        elapsedMs: 90_000,
+        locale: 'it',
+      },
+      mikoLink!,
+      { timeZone },
+    );
+
     await tx.insert(auditEvents).values({ action: 'seed.demo', entityType: 'system', summary: 'Fictional demo data loaded' });
   });
 }

@@ -30,6 +30,9 @@ const EnvSchema = z.object({
   DEMO_MODE: bool,
   /** Seed fictional demo data on first start when the database is empty. */
   DEMO_SEED: bool,
+  /** Real installations: who receives the one-time link to create the first administrator account. */
+  ADMIN_EMAIL: z.string().email().optional().or(z.literal('').transform(() => undefined)),
+  ADMIN_NAME: z.string().trim().transform((v) => v || 'Amministratore').default('Amministratore'),
   /** Run database migrations automatically at start-up. */
   RUN_MIGRATIONS: z
     .string()
@@ -43,8 +46,9 @@ const EnvSchema = z.object({
 export type AppConfig = z.infer<typeof EnvSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  // On Render the public address is provided as RENDER_EXTERNAL_URL; use it unless APP_URL is set.
-  const parsed = EnvSchema.safeParse({ ...env, APP_URL: env.APP_URL || env.RENDER_EXTERNAL_URL || undefined });
+  // Hosting platforms that publish the service's public address: use it unless APP_URL is set.
+  const platformUrl = env.RENDER_EXTERNAL_URL || env.ZEABUR_WEB_URL || (env.SPACE_HOST ? `https://${env.SPACE_HOST}` : undefined);
+  const parsed = EnvSchema.safeParse({ ...env, APP_URL: env.APP_URL || platformUrl || undefined });
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new Error(`Invalid configuration: ${issues}`);

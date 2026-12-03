@@ -65,7 +65,9 @@ describe('profile photos', () => {
     const strict = await buildApp(t.handle.db, { ...t.config, DEMO_MODE: false });
     await strict.ready();
     try {
-      expect((await client(strict).get(`/api/users/${miko.id}/avatar`)).status).toBe(401);
+      // Miko's photo is public because he has a client-form link; a colleague without one stays private.
+      const giulia = people.find((p) => p.name === 'Giulia Ferrara')!;
+      expect((await client(strict).get(`/api/users/${giulia.id}/avatar`)).status).toBe(401);
     } finally {
       await strict.close();
     }

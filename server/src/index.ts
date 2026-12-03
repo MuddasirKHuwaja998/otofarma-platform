@@ -3,6 +3,7 @@ import { buildApp } from './app.js';
 import { loadConfig, loadDotEnv } from './config.js';
 import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
+import { bootstrap } from './db/bootstrap.js';
 import { seedDemo } from './db/seed.js';
 import { users } from './db/schema.js';
 import { startReminderJob } from './jobs/reminders.js';
@@ -18,6 +19,7 @@ async function main() {
     const [{ n }] = (await db.select({ n: sql<number>`count(*)::int` }).from(users)) as [{ n: number }];
     if (n === 0) await seedDemo(db, config.TIME_ZONE);
   }
+  await bootstrap(db, config, (msg) => console.log(msg));
 
   const app = await buildApp(db, config);
   const stopJobs = startReminderJob(db, config.TIME_ZONE, (msg, err) => app.log.error({ err }, msg));

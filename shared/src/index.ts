@@ -4,3 +4,4 @@ export * from './validators.js';
 export * from './stages.js';
 export * from './money.js';
 export * from './provinces.js';
+export * from './intake.js';

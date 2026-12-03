@@ -15,7 +15,7 @@ export interface TestCtx {
 }
 
 /** Fresh database, migrations, fictional demo data and an app instance. */
-export async function setup(overrides: Partial<Record<string, string>> = {}): Promise<TestCtx> {
+export async function setup(overrides: Partial<Record<string, string>> = {}, opts: { seed?: boolean } = {}): Promise<TestCtx> {
   const config = loadConfig({ ...process.env, ...overrides });
   // Tests wipe the database they run against: refuse anything not clearly named as a test database.
   if (!/test/i.test(new URL(config.DATABASE_URL).pathname)) {
@@ -26,7 +26,7 @@ export async function setup(overrides: Partial<Record<string, string>> = {}): Pr
   await handle.db.execute(sql`drop schema if exists drizzle cascade`);
   await handle.db.execute(sql`create schema public`);
   await runMigrations(handle.db);
-  await seedDemo(handle.db, config.TIME_ZONE);
+  if (opts.seed !== false) await seedDemo(handle.db, config.TIME_ZONE);
   const app = await buildApp(handle.db, config);
   await app.ready();
   return {
