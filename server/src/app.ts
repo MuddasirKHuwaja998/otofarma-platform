@@ -113,7 +113,7 @@ export async function buildApp(db: Db, config: AppConfig) {
     if (actor.mfaEnabled && !actor.mfaVerified) {
       return reply.code(401).send({ error: { code: 'mfa_required', message: 'Enter the code from your authenticator app' } });
     }
-    if (needsMfaEnrolment(actor, config.DEMO_MODE)) {
+    if (needsMfaEnrolment(actor, config.DEMO_MODE || !config.MFA_REQUIRED)) {
       return reply.code(403).send({ error: { code: 'mfa_enrolment_required', message: 'Turn on two-step sign-in to continue' } });
     }
   });

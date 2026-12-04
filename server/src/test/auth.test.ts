@@ -120,3 +120,25 @@ describe('multifactor authentication outside demo mode', () => {
     expect((await again.get('/api/deals')).status).toBe(200);
   });
 });
+
+describe('two-step sign-in made optional for a pilot (MFA_REQUIRED=false)', () => {
+  let relaxed: TestCtx;
+  beforeAll(async () => {
+    relaxed = await setup({ DEMO_MODE: 'false', MFA_REQUIRED: 'false' });
+  });
+  afterAll(async () => relaxed.close());
+
+  it('lets privileged users in with a password, keeps it on for those who turned it on, and stays out of demo mode', async () => {
+    const marco = await login(relaxed.app, 'marco');
+    expect((await marco.get('/api/deals')).status).toBe(200);
+    const session = await marco.get('/api/auth/session');
+    expect(session.body.mfa.enrolmentRequired).toBe(false);
+    expect(session.body.demo).toBe(false);
+
+    const setupRes = await marco.post('/api/auth/mfa/setup');
+    const code = (await marco.post('/api/test/totp', { secret: setupRes.body.secret })).body.code;
+    expect((await marco.post('/api/auth/mfa/confirm', { code })).status).toBe(200);
+    const again = await login(relaxed.app, 'marco');
+    expect((await again.get('/api/deals')).body.error.code).toBe('mfa_required');
+  });
+});

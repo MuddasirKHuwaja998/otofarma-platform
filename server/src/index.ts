@@ -20,6 +20,9 @@ async function main() {
     if (n === 0) await seedDemo(db, config.TIME_ZONE);
   }
   await bootstrap(db, config, (msg) => console.log(msg));
+  if (!config.MFA_REQUIRED && !config.DEMO_MODE) {
+    console.log('Note: MFA_REQUIRED=false, so two-step sign-in is optional. Turn it back on before the platform holds sensitive deals.');
+  }
 
   const app = await buildApp(db, config);
   const stopJobs = startReminderJob(db, config.TIME_ZONE, (msg, err) => app.log.error({ err }, msg));

@@ -128,6 +128,7 @@ waivers, signing, reminders, invitations, two-step sign-in, removal of access an
 | `APP_URL` | Render URL or `http://localhost:5173` | Public address, used in invitation links |
 | `ADMIN_EMAIL` | — | On a database with no users, print a one-time link at start-up to create this administrator |
 | `ADMIN_NAME` | `Amministratore` | Name for that first administrator |
+| `MFA_REQUIRED` | `true` | Two-step sign-in for privileged roles. `false` makes it optional (pilot only); people can still turn it on under Account → Security |
 | `DEMO_MODE` | `false` | Demo accounts on the sign-in page; privileged roles may skip two-step enrolment |
 | `DEMO_SEED` | `false` | Load the fictional demo data when the database is empty |
 | `RUN_MIGRATIONS` | `true` | Apply database migrations at start-up |

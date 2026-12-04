@@ -26,7 +26,7 @@ export function needsMfaEnrolment(actor: Actor, demo: boolean): boolean {
   return actor.assignments.some((a) => PRIVILEGED_ROLES.includes(a.role));
 }
 
-export function sessionPayload(actor: Actor, demo: boolean, avatarUrl: string | null = null) {
+export function sessionPayload(actor: Actor, demo: boolean, avatarUrl: string | null = null, mfaOptional = false) {
   const permissions = PERMISSIONS.filter((p: Permission) => actor.assignments.some((a) => roleHas(a.role, p)));
   const roles = [...new Set(actor.assignments.map((a) => a.role))];
   return {
@@ -41,7 +41,7 @@ export function sessionPayload(actor: Actor, demo: boolean, avatarUrl: string | 
     mfa: {
       enabled: actor.mfaEnabled,
       verified: actor.mfaVerified,
-      enrolmentRequired: needsMfaEnrolment(actor, demo),
+      enrolmentRequired: needsMfaEnrolment(actor, demo || mfaOptional),
     },
     demo,
   };
@@ -89,7 +89,7 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
       return { user: null, demo: config.DEMO_MODE, demoAccounts, demoPassword: config.DEMO_MODE ? DEMO_PASSWORD : null };
     }
     const photo = await avatarUrls(db, [req.actor.userId]);
-    return sessionPayload(req.actor, config.DEMO_MODE, photo.get(req.actor.userId) ?? null);
+    return sessionPayload(req.actor, config.DEMO_MODE, photo.get(req.actor.userId) ?? null, !config.MFA_REQUIRED);
   });
 
   r.post(
