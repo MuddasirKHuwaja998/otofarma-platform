@@ -14,12 +14,18 @@ export function intlLocale() {
 
 export function money(cents: number | null | undefined, opts: { compact?: boolean } = {}): string {
   if (cents === null || cents === undefined) return '—';
-  return new Intl.NumberFormat(intlLocale(), {
+  const base: Intl.NumberFormatOptions = {
     style: 'currency',
     currency: 'EUR',
     notation: opts.compact ? 'compact' : 'standard',
     maximumFractionDigits: opts.compact ? 1 : cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100);
+  };
+  try {
+    // Italian leaves 4-digit amounts ungrouped by default ("3900 €"); price lists write "3.900 €".
+    return new Intl.NumberFormat(intlLocale(), { ...base, useGrouping: 'always' } as Intl.NumberFormatOptions).format(cents / 100);
+  } catch {
+    return new Intl.NumberFormat(intlLocale(), base).format(cents / 100);
+  }
 }
 
 const toDate = (v: string | Date) => (typeof v === 'string' ? (v.length === 10 ? parseISO(v) : new Date(v)) : v);

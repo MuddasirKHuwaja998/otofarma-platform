@@ -173,7 +173,9 @@ export function LinePicker({ catalogue, lines, setLines, error, showStock }: { c
     const s = q.trim().toLowerCase();
     return catalogue
       .filter((i) => (kind === 'all' || i.kind === kind) && (!s || `${i.name} ${i.code} ${t(`itemCategory.${i.category}`)}`.toLowerCase().includes(s)))
-      .slice(0, 60);
+      // Shop materials first (what shops ask for most), then the selling list; the list scrolls.
+      .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'supply' ? -1 : 1))
+      .slice(0, 300);
   }, [catalogue, q, kind, t]);
   const add = (item: CatalogueItem) => {
     if (chosen.has(item.id)) setLines(lines.map((l) => (l.item.id === item.id ? { ...l, quantity: l.quantity + 1 } : l)));

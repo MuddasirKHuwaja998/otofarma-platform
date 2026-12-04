@@ -46,6 +46,8 @@ export function CataloguePage() {
       .filter((i) => !s || `${i.name} ${i.code} ${i.description ?? ''} ${t(`itemCategory.${i.category}`)}`.toLowerCase().includes(s))
       .sort((a, b) => t(`itemCategory.${a.category}`).localeCompare(t(`itemCategory.${b.category}`)) || a.name.localeCompare(b.name));
   }, [data, q, t]);
+  /** Items of the tab in view: the ready-made list is offered while this tab is still empty. */
+  const kindTotal = kind === 'product' ? (data?.totals.products ?? 0) : (data?.totals.supplies ?? 0);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['items'] });
   const toggleActive = async (i: ListResponse['items'][number]) => {
     try {
@@ -121,10 +123,10 @@ export function CataloguePage() {
       ) : !rows.length ? (
         <EmptyState
           icon={<Tags className="size-5" />}
-          title={data?.totals.active ? t('supply.noItemsFound') : t(`catalogue.empty.${kind}`)}
-          body={data?.totals.active ? undefined : t('catalogue.emptyBody')}
+          title={kindTotal ? t('supply.noItemsFound') : t(`catalogue.empty.${kind}`)}
+          body={kindTotal ? undefined : t('catalogue.emptyBody')}
           action={
-            data?.canManage && !data.totals.active ? (
+            data?.canManage && !kindTotal ? (
               <div className="flex flex-wrap justify-center gap-2">
                 <Button variant="primary" onClick={() => setStarterOpen(true)}>
                   <Sparkles />
@@ -232,7 +234,7 @@ export function CataloguePage() {
       {edit && <ItemSheet item={edit === 'new' ? null : edit} defaultKind={kind} onClose={() => setEdit(null)} onSaved={refresh} />}
       {stockFor && <StockDialog item={stockFor} onClose={() => setStockFor(null)} onSaved={refresh} />}
       {historyFor && <MovementsSheet id={historyFor} onClose={() => setHistoryFor(null)} />}
-      {starterOpen && <StarterDialog onClose={() => setStarterOpen(false)} onDone={refresh} />}
+      {starterOpen && <StarterDialog initial={data?.totals.active ? [kind] : ['supply', 'product']} onClose={() => setStarterOpen(false)} onDone={refresh} />}
     </div>
   );
 }
@@ -442,9 +444,9 @@ function MovementsSheet({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-function StarterDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+function StarterDialog({ initial, onClose, onDone }: { initial: Kind[]; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
-  const [kinds, setKinds] = useState<Kind[]>(['supply', 'product']);
+  const [kinds, setKinds] = useState<Kind[]>(initial);
   const run = useMutation({
     mutationFn: () => post<{ added: number }>('/api/items/starter', { kinds, locale: i18n.language?.startsWith('en') ? 'en' : 'it' }),
     onSuccess: (r) => {

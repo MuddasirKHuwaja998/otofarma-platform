@@ -23,6 +23,7 @@ export const ITEM_CATEGORIES = [
   'printing',
   'cleaning',
   'display',
+  'hearing_aids',
   'hearing_accessories',
   'batteries',
   'hearing_care',

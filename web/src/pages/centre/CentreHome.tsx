@@ -230,7 +230,10 @@ export function SellingListPage() {
   const [cat, setCat] = useState('');
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (data ?? []).filter((i) => (!cat || i.category === cat) && (!s || `${i.name} ${i.code} ${i.description ?? ''}`.toLowerCase().includes(s)));
+    const rank = (c: string) => ITEM_CATEGORIES.indexOf(c as (typeof ITEM_CATEGORIES)[number]);
+    return (data ?? [])
+      .filter((i) => (!cat || i.category === cat) && (!s || `${i.name} ${i.code} ${i.description ?? ''}`.toLowerCase().includes(s)))
+      .sort((a, b) => rank(a.category) - rank(b.category) || a.name.localeCompare(b.name, 'it'));
   }, [data, q, cat]);
   const cats = ITEM_CATEGORIES.filter((c) => (data ?? []).some((i) => i.category === c));
   return (
