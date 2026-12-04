@@ -458,7 +458,10 @@ export const intakeInvites = pgTable(
     completedAt: ts('completed_at'),
     revokedAt: ts('revoked_at'),
     expiresAt: ts('expires_at').notNull(),
+    /** 'deal': the answers become a deal. 'shop': sent from Negozi, the answers also add the shop (in onboarding). */
+    target: text('target').notNull().default('deal'),
     dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'set null' }),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },

@@ -50,6 +50,13 @@
       "when": 1796391902434,
       "tag": "0006_listino_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796396393555,
+      "tag": "0007_shop_invites",
+      "breakpoints": true
     }
   ]
 }

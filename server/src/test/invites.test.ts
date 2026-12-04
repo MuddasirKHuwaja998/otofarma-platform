@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { intakeInvites } from '../db/schema.js';
+import { assignments, intakeInvites, locations, users } from '../db/schema.js';
 import { createMailer, createMemoryMailer } from '../lib/mailer.js';
 import { inviteEmail } from '../modules/intake/invites.js';
 import { client, login, setup, type Client, type TestCtx } from './helpers.js';
@@ -126,6 +126,67 @@ describe('personal form invitations', () => {
     expect((await sara.post(`/api/intake-invites/${inviteId}/revoke`)).status).toBe(404);
     const giulia = await login(t.app, 'giulia'); // national approver: sees everyone's
     expect((await giulia.get('/api/intake-invites')).body.counts.all).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('new shop invitations (from Negozi)', () => {
+  it('needs both deal and shop rights', async () => {
+    const res = await marco.post('/api/intake-invites', { firstName: 'Pia', lastName: 'Sole', email: 'pia@example.test', target: 'shop' });
+    expect(res.status).toBe(403);
+    const davide = await login(t.app, 'davide'); // manages shops, cannot create deals
+    expect((await davide.post('/api/intake-invites', { firstName: 'Pia', lastName: 'Sole', email: 'pia@example.test', target: 'shop' })).status).toBe(403);
+  });
+
+  it('adds the shop in onboarding, linked to the new deal, from what the shop typed', async () => {
+    // Like Miko on the live platform: deals and shops both.
+    const [m] = await t.handle.db.select({ id: users.id }).from(users).where(eq(users.email, 'marco@demo.otofarma.test'));
+    await t.handle.db.insert(assignments).values({ userId: m!.id, role: 'network_ops', scopeKind: 'all', validFrom: new Date(Date.now() - 86_400_000) });
+    const both = await login(t.app, 'marco');
+
+    const sent = await both.post('/api/intake-invites', { firstName: 'Pia', lastName: 'Sole', email: 'pia@example.test', target: 'shop' });
+    expect(sent.status).toBe(201);
+    expect(sent.body.invite.target).toBe('shop');
+    const token = tokenOf(sent.body.invite.url);
+    const shopAnswers = answers(token, {
+      shop: { name: 'Acustica Vomero', businessType: 'optical' },
+      location: { address: 'Via Scarlatti 10', postcode: '80129', town: 'Napoli', province: 'na' },
+      contact: { firstName: 'Pia', lastName: 'Sole', role: 'owner', phone: '+39 081 555 0101', email: 'pia@example.test' },
+    });
+    expect((await anon.post('/api/public/form', shopAnswers)).status).toBe(201);
+
+    const list = (await both.get('/api/intake-invites?target=shop')).body;
+    expect(list.invites).toHaveLength(1);
+    const done = list.invites[0];
+    expect(done.status).toBe('completed');
+    expect(done.shop).toMatchObject({ name: 'Acustica Vomero', status: 'onboarding' });
+    expect(done.deal.name).toBe('Acustica Vomero');
+    expect((await both.get('/api/intake-invites?target=deal')).body.invites.every((i: { target: string }) => i.target === 'deal')).toBe(true);
+
+    const shop = (await both.get(`/api/locations/${done.shop.id}`)).body;
+    expect(shop).toMatchObject({ name: 'Acustica Vomero', type: 'optical', status: 'onboarding', town: 'Napoli', province: 'NA', postcode: '80129', addressLine: 'Via Scarlatti 10' });
+    expect(shop.phone).toBe('+39 081 555 0101');
+    expect(shop.email).toBe('pia@example.test');
+    expect(shop.managerName).toBe('Pia Sole');
+    expect(shop.regionName).toBe('Campania');
+    expect(shop.deal.id).toBe(done.deal.id);
+    // The deal shows its shop.
+    const deal = (await both.get(`/api/deals/${done.deal.id}`)).body;
+    expect(deal.shops).toEqual([{ id: done.shop.id, code: shop.code, name: 'Acustica Vomero', status: 'onboarding' }]);
+  });
+
+  it('links a shop that is already registered instead of adding it twice', async () => {
+    const both = await login(t.app, 'marco');
+    const sent = (await both.post('/api/intake-invites', { firstName: 'Ugo', lastName: 'Riva', email: 'ugo@example.test', target: 'shop' })).body;
+    const again = answers(tokenOf(sent.invite.url), {
+      shop: { name: 'acustica vomero', businessType: 'optical' },
+      location: { address: 'Via Scarlatti 10', town: 'NAPOLI', province: 'NA' },
+      contact: { firstName: 'Ugo', lastName: 'Riva', role: 'manager', phone: '+39 081 555 0102', email: 'ugo@example.test' },
+    });
+    expect((await anon.post('/api/public/form', again)).status).toBe(201);
+    const shops = await t.handle.db.select({ id: locations.id }).from(locations).where(sql`lower(${locations.name}) = 'acustica vomero'`);
+    expect(shops).toHaveLength(1);
+    const list = (await both.get('/api/intake-invites?target=shop&status=completed')).body;
+    expect(list.invites.map((i: { shop: { id: string } }) => i.shop.id)).toEqual([shops[0]!.id, shops[0]!.id]);
   });
 });
 

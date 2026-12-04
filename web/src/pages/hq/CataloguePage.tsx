@@ -344,6 +344,10 @@ function PhotoField({ current, photo, onPick, onRemove }: { current: string | nu
   );
 }
 
+/** New items start in the most likely category; hearing aids are sold at 4% VAT, the rest of the list has VAT included. */
+const defaultCategory = (kind: Kind) => (kind === 'product' ? 'hearing_aids' : 'stationery');
+const defaultVat = (category: string) => (category === 'hearing_aids' ? 'plus_4' : 'included');
+
 function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListResponse['items'][number] | null; defaultKind: Kind; lines: string[]; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null | 'remove'>(null);
@@ -359,7 +363,7 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
   const [f, setF] = useState({
     name: item?.name ?? '',
     kind: (item?.kind ?? defaultKind) as Kind,
-    category: item?.category ?? (defaultKind === 'product' ? 'hearing_care' : 'stationery'),
+    category: item?.category ?? defaultCategory(defaultKind),
     unit: item?.unit ?? 'pz',
     code: item?.code ?? '',
     description: item?.description ?? '',
@@ -368,8 +372,18 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
     initialStock: 0,
     line: item?.line ?? '',
     formFactor: item?.formFactor ?? '',
-    vat: item ? (item.vatIncluded === true ? 'included' : item.vatIncluded === false ? `plus_${item.vatRate ?? 4}` : 'unknown') : defaultKind === 'product' ? 'included' : 'unknown',
+    vat: item ? (item.vatIncluded === true ? 'included' : item.vatIncluded === false ? `plus_${item.vatRate ?? 4}` : 'unknown') : defaultVat(defaultCategory(defaultKind)),
   });
+  // For a new item, category and VAT follow the choices above until the person picks them.
+  const [picked, setPicked] = useState({ category: !!item, vat: !!item });
+  const setKind = (kind: Kind) => {
+    const category = picked.category ? f.category : defaultCategory(kind);
+    setF({ ...f, kind, category, vat: picked.vat ? f.vat : defaultVat(category) });
+  };
+  const setCategory = (category: string) => {
+    setPicked((p) => ({ ...p, category: true }));
+    setF({ ...f, category, vat: picked.vat ? f.vat : defaultVat(category) });
+  };
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: async () => {
@@ -433,7 +447,7 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
           {() => (
             <div className="grid grid-cols-2 gap-2">
               {(['supply', 'product'] as const).map((k) => (
-                <button key={k} type="button" onClick={() => setF({ ...f, kind: k })} aria-pressed={f.kind === k} className={cn('flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors', f.kind === k ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-2')}>
+                <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={f.kind === k} className={cn('flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors', f.kind === k ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-2')}>
                   <ItemIcon kind={k} />
                   <span className="grid">
                     <span className="font-medium">{t(`itemKind.${k}`)}</span>
@@ -444,11 +458,11 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
             </div>
           )}
         </Field>
-        <Field label={t('catalogue.f.name')} required error={errors.name}>{(id) => <Input id={id} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus placeholder={f.kind === 'product' ? t('catalogue.ph.product') : t('catalogue.ph.supply')} />}</Field>
+        <Field label={t('catalogue.f.name')} required error={errors.name}>{(id) => <Input id={id} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus placeholder={f.kind !== 'product' ? t('catalogue.ph.supply') : f.category === 'hearing_aids' ? t('catalogue.ph.hearingAid') : t('catalogue.ph.product')} />}</Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('catalogue.f.category')}>
             {(id) => (
-              <Select id={id} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+              <Select id={id} value={f.category} onChange={(e) => setCategory(e.target.value)}>
                 {ITEM_CATEGORIES.map((c) => <option key={c} value={c}>{t(`itemCategory.${c}`)}</option>)}
               </Select>
             )}
@@ -467,9 +481,17 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
             <Field label={t('catalogue.f.price')} hint={t('catalogue.f.priceHint')} error={errors.salePriceCents}>
               {(id, h) => <MoneyInput id={id} aria-describedby={h} value={f.price} onChange={(v) => setF({ ...f, price: v })} />}
             </Field>
-            <Field label={t('catalogue.f.vat')} error={errors.vatRate}>
-              {(id) => (
-                <Select id={id} value={f.vat} onChange={(e) => setF({ ...f, vat: e.target.value })}>
+            <Field label={t('catalogue.f.vat')} hint={f.category === 'hearing_aids' ? t('catalogue.f.vatHintAids') : undefined} error={errors.vatRate}>
+              {(id, h) => (
+                <Select
+                  id={id}
+                  aria-describedby={h}
+                  value={f.vat}
+                  onChange={(e) => {
+                    setPicked((p) => ({ ...p, vat: true }));
+                    setF({ ...f, vat: e.target.value });
+                  }}
+                >
                   <option value="included">{t('vat.included')}</option>
                   {VAT_RATES.map((r) => (
                     <option key={r} value={`plus_${r}`}>

@@ -134,14 +134,24 @@ export function HqHome() {
           </h1>
           <p className="mt-1 text-sm text-muted">{decisions ? t('home.decisionsWaiting', { count: decisions }) : t('home.allClear')}</p>
         </div>
-        {can('deal.create') && (
-          <Button variant="primary" asChild>
-            <Link to="/hq/deals?new=1">
-              <Briefcase />
-              {t('deals.new')}
-            </Link>
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {can('location.manage') && (
+            <Button variant="secondary" asChild>
+              <Link to="/hq/locations?new=1">
+                <Store />
+                {t('location.new')}
+              </Link>
+            </Button>
+          )}
+          {can('deal.create') && (
+            <Button variant="primary" asChild>
+              <Link to="/hq/deals?new=1">
+                <Briefcase />
+                {t('deals.new')}
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

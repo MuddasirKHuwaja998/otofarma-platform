@@ -1,14 +1,16 @@
 import { randomBytes } from 'node:crypto';
+import { locationCode } from '@oto/shared';
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Db, Tx } from '../../db/client.js';
-import { deals, intakeInvites, users } from '../../db/schema.js';
+import { deals, intakeInvites, locations, users } from '../../db/schema.js';
 import { hasGlobalPermission, hasPermission, requireGlobalPermission, requirePermission, type Actor } from '../../lib/access.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { escapeHtml, type Mailer, type MailResult } from '../../lib/mailer.js';
 import { audit, notify } from '../../lib/platform.js';
 import { avatarUrls } from '../people/avatars.js';
+import { nextSeq, regionIdForProvince } from '../supplies/service.js';
 import { createDealFromIntake, currentPrivacy, type IntakeInput } from './routes.js';
 
 /** How long a personal link stays open. Sending it again starts the period over. */
@@ -187,7 +189,12 @@ export async function completeInvite(tx: Tx, token: string, input: IntakeInput, 
     via: 'invite',
   });
   const now = new Date();
-  await tx.update(intakeInvites).set({ completedAt: now, openedAt: inv.openedAt ?? now, dealId: deal.id, updatedAt: now }).where(eq(intakeInvites.id, inv.id));
+  // Sent from Negozi: the shop's own answers also add it to the shops, "in onboarding", linked to the deal.
+  const shop = inv.target === 'shop' ? await shopFromInvite(tx, inv, input, deal.id, sender?.name ?? null) : null;
+  await tx
+    .update(intakeInvites)
+    .set({ completedAt: now, openedAt: inv.openedAt ?? now, dealId: deal.id, locationId: shop?.id ?? null, updatedAt: now })
+    .where(eq(intakeInvites.id, inv.id));
   // The person who sent the link hears about it too, when they are not the deal owner.
   if (inv.createdBy && inv.createdBy !== (inv.ownerId ?? inv.createdBy)) {
     await notify(tx, inv.createdBy, {
@@ -200,6 +207,47 @@ export async function completeInvite(tx: Tx, token: string, input: IntakeInput, 
   }
   await audit(tx, null, { action: 'invite.completed', entityType: 'intake_invite', entityId: inv.id, dealId: deal.id, summary: `${inv.firstName} ${inv.lastName}` });
   return deal;
+}
+
+/**
+ * The shop a "new shop" invitation adds when it is completed. When a shop with the same name already
+ * exists in that town, it is linked instead of added twice: the person filling in the form never sees an error.
+ */
+async function shopFromInvite(tx: Tx, inv: InviteRow, input: IntakeInput, dealId: string, senderName: string | null) {
+  const [existing] = await tx
+    .select({ id: locations.id, code: locations.code, dealId: locations.dealId })
+    .from(locations)
+    .where(and(sql`lower(${locations.name}) = lower(${input.shop.name})`, sql`lower(${locations.town}) = lower(${input.location.town})`))
+    .limit(1);
+  if (existing) {
+    if (!existing.dealId) await tx.update(locations).set({ dealId, updatedAt: new Date() }).where(eq(locations.id, existing.id));
+    return { id: existing.id, code: existing.code, created: false };
+  }
+  const code = locationCode(await nextSeq(tx, 'location_code_seq'));
+  const contactName = `${input.contact.firstName} ${input.contact.lastName}`;
+  const [loc] = await tx
+    .insert(locations)
+    .values({
+      code,
+      name: input.shop.name,
+      type: input.shop.businessType,
+      status: 'onboarding',
+      addressLine: input.location.address,
+      town: input.location.town,
+      postcode: input.location.postcode ?? null,
+      province: input.location.province,
+      regionId: await regionIdForProvince(tx, input.location.province),
+      phone: input.contact.phone,
+      email: input.contact.email,
+      managerName: contactName,
+      notes: senderName ? `Dati inseriti dal negozio con il modulo inviato da ${senderName}.` : 'Dati inseriti dal negozio con il modulo.',
+      dealId,
+      createdBy: inv.createdBy,
+      statusChangedAt: new Date(),
+    })
+    .returning({ id: locations.id, code: locations.code });
+  await audit(tx, null, { action: 'location.created', entityType: 'location', entityId: loc!.id, actorId: inv.createdBy ?? undefined, dealId, summary: `${code} ${input.shop.name}`, data: { via: 'invite' } });
+  return { id: loc!.id, code, created: true };
 }
 
 // --- Head office -----------------------------------------------------------------------------------
@@ -234,6 +282,8 @@ const InviteBody = z.object({
   sendEmail: z.boolean().default(true),
   /** Send even though an open invitation to this email exists. */
   force: z.boolean().default(false),
+  /** 'shop' when sent from Negozi: the completed form also adds the shop. */
+  target: z.enum(['deal', 'shop']).default('deal'),
 });
 
 /** Everyone who can create deals may invite; the list shows one's own invitations, or all for national roles. */
@@ -258,8 +308,13 @@ export function registerInviteRoutes(app: App, ctx: AppContext) {
     const dealIds = rows.map((i) => i.dealId).filter((x): x is string => !!x);
     const people = userIds.length ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)) : [];
     const dealRows = dealIds.length ? await db.select({ id: deals.id, number: deals.number, name: deals.name }).from(deals).where(inArray(deals.id, dealIds)) : [];
+    const shopIds = rows.map((i) => i.locationId).filter((x): x is string => !!x);
+    const shopRows = shopIds.length
+      ? await db.select({ id: locations.id, code: locations.code, name: locations.name, status: locations.status }).from(locations).where(inArray(locations.id, shopIds))
+      : [];
     const names = new Map(people.map((p) => [p.id, p.name]));
     const dealMap = new Map(dealRows.map((d) => [d.id, d]));
+    const shopMap = new Map(shopRows.map((l) => [l.id, l]));
     const now = new Date();
     return rows.map(({ token, ...i }) => ({
       ...i,
@@ -268,6 +323,7 @@ export function registerInviteRoutes(app: App, ctx: AppContext) {
       ownerName: i.ownerId ? (names.get(i.ownerId) ?? null) : null,
       createdByName: i.createdBy ? (names.get(i.createdBy) ?? null) : null,
       deal: i.dealId ? (dealMap.get(i.dealId) ?? null) : null,
+      shop: i.locationId ? (shopMap.get(i.locationId) ?? null) : null,
     }));
   }
 
@@ -296,12 +352,21 @@ export function registerInviteRoutes(app: App, ctx: AppContext) {
 
   r.get(
     '/api/intake-invites',
-    { schema: { querystring: z.object({ q: z.string().trim().max(100).optional(), status: z.enum(['open', 'completed', 'closed', 'all']).default('all') }) } },
+    {
+      schema: {
+        querystring: z.object({
+          q: z.string().trim().max(100).optional(),
+          status: z.enum(['open', 'completed', 'closed', 'all']).default('all'),
+          target: z.enum(['deal', 'shop']).optional(),
+        }),
+      },
+    },
     async (req) => {
       const actor = actorOf(req);
       if (!hasPermission(actor, 'deal.create') && !canSeeAll(actor)) throw forbidden();
       const conds = [];
       if (!canSeeAll(actor)) conds.push(or(eq(intakeInvites.createdBy, actor.userId), eq(intakeInvites.ownerId, actor.userId))!);
+      if (req.query.target) conds.push(eq(intakeInvites.target, req.query.target));
       if (req.query.q) {
         const like = `%${req.query.q}%`;
         conds.push(or(ilike(intakeInvites.firstName, like), ilike(intakeInvites.lastName, like), ilike(intakeInvites.email, like), ilike(intakeInvites.company, like))!);
@@ -328,6 +393,7 @@ export function registerInviteRoutes(app: App, ctx: AppContext) {
     const actor = actorOf(req);
     requirePermission(actor, 'deal.create');
     const b = req.body;
+    if (b.target === 'shop') requirePermission(actor, 'location.manage');
     const ownerId = b.ownerId ?? actor.userId;
     if (ownerId !== actor.userId) {
       if (!hasPermission(actor, 'deal.assign_owner')) throw forbidden('You can only send invitations in your own name');
@@ -356,6 +422,7 @@ export function registerInviteRoutes(app: App, ctx: AppContext) {
         locale: b.locale,
         ownerId,
         createdBy: actor.userId,
+        target: b.target,
         expiresAt: addDaysTo(now, INVITE_DAYS),
       })
       .returning();
@@ -366,7 +433,7 @@ export function registerInviteRoutes(app: App, ctx: AppContext) {
       const [updated] = await db.update(intakeInvites).set({ ...emailPatch(mail, now), updatedAt: now }).where(eq(intakeInvites.id, inv.id)).returning();
       inv = updated!;
     }
-    await audit(db, actor, { action: 'invite.created', entityType: 'intake_invite', entityId: inv.id, summary: `${inv.firstName} ${inv.lastName}`, data: { email: mail.status } });
+    await audit(db, actor, { action: 'invite.created', entityType: 'intake_invite', entityId: inv.id, summary: `${inv.firstName} ${inv.lastName}`, data: { email: mail.status, target: inv.target } });
     const [view] = await present([inv]);
     return reply.code(201).send({ invite: view, mail: { status: mail.status, error: mail.status === 'failed' ? mail.error : null, configured: mailer.configured } });
   });

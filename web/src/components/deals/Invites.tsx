@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CalendarPlus, CheckCircle2, Copy, ExternalLink, Info, Mail, MailCheck, MailWarning, MessageCircle, MoreHorizontal, RefreshCw, Search, Send, UserPlus } from 'lucide-react';
+import { Ban, CalendarPlus, CheckCircle2, ChevronDown, Copy, ExternalLink, Info, Mail, MailCheck, MailWarning, MessageCircle, MoreHorizontal, PenLine, RefreshCw, Search, Send, Store, UserPlus } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +39,11 @@ export interface Invite {
   ownerName: string | null;
   createdByName: string | null;
   deal: { id: string; number: string; name: string } | null;
+  /** 'shop' when sent from Negozi: the completed form also adds the shop. */
+  target: InviteTarget;
+  shop: { id: string; code: string; name: string; status: string } | null;
 }
+export type InviteTarget = 'deal' | 'shop';
 interface MailInfo {
   status: 'sent' | 'not_configured' | 'failed';
   error: string | null;
@@ -82,10 +86,11 @@ function useShare() {
   };
 }
 
-export function useInvites(status: 'open' | 'completed' | 'closed' | 'all' = 'all', q = '', enabled = true) {
+export function useInvites(status: 'open' | 'completed' | 'closed' | 'all' = 'all', q = '', enabled = true, target?: InviteTarget) {
   return useQuery({
-    queryKey: ['intake-invites', status, q],
-    queryFn: () => get<{ invites: Invite[]; counts: { open: number; completed: number; all: number }; mail: { configured: boolean; from: string | null } }>(`/api/intake-invites${qs({ status, q: q || undefined })}`),
+    queryKey: ['intake-invites', status, q, target ?? 'any'],
+    queryFn: () =>
+      get<{ invites: Invite[]; counts: { open: number; completed: number; all: number }; mail: { configured: boolean; from: string | null } }>(`/api/intake-invites${qs({ status, q: q || undefined, target })}`),
     enabled,
     placeholderData: (p) => p,
   });
@@ -96,8 +101,13 @@ export function useInvites(status: 'open' | 'completed' | 'closed' | 'all' = 'al
 
 const empty = { firstName: '', lastName: '', email: '', phone: '', company: '', message: '', locale: 'it' as 'it' | 'en', ownerId: '', sendEmail: true };
 
-export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Invite someone to fill in the client form on their own: name, surname and email are enough.
+ * From Negozi (target "shop") the completed form also adds the shop; `onManual` offers typing it in by hand instead.
+ */
+export function InviteDialog({ open, onClose, target = 'deal', onManual }: { open: boolean; onClose: () => void; target?: InviteTarget; onManual?: () => void }) {
   const { t } = useTranslation();
+  const shop = target === 'shop';
   const qc = useQueryClient();
   const { data: session } = useSession();
   const { data: meta } = useMeta();
@@ -107,6 +117,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [existing, setExisting] = useState<string | null>(null);
   const [result, setResult] = useState<{ invite: Invite; mail: MailInfo } | null>(null);
+  const [more, setMore] = useState(false);
   const share = useShare();
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((p) => ({ ...p, [k]: v }));
@@ -127,6 +138,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
         ownerId: f.ownerId || undefined,
         sendEmail: emailOn,
         force,
+        target,
       }),
     onSuccess: (r) => {
       setResult(r);
@@ -140,6 +152,8 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
       }
       if (e instanceof ApiError) {
         setErrors(e.fields ?? {});
+        // A problem in an optional field: show it.
+        if (e.fields && Object.keys(e.fields).some((k) => !['firstName', 'lastName', 'email'].includes(k))) setMore(true);
         if (!e.fields) toast.error(e.message);
       }
     },
@@ -153,11 +167,15 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : t('errors.generic')),
   });
-  const close = () => {
+  const reset = () => {
     setF(empty);
     setErrors({});
     setExisting(null);
     setResult(null);
+    setMore(false);
+  };
+  const close = () => {
+    reset();
     onClose();
   };
   const valid = f.firstName.trim() && f.lastName.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
@@ -168,14 +186,14 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
       open={open}
       onOpenChange={(o) => !o && close()}
       size="lg"
-      title={result ? (result.mail.status === 'sent' ? t('invites.doneSentTitle') : t('invites.doneLinkTitle')) : t('invites.title')}
-      description={result ? undefined : t('invites.subtitle')}
+      title={result ? (result.mail.status === 'sent' ? t('invites.doneSentTitle') : t('invites.doneLinkTitle')) : shop ? t('invites.shopTitle') : t('invites.title')}
+      description={result ? undefined : shop ? t('invites.shopSubtitle') : t('invites.subtitle')}
       footer={
         result ? (
           <>
-            <Button variant="ghost" onClick={() => (setResult(null), setF(empty))}>
-              <UserPlus />
-              {t('invites.another')}
+            <Button variant="ghost" onClick={reset}>
+              {shop ? <Store /> : <UserPlus />}
+              {shop ? t('invites.anotherShop') : t('invites.another')}
             </Button>
             <Button variant="primary" onClick={close}>
               {t('common.done')}
@@ -195,9 +213,10 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
       }
     >
       {result ? (
-        <InviteResult result={result} share={share} />
+        <InviteResult result={result} share={share} shop={shop} />
       ) : (
         <div className="grid gap-4">
+          {shop && <ShopSteps />}
           {mail && !mail.configured && (
             <div className="flex gap-3 rounded-xl border border-line bg-surface-2 p-3 text-sm">
               <Info className="mt-0.5 size-4 shrink-0 text-accent-text" />
@@ -231,58 +250,108 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
               </div>
             </motion.div>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('invites.f.phone')} hint={t('invites.f.phoneHint')} error={errors.phone}>
-              {(id, h) => <Input id={id} aria-describedby={h} type="tel" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+39 333 123 4567" autoComplete="off" />}
-            </Field>
-            <Field label={t('invites.f.company')} hint={t('invites.f.companyHint')}>
-              {(id, h) => <Input id={id} aria-describedby={h} value={f.company} onChange={(e) => set('company', e.target.value)} autoComplete="off" />}
-            </Field>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('invites.f.language')}>
-              {() => (
-                <div className="flex rounded-[10px] border border-line bg-surface p-0.5" role="radiogroup">
-                  {(['it', 'en'] as const).map((l) => (
-                    <button key={l} type="button" role="radio" aria-checked={f.locale === l} onClick={() => set('locale', l)} className={cn('h-8 flex-1 rounded-lg text-[13px] font-medium transition-colors', f.locale === l ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}>
-                      {t(`invites.lang.${l}`)}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </Field>
-            {canAssign && (
-              <Field label={t('invites.f.owner')} hint={t('invites.f.ownerHint')}>
-                {(id, h) => (
-                  <Select id={id} aria-describedby={h} value={f.ownerId} onChange={(e) => set('ownerId', e.target.value)}>
-                    <option value="">{t('invites.f.ownerMe')}</option>
-                    {meta?.people
-                      .filter((p) => p.id !== session?.user?.id && (p.roles.includes('deal_manager') || p.roles.includes('hq_admin')))
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
+          <button
+            type="button"
+            onClick={() => setMore((o) => !o)}
+            aria-expanded={more}
+            className="flex w-fit items-center gap-1.5 text-sm font-medium text-accent-text hover:underline"
+          >
+            <ChevronDown className={cn('size-4 transition-transform', more && 'rotate-180')} />
+            {more ? t('invites.lessOptions') : t('invites.moreOptions')}
+          </button>
+          {more && (
+            <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t('invites.f.phone')} hint={t('invites.f.phoneHint')} error={errors.phone}>
+                  {(id, h) => <Input id={id} aria-describedby={h} type="tel" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+39 333 123 4567" autoComplete="off" />}
+                </Field>
+                <Field label={t('invites.f.company')} hint={t('invites.f.companyHint')}>
+                  {(id, h) => <Input id={id} aria-describedby={h} value={f.company} onChange={(e) => set('company', e.target.value)} autoComplete="off" />}
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t('invites.f.language')}>
+                  {() => (
+                    <div className="flex rounded-[10px] border border-line bg-surface p-0.5" role="radiogroup">
+                      {(['it', 'en'] as const).map((l) => (
+                        <button key={l} type="button" role="radio" aria-checked={f.locale === l} onClick={() => set('locale', l)} className={cn('h-8 flex-1 rounded-lg text-[13px] font-medium transition-colors', f.locale === l ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}>
+                          {t(`invites.lang.${l}`)}
+                        </button>
                       ))}
-                  </Select>
+                    </div>
+                  )}
+                </Field>
+                {canAssign && (
+                  <Field label={t('invites.f.owner')} hint={t('invites.f.ownerHint')}>
+                    {(id, h) => (
+                      <Select id={id} aria-describedby={h} value={f.ownerId} onChange={(e) => set('ownerId', e.target.value)}>
+                        <option value="">{t('invites.f.ownerMe')}</option>
+                        {meta?.people
+                          .filter((p) => p.id !== session?.user?.id && (p.roles.includes('deal_manager') || p.roles.includes('hq_admin')))
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                      </Select>
+                    )}
+                  </Field>
                 )}
+              </div>
+              <Field label={t('invites.f.message')} hint={t('invites.f.messageHint')} error={errors.message}>
+                {(id, h) => <Textarea id={id} aria-describedby={h} rows={3} value={f.message} onChange={(e) => set('message', e.target.value)} placeholder={defaultMessage} />}
               </Field>
-            )}
-          </div>
-          <Field label={t('invites.f.message')} hint={t('invites.f.messageHint')} error={errors.message}>
-            {(id, h) => <Textarea id={id} aria-describedby={h} rows={3} value={f.message} onChange={(e) => set('message', e.target.value)} placeholder={defaultMessage} />}
-          </Field>
-          {mail?.configured && (
-            <label className="flex items-center gap-2.5 text-sm">
-              <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={f.sendEmail} onChange={(e) => set('sendEmail', e.target.checked)} />
-              <span>
-                {t('invites.f.sendEmail')} <span className="text-muted">({t('invites.from', { from: mail.from })})</span>
-              </span>
-            </label>
+              {mail?.configured && (
+                <label className="flex items-center gap-2.5 text-sm">
+                  <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={f.sendEmail} onChange={(e) => set('sendEmail', e.target.checked)} />
+                  <span>{t('invites.f.sendEmail')}</span>
+                </label>
+              )}
+              <EmailPreview locale={f.locale} firstName={f.firstName} lastName={f.lastName} message={f.message.trim() || defaultMessage} sender={session?.user?.name ?? ''} />
+            </motion.div>
           )}
-          <EmailPreview locale={f.locale} firstName={f.firstName} lastName={f.lastName} message={f.message.trim() || defaultMessage} sender={session?.user?.name ?? ''} />
+          {emailOn && mail?.from && (
+            <p className="flex items-center gap-2 text-xs text-muted">
+              <Mail className="size-3.5 shrink-0" />
+              {t('invites.from', { from: mail.from })}
+            </p>
+          )}
+          {shop && onManual && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-sm">
+              <span className="text-muted">{t('invites.manualQuestion')}</span>
+              <Button size="sm" variant="ghost" onClick={() => (reset(), onManual())}>
+                <PenLine />
+                {t('invites.manual')}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** Three steps, so it is clear what happens after pressing Send. */
+function ShopSteps() {
+  const { t } = useTranslation();
+  const steps = [
+    [Send, t('invites.shopStep1')],
+    [PenLine, t('invites.shopStep2')],
+    [Store, t('invites.shopStep3')],
+  ] as const;
+  return (
+    <ol className="grid gap-2 rounded-xl border border-line bg-surface-2 p-3 sm:grid-cols-3">
+      {steps.map(([Icon, text], i) => (
+        <li key={i} className="flex items-start gap-2.5 text-[13px] leading-snug">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text">
+            <Icon className="size-3.5" />
+          </span>
+          <span className="pt-1 text-muted">
+            <span className="font-semibold text-fg">{i + 1}.</span> {text}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -329,7 +398,7 @@ function EmailPreview({ locale, firstName, lastName, message, sender }: { locale
   );
 }
 
-function InviteResult({ result, share }: { result: { invite: Invite; mail: MailInfo }; share: ReturnType<typeof useShare> }) {
+function InviteResult({ result, share, shop }: { result: { invite: Invite; mail: MailInfo }; share: ReturnType<typeof useShare>; shop: boolean }) {
   const { t } = useTranslation();
   const { invite, mail } = result;
   const sent = mail.status === 'sent';
@@ -369,7 +438,7 @@ function InviteResult({ result, share }: { result: { invite: Invite; mail: MailI
           {t('invites.ownEmail')}
         </Button>
       </div>
-      <p className="text-xs text-muted">{t('invites.whatHappensNext')}</p>
+      <p className="text-xs text-muted">{shop ? t('invites.whatHappensNextShop') : t('invites.whatHappensNext')}</p>
     </div>
   );
 }
@@ -377,14 +446,15 @@ function InviteResult({ result, share }: { result: { invite: Invite; mail: MailI
 // ------------------------------------------------------------------------------------------------
 // Sent invitations
 
-export function InvitesSheet({ open, onClose, onNew }: { open: boolean; onClose: () => void; onNew: () => void }) {
+export function InvitesSheet({ open, onClose, onNew, target }: { open: boolean; onClose: () => void; onNew: () => void; target?: InviteTarget }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const confirm = useConfirm();
   const share = useShare();
   const [status, setStatus] = useState<'open' | 'completed' | 'all'>('open');
   const [q, setQ] = useState('');
-  const { data, isLoading } = useInvites(status, q.trim(), open);
+  const { data, isLoading } = useInvites(status, q.trim(), open, target);
+  const shopList = target === 'shop';
   const refresh = () => void qc.invalidateQueries({ queryKey: ['intake-invites'] });
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -410,12 +480,12 @@ export function InvitesSheet({ open, onClose, onNew }: { open: boolean; onClose:
       open={open}
       onOpenChange={(o) => !o && onClose()}
       width={680}
-      title={t('invites.listTitle')}
-      description={t('invites.listSubtitle')}
+      title={shopList ? t('invites.shopListTitle') : t('invites.listTitle')}
+      description={shopList ? t('invites.shopListSubtitle') : t('invites.listSubtitle')}
       footer={
         <Button variant="primary" onClick={onNew}>
-          <Send />
-          {t('invites.new')}
+          {shopList ? <Store /> : <Send />}
+          {shopList ? t('invites.newShop') : t('invites.new')}
         </Button>
       }
     >
@@ -461,11 +531,27 @@ export function InvitesSheet({ open, onClose, onNew }: { open: boolean; onClose:
                   </span>
                   <Timeline inv={inv} />
                   {inv.status === 'failed' && inv.emailError && <span className="text-xs text-danger">{inv.emailError}</span>}
-                  {inv.deal && (
-                    <Link to={`/hq/deals/${inv.deal.id}`} onClick={onClose} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-lg bg-success-soft px-2.5 py-1 text-xs font-semibold text-success hover:underline">
-                      <CheckCircle2 className="size-3.5" />
-                      {inv.deal.number} · {inv.deal.name}
-                    </Link>
+                  {(inv.deal || inv.shop) && (
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {inv.shop && (
+                        <Link to={`/hq/locations/${inv.shop.id}`} onClick={onClose} className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-success-soft px-2.5 py-1 text-xs font-semibold text-success hover:underline">
+                          <Store className="size-3.5" />
+                          {inv.shop.code} · {inv.shop.name}
+                        </Link>
+                      )}
+                      {inv.deal && (
+                        <Link to={`/hq/deals/${inv.deal.id}`} onClick={onClose} className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-success-soft px-2.5 py-1 text-xs font-semibold text-success hover:underline">
+                          <CheckCircle2 className="size-3.5" />
+                          {inv.deal.number} · {inv.deal.name}
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                  {!inv.shop && inv.target === 'shop' && inv.status !== 'completed' && (
+                    <span className="inline-flex w-fit items-center gap-1 text-[11px] font-medium text-subtle">
+                      <Store className="size-3" />
+                      {t('invites.newShopTag')}
+                    </span>
                   )}
                 </div>
                 {!['completed', 'revoked'].includes(inv.status) && (

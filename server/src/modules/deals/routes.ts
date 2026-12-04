@@ -31,6 +31,7 @@ import {
   dealSites,
   diligenceItems,
   documents,
+  locations,
   offerVersions,
   regions,
   users,
@@ -38,6 +39,7 @@ import {
 import type { Tx } from '../../db/client.js';
 import {
   canOnDeal,
+  canOnLocation,
   dealAssignments,
   dealScopeCondition,
   dealVisibility,
@@ -701,9 +703,16 @@ export async function dealDetail(db: AppContext['db'], actor: Actor, dealId: str
   const open = !['closed_won', 'closed_lost'].includes(deal.stage);
   const today = todayIn(timeZone);
   const latestOffer = offers.find((o) => ['approved', 'issued'].includes(o.status));
+  // Shops linked to this deal (added from a "new shop" form, or linked by hand), when the person may see them.
+  const shopRows = await db
+    .select({ id: locations.id, code: locations.code, name: locations.name, status: locations.status, regionId: locations.regionId })
+    .from(locations)
+    .where(eq(locations.dealId, deal.id));
+  const shops = shopRows.filter((l) => canOnLocation(actor, l, 'location.view')).map(({ regionId: _r, ...l }) => l);
 
   return {
     deal: { ...deal, ...names },
+    shops,
     duplicateOf: duplicateOf[0] ?? null,
     parties: parties.map((p) => ({ ...p, taxCode: canIdentity ? p.taxCode : p.taxCode ? '••••••••' : null })),
     sites,

@@ -1,7 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
-import { Briefcase, ClipboardCheck, FileClock, Home, Inbox, MapPin, Moon, PackagePlus, Plus, Settings, Store, Sun, Tags, UserRound, Users } from 'lucide-react';
+import { Briefcase, ClipboardCheck, FileClock, Home, Inbox, MapPin, Moon, PackagePlus, Plus, Send, Settings, Store, Sun, Tags, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -95,6 +95,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                       <Plus /> {t('deals.new')}
                     </Command.Item>
                   )}
+                  {can('deal.create') && (
+                    <Command.Item value="send-form" onSelect={() => go('/hq/deals?invito=1')} className={item}>
+                      <Send /> {t('invites.new')}
+                    </Command.Item>
+                  )}
                   {can('approvals.view') && (
                     <Command.Item value="approvals" onSelect={() => go('/hq/approvals')} className={item}>
                       <ClipboardCheck /> {t('nav.approvals')}
@@ -103,6 +108,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   {can('location.view') && (
                     <Command.Item value="locations" onSelect={() => go('/hq/locations')} className={item}>
                       <Store /> {t('nav.locations')}
+                    </Command.Item>
+                  )}
+                  {can('location.manage') && (
+                    <Command.Item value="new-shop" onSelect={() => go('/hq/locations?new=1')} className={item}>
+                      <Store /> {t('location.new')}
                     </Command.Item>
                   )}
                   {(can('request.queue') || can('fulfilment.manage')) && (

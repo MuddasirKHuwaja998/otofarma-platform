@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Store } from 'lucide-react';
+import { Send, Store } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -28,7 +28,20 @@ export interface LocationRecord {
 
 const TYPES = ['hearing_care', 'optical', 'pharmacy_point', 'other_retail'];
 
-export function LocationDialog({ open, onOpenChange, existing, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; existing?: LocationRecord | null; onSaved?: (l: { id: string }) => void }) {
+/** Add or edit a shop by hand. For a new shop, `onInvite` offers sending the form instead, so the shop types its own details. */
+export function LocationDialog({
+  open,
+  onOpenChange,
+  existing,
+  onSaved,
+  onInvite,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  existing?: LocationRecord | null;
+  onSaved?: (l: { id: string }) => void;
+  onInvite?: () => void;
+}) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const init = () => ({
@@ -89,6 +102,15 @@ export function LocationDialog({ open, onOpenChange, existing, onSaved }: { open
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        {!existing && onInvite && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-accent-soft/60 px-3.5 py-3 text-sm sm:col-span-2">
+            <span className="font-medium text-accent-text">{t('location.inviteInstead')}</span>
+            <Button size="sm" variant="secondary" onClick={onInvite}>
+              <Send />
+              {t('location.inviteInsteadAction')}
+            </Button>
+          </div>
+        )}
         <Field label={t('location.f.name')} required error={errors.name} className="sm:col-span-2">
           {(id) => <Input id={id} value={f.name} onChange={set('name')} placeholder={t('location.ph.name')} autoFocus />}
         </Field>

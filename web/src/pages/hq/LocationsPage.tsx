@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Boxes, ChevronDown, Inbox, MapPin, PackagePlus, Pencil, Phone, Search, Store, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, Boxes, ChevronDown, Inbox, MapPin, PackagePlus, Pencil, Phone, Search, Send, Store, UserPlus, Users } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { InviteDialog, InvitesSheet, useInvites } from '@/components/deals/Invites';
 import { LocationDialog, type LocationRecord } from '@/components/supplies/LocationForm';
 import { NewRequestDialog } from '@/components/supplies/NewRequest';
 import { LocationStatusBadge, type RequestRow } from '@/components/supplies/shared';
@@ -50,12 +51,20 @@ function LocationList() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
   const [q, setQ] = useState('');
-  const [newOpen, setNewOpen] = useState(params.get('new') === '1');
+  const can = useCan();
+  /** "New shop": 'auto' picks sending the form when the person may (Miko's way), otherwise typing it in by hand. */
+  const [creating, setCreating] = useState<null | 'auto' | 'invite' | 'manual'>(params.get('new') === '1' ? 'auto' : null);
+  const [invitesOpen, setInvitesOpen] = useState(params.get('inviti') === '1');
   const { data, isLoading } = useQuery({
     queryKey: ['locations', status, q],
     queryFn: () => get<{ items: LocationRow[]; counts: Record<string, number>; canManage: boolean }>(`/api/locations${qs({ status: status || undefined, q: q || undefined })}`),
   });
   const total = Object.values(data?.counts ?? {}).reduce((s, n) => s + n, 0);
+  // Sending the form to a new shop also opens a deal for the offer, so it needs both rights.
+  const canInvite = !!data?.canManage && can('deal.create');
+  const { data: invites } = useInvites('open', '', canInvite, 'shop');
+  const mode = creating === 'auto' ? (data ? (canInvite ? 'invite' : 'manual') : null) : creating;
+  const newShop = () => setCreating(canInvite ? 'invite' : 'manual');
 
   return (
     <div className="grid gap-5">
@@ -64,10 +73,19 @@ function LocationList() {
         subtitle={t('location.subtitle')}
         actions={
           data?.canManage && (
-            <Button variant="primary" onClick={() => setNewOpen(true)}>
-              <Store />
-              {t('location.new')}
-            </Button>
+            <>
+              {canInvite && (
+                <Button variant="ghost" onClick={() => setInvitesOpen(true)}>
+                  <Send />
+                  {t('invites.shopListTitle')}
+                  {!!invites?.counts.open && <span className="grid min-w-5 place-items-center rounded-full bg-accent-soft px-1.5 text-[11px] font-bold text-accent-text">{invites.counts.open}</span>}
+                </Button>
+              )}
+              <Button variant="primary" onClick={newShop}>
+                <Store />
+                {t('location.new')}
+              </Button>
+            </>
           )
         }
       />
@@ -106,7 +124,7 @@ function LocationList() {
           body={total ? undefined : t('location.emptyBody')}
           action={
             !total && data?.canManage ? (
-              <Button variant="primary" onClick={() => setNewOpen(true)}>
+              <Button variant="primary" onClick={newShop}>
                 <Store />
                 {t('location.new')}
               </Button>
@@ -150,7 +168,18 @@ function LocationList() {
           ))}
         </ul>
       )}
-      <LocationDialog open={newOpen} onOpenChange={setNewOpen} onSaved={(l) => navigate(`/hq/locations/${l.id}`)} />
+      <LocationDialog
+        open={mode === 'manual'}
+        onOpenChange={(o) => !o && setCreating(null)}
+        onSaved={(l) => navigate(`/hq/locations/${l.id}`)}
+        onInvite={canInvite ? () => setCreating('invite') : undefined}
+      />
+      {canInvite && (
+        <>
+          <InviteDialog open={mode === 'invite'} target="shop" onClose={() => setCreating(null)} onManual={() => setCreating('manual')} />
+          <InvitesSheet open={invitesOpen} target="shop" onClose={() => setInvitesOpen(false)} onNew={() => (setInvitesOpen(false), setCreating('invite'))} />
+        </>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Check, ChevronRight, Circle, CircleSlash, Copy, MapPin, MoreHorizontal, PauseCircle, RotateCcw, UserCog, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronRight, Circle, CircleSlash, Copy, MapPin, MoreHorizontal, PauseCircle, RotateCcw, Store, UserCog, XCircle } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -150,6 +150,12 @@ export function DealPage() {
             {deal.dealModel && <span>{t(`dealModel.${deal.dealModel}`)}</span>}
             {deal.regionName && <span>{deal.regionName}</span>}
             <span>{t('deal.updated', { when: relative(deal.updatedAt) })}</span>
+            {data.shops?.map((s) => (
+              <Link key={s.id} to={`/hq/locations/${s.id}`} className="inline-flex items-center gap-1.5 font-medium text-accent-text hover:underline">
+                <Store className="size-3.5" />
+                {t('deal.shopLink', { code: s.code, status: t(`location.status.${s.status}`) })}
+              </Link>
+            ))}
           </div>
           <HealthChips flags={data.health} />
         </div>

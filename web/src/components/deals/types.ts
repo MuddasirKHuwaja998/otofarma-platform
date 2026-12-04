@@ -141,6 +141,8 @@ export interface Requirement {
 export interface DealDetail {
   deal: Deal;
   duplicateOf: { id: string; number: string; name: string; town: string } | null;
+  /** Shops linked to this deal (added by a "new shop" form), when the viewer may see them. */
+  shops?: { id: string; code: string; name: string; status: string }[];
   parties: Party[];
   sites: Site[];
   activities: Activity[];
