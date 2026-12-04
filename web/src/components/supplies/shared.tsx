@@ -26,6 +26,7 @@ export interface CatalogueItem {
   inShop?: number;
   reorderLevel?: number | null;
   lockVersion?: number;
+  imageUrl?: string | null;
 }
 
 export interface RequestRow {
@@ -200,7 +201,7 @@ export function LinePicker({ catalogue, lines, setLines, error, showStock }: { c
           {results.map((i) => (
             <li key={i.id}>
               <button type="button" onClick={() => add(i)} className={cn('flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-surface-2', chosen.has(i.id) && 'bg-accent-soft/60')}>
-                <ItemIcon kind={i.kind} />
+                <ItemIcon kind={i.kind} imageUrl={i.imageUrl} className="size-10" />
                 <span className="grid min-w-0 flex-1">
                   <span className="truncate text-sm font-medium">{i.name}</span>
                   <span className="truncate text-xs text-muted">
@@ -241,7 +242,14 @@ export function LinePicker({ catalogue, lines, setLines, error, showStock }: { c
   );
 }
 
-export function ItemIcon({ kind, className }: { kind: string; className?: string }) {
+export function ItemIcon({ kind, className, imageUrl }: { kind: string; className?: string; imageUrl?: string | null }) {
+  if (imageUrl) {
+    return (
+      <span className={cn('grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-white ring-1 ring-line', className)} aria-hidden>
+        <img src={imageUrl} alt="" loading="lazy" className="size-full object-contain" />
+      </span>
+    );
+  }
   return (
     <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg text-[11px] font-bold', kind === 'product' ? 'bg-[oklch(0.94_0.05_150)] text-[oklch(0.42_0.12_150)] dark:bg-[oklch(0.3_0.06_150)] dark:text-[oklch(0.85_0.1_150)]' : 'bg-[oklch(0.94_0.03_245)] text-[oklch(0.45_0.1_245)] dark:bg-[oklch(0.3_0.05_245)] dark:text-[oklch(0.85_0.08_245)]', className)} aria-hidden>
       {kind === 'product' ? '€' : <PackageCheck className="size-4" />}

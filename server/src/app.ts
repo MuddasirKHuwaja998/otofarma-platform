@@ -7,6 +7,7 @@ import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
+import { createMailer, type Mailer } from './lib/mailer.js';
 import fastifyStatic from '@fastify/static';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -26,6 +27,7 @@ import { registerAdminRoutes } from './modules/admin/routes.js';
 import { registerDealRoutes } from './modules/deals/routes.js';
 import { registerOfferRoutes } from './modules/offers/routes.js';
 import { registerAvatarRoutes } from './modules/people/avatars.js';
+import { registerInviteRoutes } from './modules/intake/invites.js';
 import { registerIntakeRoutes } from './modules/intake/routes.js';
 import { registerWorkspaceRoutes } from './modules/workspace/routes.js';
 import { registerCatalogueRoutes } from './modules/supplies/catalogue.js';
@@ -39,7 +41,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // The public client form needs no session at all.
 const MFA_OPEN_PATHS = ['/api/auth/', '/api/me/preferences', '/api/health', '/api/meta', '/api/public/'];
 
-export async function buildApp(db: Db, config: AppConfig) {
+export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Mailer } = {}) {
   const app = Fastify({
     logger:
       config.NODE_ENV === 'test'
@@ -145,7 +147,7 @@ export async function buildApp(db: Db, config: AppConfig) {
       .send({ error: { code: status === 429 ? 'rate_limited' : 'error', message: status >= 500 ? 'Something went wrong. Try again.' : err.message } });
   });
 
-  const ctx: AppContext = { db, config };
+  const ctx: AppContext = { db, config, mailer: deps.mailer ?? createMailer(config) };
   app.get('/api/health', async () => ({ ok: true, time: new Date().toISOString() }));
   registerAuthRoutes(app, ctx);
   registerAdminRoutes(app, ctx);
@@ -154,6 +156,7 @@ export async function buildApp(db: Db, config: AppConfig) {
   registerWorkspaceRoutes(app, ctx);
   registerAvatarRoutes(app, ctx);
   registerIntakeRoutes(app, ctx);
+  registerInviteRoutes(app, ctx);
   registerLocationRoutes(app, ctx);
   registerCatalogueRoutes(app, ctx);
   registerRequestRoutes(app, ctx);
@@ -170,6 +173,7 @@ export async function buildApp(db: Db, config: AppConfig) {
       // Built assets carry a content hash in their name, so browsers may keep them for good.
       setHeaders: (res, filePath) => {
         if (filePath.includes(`${path.sep}assets${path.sep}`)) res.header('cache-control', 'public, max-age=31536000, immutable');
+        if (filePath.includes(`${path.sep}catalogo${path.sep}`)) res.header('cache-control', 'public, max-age=604800');
         if (filePath.endsWith('index.html')) res.header('cache-control', 'no-cache');
       },
     });

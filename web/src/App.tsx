@@ -196,6 +196,14 @@ export function App() {
             }
           />
           <Route
+            path="/modulo/invito/:token"
+            element={
+              <PublicPage>
+                <ClientFormPage />
+              </PublicPage>
+            }
+          />
+          <Route
             path="/modulo/:slug"
             element={
               <PublicPage>

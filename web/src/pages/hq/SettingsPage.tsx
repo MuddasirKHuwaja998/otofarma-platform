@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Download, GripVertical, Lock, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { CheckCircle2, Copy, Download, GripVertical, Lock, MailWarning, Pencil, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -30,7 +30,12 @@ export function SettingsPage() {
           { value: 'reference', label: t('settings.tab.reference') },
         ]}
       >
-        <TabPanel value="form"><ClientFormLinks /></TabPanel>
+        <TabPanel value="form">
+          <div className="grid gap-5">
+            <MailSettings />
+            <ClientFormLinks />
+          </div>
+        </TabPanel>
         <TabPanel value="rules"><ApprovalRules /></TabPanel>
         <TabPanel value="checklists"><Checklists /></TabPanel>
         <TabPanel value="templates"><Templates /></TabPanel>
@@ -397,6 +402,42 @@ interface FormLink {
 }
 
 /** Links to the public client form: the general one and personal ones that route requests to a person. */
+/** Whether the platform can send emails (Brevo), with a test message to check the setup end to end. */
+function MailSettings() {
+  const { t } = useTranslation();
+  const { data } = useQuery({ queryKey: ['mail-status'], queryFn: () => get<{ configured: boolean; from: string | null; fromName: string | null }>('/api/mail/status') });
+  const test = useMutation({
+    mutationFn: () => post<{ to: string }>('/api/admin/mail/test'),
+    onSuccess: (r) => toast.success(t('settings.mail.testSent', { email: r.to })),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : t('errors.generic')),
+  });
+  if (!data) return <Skeleton className="h-28 rounded-[var(--radius)]" />;
+  return (
+    <Section
+      title={t('settings.mail.title')}
+      description={t('settings.mail.body')}
+      actions={
+        data.configured ? (
+          <Button variant="secondary" size="sm" loading={test.isPending} onClick={() => test.mutate()}>
+            <Send />
+            {t('settings.mail.test')}
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="flex items-start gap-3">
+        <span className={data.configured ? 'grid size-9 shrink-0 place-items-center rounded-xl bg-success-soft text-success' : 'grid size-9 shrink-0 place-items-center rounded-xl bg-warning-soft text-[color-mix(in_oklch,var(--warning)_75%,var(--fg))]'}>
+          {data.configured ? <CheckCircle2 className="size-5" /> : <MailWarning className="size-5" />}
+        </span>
+        <div className="grid gap-0.5 text-sm">
+          <span className="font-semibold">{data.configured ? t('settings.mail.configured') : t('settings.mail.notConfigured')}</span>
+          <span className="text-muted">{data.configured ? t('settings.mail.from', { from: data.fromName ? `${data.fromName} <${data.from}>` : data.from }) : t('settings.mail.notConfiguredBody')}</span>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 function ClientFormLinks() {
   const { t } = useTranslation();
   const qc = useQueryClient();

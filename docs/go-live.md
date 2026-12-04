@@ -85,6 +85,28 @@ Once the first account exists, everyone else is invited from **Users & access**.
 4. **Settings → Client form** for the public form links, and **Settings → Document templates → Privacy notice
    for the client form**: have the company's privacy person approve the text before the link goes to clients.
 
+## 6. Email for personal form links (optional, free)
+
+From **Deals → Send form**, head office types a name and an email and the person gets their own link to the
+client form, already addressed to them. Their answers arrive as a new deal owned by the sender, and the link is
+listed under **Deals → Sent forms** (opened, completed, expired). Without email set up, the link is shown to copy
+or send on WhatsApp; with it, the platform emails it.
+
+Render's free plan blocks SMTP, so the platform sends through Brevo's web API (HTTPS):
+
+1. Create a free account at brevo.com (300 emails a day, no card).
+2. **Settings → Senders, domains, IPs → Senders → Add a sender** with the address to send from (for example
+   `miko.cataldo@odiens.it`). Brevo emails that inbox: its owner clicks **Confirm**. No password is shared.
+3. **Settings → SMTP & API → API keys & MCP → Generate a new API key**, name it ("Piattaforma Otofarma") and
+   copy it (Brevo shows it once).
+4. On Render → the service → **Environment**, add `BREVO_API_KEY` (the key), `MAIL_FROM` (the sender address)
+   and `MAIL_FROM_NAME` (`Otofarma`), then save. Render restarts the service.
+5. **Settings → Client form → Email → Send me a test email** to check it end to end.
+
+Free Brevo emails carry a small "Sent with Brevo" footer. Replies go straight to the person who sent the link.
+For the best delivery, the company's IT can later authenticate the domain in Brevo (**Senders, domains, IPs →
+Domains**, a few DNS records); it works without it.
+
 ## What clients see, and what happens next
 
 - The form opens in Italian (EN switch at the top): shop, location, contact, interest. Works on a phone.

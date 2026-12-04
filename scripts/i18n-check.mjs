@@ -109,6 +109,8 @@ logCodes.push('approved', 'approvedWithComment', 'rejected', 'rejectedWithCommen
 const notifCodes = [...new Set([...serverSrc.matchAll(/kind: '(\w+)',[^\n]*params:|kind: '(\w+)',\n(?:[^\n]*\n){0,5}?\s*params:/g)].map((m) => m[1] ?? m[2]))];
 // Decision notifications pick their code from the outcome.
 for (const m of serverSrc.matchAll(/kind: \w+ === '\w+' \? '(\w+)' : '(\w+)'/g)) notifCodes.push(m[1], m[2]);
+// …or from how the record arrived (client form or personal invitation).
+for (const m of serverSrc.matchAll(/kind: \w+ \? '(\w+)' : '(\w+)'/g)) notifCodes.push(m[1], m[2]);
 
 const DYNAMIC = {
   // Shops, catalogue and materials requests (shared/src/supplies.ts).
@@ -133,6 +135,16 @@ const DYNAMIC = {
   'catalogue.modeHint': ['add', 'remove', 'set'],
   'catalogue.reasonPh': ['add', 'remove', 'set'],
   movement: ['restock', 'count', 'dispatch', 'receipt', 'correction'],
+  // Selling list: photos, filters and VAT (shared/src/supplies.ts).
+  formFactor: ENUMS.FORM_FACTORS,
+  priceBand: ['lt50', '50_500', '500_1000', '1000_3000', 'gte3000'],
+  vatFilter: ['included', 'plus', 'unknown'],
+  'product.views': ['grid', 'list'],
+  // Personal form invitations.
+  'invites.status': ['completed', 'revoked', 'expired', 'opened', 'sent', 'failed', 'waiting'],
+  'invites.lang': ['it', 'en'],
+  'invites.tab': ['open', 'completed', 'all'],
+  'invites.empty': ['open', 'completed', 'all'],
   roleHint: ENUMS.ROLES,
   acquisitionType: ENUMS.ACQUISITION_TYPES,
   activityKind: ENUMS.ACTIVITY_KINDS,

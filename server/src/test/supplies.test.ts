@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { client, login, setup, type Client, type TestCtx } from './helpers.js';
 
@@ -278,5 +279,54 @@ describe('shops and materials requests', () => {
     expect((await d.get('/api/deals')).status).toBe(200);
     expect((await d.get('/api/supply-requests')).status).toBe(200);
     void client;
+  });
+});
+
+describe('selling list: photos, product line, type and VAT', () => {
+  let t: TestCtx;
+  let admin: Client;
+  beforeAll(async () => {
+    t = await setup({ DEMO_MODE: 'false' });
+    admin = await login(t.app, 'admin');
+  });
+  afterAll(async () => t.close());
+
+  // A real 1×1 PNG: photos are recognised from their bytes, not from the file name.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+  it('stores VAT, line and hearing-aid type, and keeps them only where they make sense', async () => {
+    const aid = await admin.post('/api/items', { name: 'Otofarma DIVA 2 RIC', kind: 'product', category: 'hearing_aids', salePriceCents: 85000, vatIncluded: false, vatRate: 4, line: 'DIVA 2', formFactor: 'ric' });
+    expect(aid.status).toBe(200);
+    expect(aid.body).toMatchObject({ vatIncluded: false, vatRate: 4, line: 'DIVA 2', formFactor: 'ric', imageUrl: null });
+    const inclusive = await admin.patch(`/api/items/${aid.body.id}`, { vatIncluded: true, vatRate: 22 });
+    expect(inclusive.body).toMatchObject({ vatIncluded: true, vatRate: null }); // "VAT included" carries no separate rate
+    const paper = await admin.post('/api/items', { name: 'Carta A4', kind: 'supply', vatIncluded: true, formFactor: 'cic', line: 'Cancelleria' });
+    expect(paper.body).toMatchObject({ vatIncluded: null, formFactor: null, line: 'Cancelleria' });
+    expect((await admin.post('/api/items', { name: 'X', kind: 'product', vatRate: 7 })).status).toBe(400);
+    expect((await admin.post('/api/items', { name: 'Y', kind: 'product', formFactor: 'helmet' })).status).toBe(400);
+  });
+
+  it('shows a shipped picture, lets head office upload its own photo and remove it', async () => {
+    const id = (await admin.get('/api/items?kind=product')).body.items[0].id as string;
+    await t.handle.db.execute(sql`update items set image_path = '/catalogo/diva-2-ric.webp' where id = ${id}`);
+    expect((await admin.get('/api/items?kind=product')).body.items[0].imageUrl).toBe('/catalogo/diva-2-ric.webp');
+
+    const up = await admin.upload(`/api/items/${id}/image`, { name: 'foto.png', content: png }, {}, 'PUT');
+    expect(up.status).toBe(200);
+    expect(up.body.imageUrl).toMatch(new RegExp(`^/api/items/${id}/image\\?v=\\d+$`));
+    const listed = (await admin.get('/api/items?kind=product')).body.items[0].imageUrl;
+    expect(listed).toBe(up.body.imageUrl); // the uploaded photo wins over the shipped one
+    const img = await admin.get(up.body.imageUrl);
+    expect(img.status).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(img.raw.equals(png)).toBe(true);
+    expect((await client(t.app).get(up.body.imageUrl)).status).toBe(401);
+
+    const notImage = await admin.upload(`/api/items/${id}/image`, { name: 'x.png', content: Buffer.from('not an image') }, {}, 'PUT');
+    expect(notImage.status).toBe(400);
+    expect((await (await login(t.app, 'marco')).upload(`/api/items/${id}/image`, { name: 'foto.png', content: png }, {}, 'PUT')).status).toBe(403);
+
+    expect((await admin.del(`/api/items/${id}/image`)).body.imageUrl).toBeNull();
+    expect((await admin.get('/api/items?kind=product')).body.items[0].imageUrl).toBeNull();
   });
 });

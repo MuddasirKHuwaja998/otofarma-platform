@@ -432,6 +432,39 @@ export const intakeSubmissions = pgTable(
   (t) => [index('intake_submissions_deal_idx').on(t.dealId)],
 );
 
+/**
+ * A personal invitation to fill in the client form: head office types a name and an email, the person gets
+ * their own link (form already addressed to them), and what they send becomes a deal owned by the sender.
+ */
+export const intakeInvites = pgTable(
+  'intake_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    token: text('token').notNull().unique(),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull(),
+    email: text('email').notNull(),
+    phone: text('phone'),
+    company: text('company'),
+    message: text('message'),
+    locale: text('locale').notNull().default('it'),
+    ownerId: uuid('owner_id').references(() => users.id),
+    createdBy: uuid('created_by').references(() => users.id),
+    emailStatus: text('email_status').notNull().default('not_sent'),
+    emailError: text('email_error'),
+    emailSentAt: ts('email_sent_at'),
+    sendCount: integer('send_count').notNull().default(0),
+    openedAt: ts('opened_at'),
+    completedAt: ts('completed_at'),
+    revokedAt: ts('revoked_at'),
+    expiresAt: ts('expires_at').notNull(),
+    dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('intake_invites_created_idx').on(t.createdAt), index('intake_invites_email_idx').on(sql`lower(${t.email})`)],
+);
+
 /** Profile photos, kept apart from users so the photo is only read when it is shown. */
 export const userAvatars = pgTable('user_avatars', {
   userId: uuid('user_id')
@@ -649,8 +682,18 @@ export const items = pgTable(
     category: text('category').notNull().default('other'),
     unit: text('unit').notNull().default('pz'),
     description: text('description'),
-    /** Retail price shown on the selling list, VAT included. Products only. */
+    /** Selling-list price, as written in the price list. Products only. */
     salePriceCents: money('sale_price_cents'),
+    /** Whether that price already includes VAT; null while head office has not confirmed it. */
+    vatIncluded: boolean('vat_included'),
+    /** VAT rate (%) added on top when the price is quoted without VAT (4 for hearing aids, 22 otherwise). */
+    vatRate: integer('vat_rate'),
+    /** Product line or accessory group, used to filter the selling list ("DIVA 2", "Paracerume"…). */
+    line: text('line'),
+    /** Hearing-aid style: cic, endo, ric, bte, open_fit, cros. */
+    formFactor: text('form_factor'),
+    /** A picture shipped with the app (path under /catalogo); an uploaded photo takes precedence. */
+    imagePath: text('image_path'),
     /** Units on hand at the central warehouse. */
     warehouseStock: integer('warehouse_stock').notNull().default(0),
     reorderLevel: integer('reorder_level'),
@@ -662,6 +705,16 @@ export const items = pgTable(
   },
   (t) => [uniqueIndex('items_code_unique').on(sql`lower(${t.code})`), index('items_kind_idx').on(t.kind)],
 );
+
+/** A photo uploaded for a catalogue item, kept apart so lists never load the bytes. */
+export const itemImages = pgTable('item_images', {
+  itemId: uuid('item_id')
+    .primaryKey()
+    .references(() => items.id, { onDelete: 'cascade' }),
+  contentType: text('content_type').notNull(),
+  content: bytea('content').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
 
 /** What each shop has on hand, per item. */
 export const locationStock = pgTable(

@@ -7,6 +7,7 @@ import { centreLocationIds, type Actor } from '../../lib/access.js';
 import { forbidden, notFound } from '../../lib/errors.js';
 import { setShopCount, StockCountBody, stockForLocation } from './locations.js';
 import { createSupplyRequest, listRequests, NewRequestBody } from './requests.js';
+import { itemImageUrls } from './service.js';
 
 const uuid = z.string().uuid();
 
@@ -128,13 +129,19 @@ export function registerCentreRoutes(app: App, ctx: AppContext) {
         unit: items.unit,
         description: items.description,
         salePriceCents: items.salePriceCents,
+        vatIncluded: items.vatIncluded,
+        vatRate: items.vatRate,
+        line: items.line,
+        formFactor: items.formFactor,
+        imagePath: items.imagePath,
         inShop: sql<number>`coalesce(${locationStock.quantity}, 0)::int`,
       })
       .from(items)
       .leftJoin(locationStock, and(eq(locationStock.itemId, items.id), eq(locationStock.locationId, active.id)))
       .where(and(...conds))
       .orderBy(asc(items.kind), asc(items.category), asc(items.name));
-    return { items: rows };
+    const images = await itemImageUrls(db, rows);
+    return { items: rows.map(({ imagePath: _p, ...r }) => ({ ...r, imageUrl: images.get(r.id) ?? null })) };
   });
 
   r.get('/api/centre/stock', async (req) => {

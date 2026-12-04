@@ -137,6 +137,9 @@ waivers, signing, reminders, invitations, two-step sign-in, removal of access an
 | `DEMO_SEED` | `false` | Load the fictional demo data when the database is empty |
 | `RUN_MIGRATIONS` | `true` | Apply database migrations at start-up |
 | `MAX_UPLOAD_MB` | `10` | Largest file people can upload |
+| `BREVO_API_KEY` | — | Brevo API key for outgoing email (personal form links). Empty: links are copied or shared on WhatsApp instead |
+| `MAIL_FROM` | — | Sender address, confirmed in Brevo |
+| `MAIL_FROM_NAME` | `Otofarma` | Sender name shown in the inbox |
 | `TIME_ZONE` | `Europe/Rome` | Time zone for due dates and reminders |
 | `PORT` | `3000` | Port the server listens on |
 

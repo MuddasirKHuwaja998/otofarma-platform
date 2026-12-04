@@ -1,12 +1,16 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { ITEM_CATEGORIES, ITEM_KINDS, STARTER_ITEMS, itemCode } from '@oto/shared';
+import { FORM_FACTORS, ITEM_CATEGORIES, ITEM_KINDS, STARTER_ITEMS, VAT_RATES, itemCode } from '@oto/shared';
 import { actorOf, idempotencyKey, typed, type App, type AppContext } from '../../context.js';
-import { items, locations, stockMovements, users } from '../../db/schema.js';
+import { itemImages, items, locations, stockMovements, users } from '../../db/schema.js';
 import { hasPermission, requirePermission, type Actor } from '../../lib/access.js';
-import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound, unauthorized } from '../../lib/errors.js';
+import { avatarContentType } from '../people/avatars.js';
 import { audit, runIdempotent } from '../../lib/platform.js';
-import { moveStock, nextSeq, reservedByItem } from './service.js';
+import { itemImageUrl, itemImageUrls, moveStock, nextSeq, reservedByItem } from './service.js';
+
+/** Photos are resized in the browser before upload (about 900 px), so a real one is well under 1 MB. */
+export const ITEM_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
 const uuid = z.string().uuid();
 const optText = (max: number) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().trim().max(max).nullable().optional());
@@ -19,8 +23,27 @@ const ItemBody = z.object({
   code: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(40).regex(/^[A-Za-z0-9._/-]+$/, 'Use letters, numbers, dots or dashes').nullable().optional()),
   description: optText(1000),
   salePriceCents: z.number().int().min(0).max(100_000_000).nullable().optional(),
+  vatIncluded: z.boolean().nullable().optional(),
+  vatRate: z
+    .number()
+    .int()
+    .refine((v) => (VAT_RATES as readonly number[]).includes(v), 'Choose a VAT rate')
+    .nullable()
+    .optional(),
+  line: optText(60),
+  formFactor: z.enum(FORM_FACTORS).nullable().optional(),
   reorderLevel: z.number().int().min(0).max(999_999).nullable().optional(),
 });
+
+/** VAT only means something for priced products; a price "with VAT included" carries no separate rate. */
+function vatFields(kind: string, b: { vatIncluded?: boolean | null; vatRate?: number | null }) {
+  if (kind !== 'product') return { vatIncluded: null, vatRate: null };
+  const out: { vatIncluded?: boolean | null; vatRate?: number | null } = {};
+  if (b.vatIncluded !== undefined) out.vatIncluded = b.vatIncluded;
+  if (b.vatRate !== undefined) out.vatRate = b.vatRate;
+  if (b.vatIncluded === true || b.vatIncluded === null) out.vatRate = null;
+  return out;
+}
 
 /** Anyone at head office who works with shops, requests or the warehouse can read the catalogue. */
 function canReadCatalogue(actor: Actor): boolean {
@@ -69,10 +92,11 @@ export function registerCatalogueRoutes(app: App, ctx: AppContext) {
         .select({ total: sql<number>`count(*)::int`, products: sql<number>`count(*) filter (where ${items.kind} = 'product')::int` })
         .from(items)
         .where(eq(items.active, true))) as [{ total: number; products: number }];
+      const images = await itemImageUrls(db, rows);
       return {
         items: rows.map((i) => {
           const res = reserved.get(i.id) ?? 0;
-          return { ...i, reserved: res, available: i.warehouseStock - res, low: i.reorderLevel !== null && i.warehouseStock - res <= i.reorderLevel };
+          return { ...i, imageUrl: images.get(i.id) ?? null, reserved: res, available: i.warehouseStock - res, low: i.reorderLevel !== null && i.warehouseStock - res <= i.reorderLevel };
         }),
         totals: { active: total, products, supplies: total - products },
         canManage: hasPermission(actor, 'catalogue.manage'),
@@ -91,11 +115,18 @@ export function registerCatalogueRoutes(app: App, ctx: AppContext) {
       if (taken) throw badRequest('This code is already used', { code: 'This code is already used by another item' });
       const [item] = await tx
         .insert(items)
-        .values({ ...b, code, salePriceCents: b.kind === 'product' ? (b.salePriceCents ?? null) : null, createdBy: actor.userId })
+        .values({
+          ...b,
+          ...vatFields(b.kind, b),
+          ...(b.kind !== 'product' ? { formFactor: null } : {}),
+          code,
+          salePriceCents: b.kind === 'product' ? (b.salePriceCents ?? null) : null,
+          createdBy: actor.userId,
+        })
         .returning();
       if (initialStock) await moveStock(tx, { itemId: item!.id, locationId: null, kind: 'restock', quantity: initialStock, reason: 'Initial stock', actorId: actor.userId });
       await audit(tx, actor, { action: 'item.created', entityType: 'item', entityId: item!.id, summary: `${code} ${b.name}` });
-      return { ...item!, warehouseStock: initialStock ?? 0 };
+      return { ...item!, imageUrl: null, warehouseStock: initialStock ?? 0 };
     });
   });
 
@@ -120,7 +151,8 @@ export function registerCatalogueRoutes(app: App, ctx: AppContext) {
           .set({
             ...b,
             code: b.code ?? item.code,
-            ...(kind !== 'product' ? { salePriceCents: null } : {}),
+            ...vatFields(kind, b),
+            ...(kind !== 'product' ? { salePriceCents: null, formFactor: null } : {}),
             updatedAt: new Date(),
             lockVersion: sql`${items.lockVersion} + 1`,
           })
@@ -132,10 +164,67 @@ export function registerCatalogueRoutes(app: App, ctx: AppContext) {
           entityId: item.id,
           data: { fields: Object.keys(b), ...(b.salePriceCents !== undefined ? { fromPrice: item.salePriceCents, toPrice: b.salePriceCents } : {}) },
         });
-        return row;
+        return { ...row!, imageUrl: (await itemImageUrls(tx, [row!])).get(row!.id) ?? null };
       });
     },
   );
+
+  // --- Photos -------------------------------------------------------------------------------------
+  // Anyone signed in may see them: head office in the catalogue, shops in their selling list.
+  r.get('/api/items/:id/image', { schema: { params: z.object({ id: uuid }) } }, async (req, reply) => {
+    if (!req.actor) throw unauthorized();
+    const [row] = await db.select().from(itemImages).where(eq(itemImages.itemId, req.params.id));
+    if (!row) throw notFound();
+    return reply
+      .type(row.contentType)
+      .header('cache-control', 'private, max-age=31536000, immutable')
+      .header('content-disposition', 'inline')
+      .header('x-content-type-options', 'nosniff')
+      .send(row.content);
+  });
+
+  r.put('/api/items/:id/image', { schema: { params: z.object({ id: uuid }) } }, async (req) => {
+    const actor = actorOf(req);
+    requirePermission(actor, 'catalogue.manage');
+    const [item] = await db.select({ id: items.id, name: items.name }).from(items).where(eq(items.id, req.params.id));
+    if (!item) throw notFound();
+    const part = await req.file({ limits: { fileSize: ITEM_IMAGE_MAX_BYTES + 1 } });
+    if (!part) throw badRequest('Choose a photo');
+    let content: Buffer;
+    try {
+      content = await part.toBuffer();
+    } catch (e) {
+      if ((e as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw badRequest('The photo is too large');
+      throw e;
+    }
+    if (part.file.truncated || content.length > ITEM_IMAGE_MAX_BYTES) throw badRequest('The photo is too large');
+    if (!content.length) throw badRequest('Choose a photo');
+    const contentType = avatarContentType(content);
+    if (!contentType) throw badRequest('Use a JPG, PNG or WebP photo');
+    const updatedAt = new Date();
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(itemImages)
+        .values({ itemId: item.id, contentType, content, updatedAt })
+        .onConflictDoUpdate({ target: itemImages.itemId, set: { contentType, content, updatedAt } });
+      await tx.update(items).set({ updatedAt, lockVersion: sql`${items.lockVersion} + 1` }).where(eq(items.id, item.id));
+      await audit(tx, actor, { action: 'item.photo_changed', entityType: 'item', entityId: item.id, summary: item.name });
+    });
+    return { imageUrl: itemImageUrl(item.id, updatedAt) };
+  });
+
+  r.delete('/api/items/:id/image', { schema: { params: z.object({ id: uuid }) } }, async (req) => {
+    const actor = actorOf(req);
+    requirePermission(actor, 'catalogue.manage');
+    return db.transaction(async (tx) => {
+      const [item] = await tx.select({ id: items.id, name: items.name }).from(items).where(eq(items.id, req.params.id));
+      if (!item) throw notFound();
+      await tx.delete(itemImages).where(eq(itemImages.itemId, item.id));
+      await tx.update(items).set({ imagePath: null, updatedAt: new Date(), lockVersion: sql`${items.lockVersion} + 1` }).where(eq(items.id, item.id));
+      await audit(tx, actor, { action: 'item.photo_removed', entityType: 'item', entityId: item.id, summary: item.name });
+      return { imageUrl: null };
+    });
+  });
 
   /** Warehouse stock: add a delivery from a supplier, remove (damaged, used) or set a counted figure. */
   r.post(

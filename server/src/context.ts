@@ -3,11 +3,13 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { AppConfig } from './config.js';
 import type { Db } from './db/client.js';
 import type { Actor } from './lib/access.js';
+import type { Mailer } from './lib/mailer.js';
 import { unauthorized } from './lib/errors.js';
 
 export interface AppContext {
   db: Db;
   config: AppConfig;
+  mailer: Mailer;
 }
 
 declare module 'fastify' {

@@ -43,6 +43,13 @@
       "when": 1796379536782,
       "tag": "0005_supplies",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796391902434,
+      "tag": "0006_listino_invites",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ITEM_CATEGORIES } from '@oto/shared';
 import { NewRequestDialog } from '@/components/supplies/NewRequest';
 import { RequestDetail } from '@/components/supplies/RequestDetail';
+import { ProductCard, ProductFilterBar, ProductQuickView, ProductRow, VatTag, useProductFilters, type Product } from '@/components/supplies/products';
 import { LocationStatusBadge, Price, type CatalogueItem, type RequestRow } from '@/components/supplies/shared';
 import { ShopStock } from '@/components/supplies/ShopStock';
 import { Badge } from '@/components/ui/badge';
@@ -222,20 +223,20 @@ export function CentreStockPage() {
   );
 }
 
-/** What the shop can sell, with prices. Printable for the counter. */
+/** What the shop can sell, with photos and prices: filter, browse, open a product, print for the counter. */
 export function SellingListPage() {
   const { t } = useTranslation();
-  const { data, isLoading } = useQuery({ queryKey: ['centre-catalogue', 'product'], queryFn: () => get<{ items: CatalogueItem[] }>('/api/centre/catalogue?kind=product').then((r) => r.items) });
-  const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    const rank = (c: string) => ITEM_CATEGORIES.indexOf(c as (typeof ITEM_CATEGORIES)[number]);
-    return (data ?? [])
-      .filter((i) => (!cat || i.category === cat) && (!s || `${i.name} ${i.code} ${i.description ?? ''}`.toLowerCase().includes(s)))
-      .sort((a, b) => rank(a.category) - rank(b.category) || a.name.localeCompare(b.name, 'it'));
-  }, [data, q, cat]);
-  const cats = ITEM_CATEGORIES.filter((c) => (data ?? []).some((i) => i.category === c));
+  const { data, isLoading } = useQuery({ queryKey: ['centre-catalogue', 'product'], queryFn: () => get<{ items: Product[] }>('/api/centre/catalogue?kind=product').then((r) => r.items) });
+  const f = useProductFilters(data ?? []);
+  const [view, setView] = useState<'grid' | 'list'>(() => (localStorage.getItem('oto-selling-view') as 'grid' | 'list') || 'grid');
+  const [open, setOpen] = useState<Product | null>(null);
+  const changeView = (v: 'grid' | 'list') => {
+    localStorage.setItem('oto-selling-view', v);
+    setView(v);
+  };
+  const stockNote = (i: Product) => (
+    <span className={cn('text-xs font-medium', (i.inShop ?? 0) > 0 ? 'text-success' : 'text-subtle')}>{(i.inShop ?? 0) > 0 ? t('centre.inShop', { count: i.inShop }) : t('centre.notInShop')}</span>
+  );
   return (
     <div className="grid gap-5">
       <PageHeader
@@ -248,46 +249,78 @@ export function SellingListPage() {
           </Button>
         }
       />
-      <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <div className="relative w-full max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('supply.searchItems')} className="pl-9" aria-label={t('supply.searchItems')} />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => setCat('')} aria-pressed={!cat} className={cn('rounded-full border px-3 py-1 text-xs font-medium transition-colors', !cat ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-muted hover:text-fg')}>
-            {t('location.all')}
-          </button>
-          {cats.map((c) => (
-            <button key={c} type="button" onClick={() => setCat(c)} aria-pressed={cat === c} className={cn('rounded-full border px-3 py-1 text-xs font-medium transition-colors', cat === c ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-muted hover:text-fg')}>
-              {t(`itemCategory.${c}`)}
-            </button>
-          ))}
-        </div>
-      </div>
       {isLoading ? (
-        <Skeleton className="h-72 rounded-[var(--radius)]" />
-      ) : !rows.length ? (
-        <EmptyState icon={<Tags className="size-5" />} title={data?.length ? t('supply.noItemsFound') : t('centre.noProducts')} body={data?.length ? undefined : t('centre.noProductsBody')} />
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map((i, n) => (
-            <motion.li key={i.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(n * 0.02, 0.25) }} className="card card-pad grid content-start gap-2 break-inside-avoid">
-              <div className="flex items-start justify-between gap-3">
-                <span className="grid gap-0.5">
-                  <span className="font-semibold leading-snug">{i.name}</span>
-                  <span className="text-xs text-muted">{i.code} · {t(`itemCategory.${i.category}`)} · {i.unit}</span>
-                </span>
-                <span className="shrink-0 text-lg">
-                  <Price cents={i.salePriceCents} />
-                </span>
-              </div>
-              {i.description && <p className="text-sm text-muted">{i.description}</p>}
-              <span className={cn('mt-1 text-xs font-medium', (i.inShop ?? 0) > 0 ? 'text-success' : 'text-subtle')}>{(i.inShop ?? 0) > 0 ? t('centre.inShop', { count: i.inShop }) : t('centre.notInShop')}</span>
-            </motion.li>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-80 rounded-[var(--radius)]" />
           ))}
-        </ul>
+        </div>
+      ) : !data?.length ? (
+        <EmptyState icon={<Tags className="size-5" />} title={t('centre.noProducts')} body={t('centre.noProductsBody')} />
+      ) : (
+        <>
+          <ProductFilterBar f={f} view={view} onView={changeView} />
+          {!f.filtered.length ? (
+            <EmptyState
+              icon={<Search className="size-5" />}
+              title={t('product.noMatch')}
+              body={t('product.noMatchBody')}
+              action={
+                <Button variant="secondary" onClick={f.reset}>
+                  {t('product.reset')}
+                </Button>
+              }
+            />
+          ) : view === 'grid' ? (
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 print:hidden">
+              {f.filtered.map((i, n) => (
+                <ProductCard key={i.id} item={i} index={n} onOpen={() => setOpen(i)} footer={stockNote(i)} />
+              ))}
+            </ul>
+          ) : (
+            <ul className="card divide-y divide-line overflow-hidden print:hidden">
+              {f.filtered.map((i) => (
+                <ProductRow key={i.id} item={i} onOpen={() => setOpen(i)} end={<span className="hidden sm:block">{stockNote(i)}</span>} />
+              ))}
+            </ul>
+          )}
+          {/* Printed price list: compact, every filtered product on its own line. */}
+          <table className="hidden w-full text-[11px] print:table">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="py-1 pr-2">{t('product.code')}</th>
+                <th className="py-1 pr-2">{t('catalogue.col.item')}</th>
+                <th className="py-1 pr-2">{t('product.line')}</th>
+                <th className="py-1 pr-2 text-right">{t('catalogue.col.price')}</th>
+                <th className="py-1 text-right">{t('product.vat')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {f.filtered.map((i) => (
+                <tr key={i.id} className="border-b border-black/10">
+                  <td className="py-1 pr-2">{i.code}</td>
+                  <td className="py-1 pr-2">{i.name}</td>
+                  <td className="py-1 pr-2">{i.line ?? ''}</td>
+                  <td className="py-1 pr-2 text-right">
+                    <Price cents={i.salePriceCents} />
+                  </td>
+                  <td className="py-1 text-right">
+                    <VatTag item={i} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       <p className="text-xs text-subtle">{t('centre.pricesNote')}</p>
+      {open && (
+        <ProductQuickView
+          item={open}
+          onClose={() => setOpen(null)}
+          aside={<div className={cn('rounded-xl border p-3 text-sm', (open.inShop ?? 0) > 0 ? 'border-success/30 bg-success-soft' : 'border-line')}>{stockNote(open)}</div>}
+        />
+      )}
     </div>
   );
 }

@@ -1,12 +1,13 @@
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownUp, Bookmark, Briefcase, Columns3, List, MapPin, Plus, Search, X } from 'lucide-react';
+import { ArrowDownUp, Bookmark, Briefcase, Columns3, Inbox, List, MapPin, Plus, Search, Send, X } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { HealthChips, STAGE_HUE, StageBadge } from '@/components/deals/chips';
+import { InviteDialog, InvitesSheet, useInvites } from '@/components/deals/Invites';
 import { NewDealDialog } from '@/components/deals/NewDealDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -149,6 +150,10 @@ export function DealsPage() {
   const view = (params.get('view') as 'board' | 'list') || (localStorage.getItem('oto-deals-view') as 'board' | 'list') || 'board';
   const [q, setQ] = useState(params.get('q') ?? '');
   const [newOpen, setNewOpen] = useState(params.get('new') === '1');
+  const [inviteOpen, setInviteOpen] = useState(params.get('invito') === '1');
+  const [invitesOpen, setInvitesOpen] = useState(params.get('inviti') === '1');
+  const canCreate = !!session?.permissions?.includes('deal.create');
+  const { data: invites } = useInvites('open', '', canCreate);
   const [active, setActive] = useState<DealRow | null>(null);
   const [sort, setSort] = useState<{ key: keyof DealRow; dir: 1 | -1 }>({ key: 'nextActionDue', dir: 1 });
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -263,11 +268,22 @@ export function DealsPage() {
                 </button>
               ))}
             </div>
-            {session?.permissions?.includes('deal.create') && (
-              <Button variant="primary" onClick={() => setNewOpen(true)}>
-                <Plus />
-                {t('deals.new')}
-              </Button>
+            {canCreate && (
+              <>
+                <Button variant="ghost" onClick={() => setInvitesOpen(true)}>
+                  <Inbox />
+                  {t('invites.listShort')}
+                  {!!invites?.counts.open && <span className="grid min-w-5 place-items-center rounded-full bg-accent-soft px-1.5 text-[11px] font-bold text-accent-text">{invites.counts.open}</span>}
+                </Button>
+                <Button variant="secondary" onClick={() => setInviteOpen(true)}>
+                  <Send />
+                  {t('invites.new')}
+                </Button>
+                <Button variant="primary" onClick={() => setNewOpen(true)}>
+                  <Plus />
+                  {t('deals.new')}
+                </Button>
+              </>
             )}
           </>
         }
@@ -481,6 +497,8 @@ export function DealsPage() {
       )}
 
       <NewDealDialog open={newOpen} onOpenChange={setNewOpen} />
+      <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
+      <InvitesSheet open={invitesOpen} onClose={() => setInvitesOpen(false)} onNew={() => (setInvitesOpen(false), setInviteOpen(true))} />
     </div>
   );
 }

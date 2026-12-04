@@ -6,6 +6,7 @@ import { loadConfig, type AppConfig } from '../config.js';
 import { createDb, type DbHandle } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { seedDemo } from '../db/seed.js';
+import type { Mailer } from '../lib/mailer.js';
 
 export interface TestCtx {
   app: FastifyInstance;
@@ -15,7 +16,7 @@ export interface TestCtx {
 }
 
 /** Fresh database, migrations, fictional demo data and an app instance. */
-export async function setup(overrides: Partial<Record<string, string>> = {}, opts: { seed?: boolean } = {}): Promise<TestCtx> {
+export async function setup(overrides: Partial<Record<string, string>> = {}, opts: { seed?: boolean; mailer?: Mailer } = {}): Promise<TestCtx> {
   const config = loadConfig({ ...process.env, ...overrides });
   // Tests wipe the database they run against: refuse anything not clearly named as a test database.
   if (!/test/i.test(new URL(config.DATABASE_URL).pathname)) {
@@ -27,7 +28,7 @@ export async function setup(overrides: Partial<Record<string, string>> = {}, opt
   await handle.db.execute(sql`create schema public`);
   await runMigrations(handle.db);
   if (opts.seed !== false) await seedDemo(handle.db, config.TIME_ZONE);
-  const app = await buildApp(handle.db, config);
+  const app = await buildApp(handle.db, config, { mailer: opts.mailer });
   await app.ready();
   return {
     app,

@@ -47,6 +47,18 @@ const EnvSchema = z.object({
     .optional()
     .transform((v) => v !== 'false'),
   MAX_UPLOAD_MB: z.coerce.number().int().positive().default(10),
+  /**
+   * Outgoing email through Brevo's web API (HTTPS, so it also works where SMTP ports are blocked).
+   * Without a key the platform still works: links are copied or shared by hand instead of emailed.
+   */
+  BREVO_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
+  /** The sender address, verified in Brevo (for example miko.cataldo@odiens.it). */
+  MAIL_FROM: z.string().trim().email().optional().or(z.literal('').transform(() => undefined)),
+  MAIL_FROM_NAME: z.string().trim().transform((v) => v || 'Otofarma').default('Otofarma'),
   TIME_ZONE: z.string().default('Europe/Rome'),
   LOG_LEVEL: z.string().default('info'),
 });

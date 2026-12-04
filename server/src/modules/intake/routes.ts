@@ -25,6 +25,7 @@ import { addDays, audit, notify, sha256, todayIn } from '../../lib/platform.js';
 import { logActivity, usersWithDealPermission } from '../deals/routes.js';
 import { findDuplicates, loadDealFor, nextDealNumber } from '../deals/service.js';
 import { avatarUrls } from '../people/avatars.js';
+import { completeInvite, publicInviteForm } from './invites.js';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const optional = (max: number) =>
@@ -38,6 +39,8 @@ const optional = (max: number) =>
 /** What the public form sends. Codes, not labels: the web app shows them in the visitor's language. */
 export const IntakeBody = z.object({
   link: z.string().trim().max(60).optional(),
+  /** A personal invitation token (from an emailed link) instead of a form link. */
+  invite: z.string().trim().max(80).optional(),
   shop: z.object({
     name: text(160),
     businessType: z.enum(INTAKE_BUSINESS_TYPES),
@@ -92,7 +95,7 @@ export type IntakeInput = z.infer<typeof IntakeBody>;
 
 const MIN_FILL_MS = 4000;
 
-async function currentPrivacy(db: Tx) {
+export async function currentPrivacy(db: Tx) {
   const [p] = await db.select().from(docTemplates).where(and(eq(docTemplates.kind, 'privacy_form'), eq(docTemplates.active, true)));
   return p ? { body: p.body, version: p.version } : null;
 }
@@ -124,7 +127,22 @@ export async function ensureDefaultIntakeLink(db: Tx) {
 }
 
 /** Records a submission as a new prospect deal. Exported so tests and the demo data can use it. */
-export async function createDealFromIntake(tx: Tx, input: IntakeInput, link: typeof intakeLinks.$inferSelect | null, meta: { ip?: string; userAgent?: string; timeZone: string }) {
+export interface IntakeOrigin {
+  /** Who owns the new deal (the person who sent a personal invitation); otherwise the link's owner. */
+  ownerId?: string | null;
+  leadSource?: string;
+  referrer?: string | null;
+  /** Wording for the deal history and the notification. */
+  via?: 'form' | 'invite';
+}
+
+export async function createDealFromIntake(
+  tx: Tx,
+  input: IntakeInput,
+  link: typeof intakeLinks.$inferSelect | null,
+  meta: { ip?: string; userAgent?: string; timeZone: string },
+  origin: IntakeOrigin = {},
+) {
   const regionName = regionForProvince(input.location.province);
   const [region] = regionName ? await tx.select({ id: regions.id }).from(regions).where(eq(regions.name, regionName)) : [];
   const vat = input.shop.vatNumber?.replace(/\s+/g, '').replace(/^IT/i, '');
@@ -132,7 +150,8 @@ export async function createDealFromIntake(tx: Tx, input: IntakeInput, link: typ
   const site = { addressLine: input.location.address, city: input.location.town };
   const duplicates = await findDuplicates(tx, { name: input.shop.name, town: input.location.town, vatNumber: vat ?? null, addresses: [site] });
   const number = await nextDealNumber(tx, new Date().getFullYear());
-  const ownerId = link?.ownerId ?? null;
+  const ownerId = origin.ownerId !== undefined ? origin.ownerId : (link?.ownerId ?? null);
+  const viaInvite = origin.via === 'invite';
 
   const [deal] = await tx
     .insert(deals)
@@ -144,10 +163,10 @@ export async function createDealFromIntake(tx: Tx, input: IntakeInput, link: typ
       province: input.location.province,
       regionId: region?.id ?? null,
       vatNumber: vat ?? null,
-      leadSource: 'Modulo clienti',
-      referrer: link && !link.isDefault ? link.label : null,
+      leadSource: origin.leadSource ?? 'Modulo clienti',
+      referrer: origin.referrer !== undefined ? origin.referrer : link && !link.isDefault ? link.label : null,
       ownerId,
-      nextActionText: `Ricontattare ${contactName} (richiesta dal modulo clienti)`,
+      nextActionText: viaInvite ? `Preparare l'offerta per ${contactName} (modulo compilato)` : `Ricontattare ${contactName} (richiesta dal modulo clienti)`,
       nextActionDue: new Date(`${addDays(todayIn(meta.timeZone), 1)}T09:00:00Z`),
       nextActionOwnerId: ownerId,
       duplicateReview: duplicates.length ? 'pending' : 'none',
@@ -179,7 +198,7 @@ export async function createDealFromIntake(tx: Tx, input: IntakeInput, link: typ
     floorAreaM2: input.shop.floorArea ?? null,
   });
 
-  const { website: _w, elapsedMs: _e, consent: _c, ...payload } = input;
+  const { website: _w, elapsedMs: _e, consent: _c, invite: _i, ...payload } = input;
   await tx.insert(intakeSubmissions).values({
     linkId: link?.id ?? null,
     dealId: d.id,
@@ -190,7 +209,14 @@ export async function createDealFromIntake(tx: Tx, input: IntakeInput, link: typ
     userAgent: meta.userAgent?.slice(0, 300) ?? null,
   });
 
-  await logActivity(tx, d.id, null, 'system', `Request received from the client form (${contactName})`, { msg: 'intakeReceived', params: { name: contactName } });
+  await logActivity(
+    tx,
+    d.id,
+    null,
+    'system',
+    viaInvite ? `Form completed from a personal invitation (${contactName})` : `Request received from the client form (${contactName})`,
+    { msg: viaInvite ? 'inviteCompleted' : 'intakeReceived', params: { name: contactName } },
+  );
   if (duplicates.length) {
     await logActivity(tx, d.id, null, 'system', `Possible duplicate of ${duplicates.map((x) => x.number).join(', ')}`, { duplicates, msg: 'possibleDuplicate', params: { numbers: duplicates.map((x) => x.number).join(', ') } });
   }
@@ -199,15 +225,15 @@ export async function createDealFromIntake(tx: Tx, input: IntakeInput, link: typ
   const recipients = ownerId ? [ownerId] : await usersWithDealPermission(tx, d, 'deal.create');
   for (const uid of recipients) {
     await notify(tx, uid, {
-      kind: 'intake',
-      title: `New request from the client form: ${d.name}`,
+      kind: viaInvite ? 'invite_completed' : 'intake',
+      title: viaInvite ? `${contactName} filled in the form: ${d.name}` : `New request from the client form: ${d.name}`,
       body: `${contactName} · ${d.town}`,
       link: `/hq/deals/${d.id}`,
       eventKey: `intake:${d.id}`,
       params: { deal: d.name, name: contactName, town: d.town },
     });
   }
-  await audit(tx, null, { action: 'intake.submitted', entityType: 'deal', entityId: d.id, dealId: d.id, summary: `${d.number} ${d.name}`, ip: meta.ip ?? null, data: { link: link?.slug ?? null, duplicates: duplicates.length } });
+  await audit(tx, null, { action: 'intake.submitted', entityType: 'deal', entityId: d.id, dealId: d.id, summary: `${d.number} ${d.name}`, ip: meta.ip ?? null, data: { link: link?.slug ?? null, via: origin.via ?? 'form', duplicates: duplicates.length } });
   return { deal: d, duplicates };
 }
 
@@ -216,7 +242,8 @@ export function registerIntakeRoutes(app: App, ctx: AppContext) {
   const { db, config } = ctx;
 
   // --- Public: what the form page needs to show ------------------------------------------------
-  r.get('/api/public/form', { schema: { querystring: z.object({ link: z.string().max(60).optional() }) } }, async (req) => {
+  r.get('/api/public/form', { schema: { querystring: z.object({ link: z.string().max(60).optional(), invite: z.string().max(80).optional() }) } }, async (req) => {
+    if (req.query.invite) return publicInviteForm(db, req.query.invite);
     const link = await resolveLink(db, req.query.link);
     if (!link) throw notFound('This form link is not active');
     const privacy = await currentPrivacy(db);
@@ -239,12 +266,17 @@ export function registerIntakeRoutes(app: App, ctx: AppContext) {
       // Bots fill the hidden field or send in a blink: accept quietly, store nothing.
       if (b.website || b.elapsedMs < MIN_FILL_MS) return reply.code(201).send({ ok: true });
       if (b.shop.vatNumber && !isValidPartitaIva(b.shop.vatNumber)) throw badRequest('Check the VAT number', { 'shop.vatNumber': 'invalid' });
-      const link = await resolveLink(db, b.link);
-      if (!link) throw notFound('This form link is not active');
       const privacy = await currentPrivacy(db);
       if (!privacy) throw notFound('The form is not available');
       if (b.privacyVersion !== privacy.version) throw conflict('The privacy notice has been updated. Please reload the page.');
-      await db.transaction((tx) => createDealFromIntake(tx, b, link, { ip: req.ip, userAgent: req.headers['user-agent'], timeZone: config.TIME_ZONE }));
+      const meta = { ip: req.ip, userAgent: req.headers['user-agent'], timeZone: config.TIME_ZONE };
+      if (b.invite) {
+        await db.transaction((tx) => completeInvite(tx, b.invite!, b, meta));
+        return reply.code(201).send({ ok: true });
+      }
+      const link = await resolveLink(db, b.link);
+      if (!link) throw notFound('This form link is not active');
+      await db.transaction((tx) => createDealFromIntake(tx, b, link, meta));
       return reply.code(201).send({ ok: true });
     },
   );

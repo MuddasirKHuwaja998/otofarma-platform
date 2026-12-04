@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { OPEN_SUPPLY_STATUSES, regionForProvince, type SupplyStatus } from '@oto/shared';
 import type { Db, Tx } from '../../db/client.js';
-import { assignments, items, locationStock, regions, stockMovements, supplyEvents, supplyRequestLines, supplyRequests, users } from '../../db/schema.js';
+import { assignments, itemImages, items, locationStock, regions, stockMovements, supplyEvents, supplyRequestLines, supplyRequests, users } from '../../db/schema.js';
 import { blocked } from '../../lib/errors.js';
 import { notify, type NotifyInput } from '../../lib/platform.js';
 import { roleHas, type Permission, type Role } from '@oto/shared';
@@ -147,3 +147,23 @@ export async function notifyMany(tx: Tx, userIds: string[], except: string | nul
 }
 
 export const isOpen = (status: string) => (OPEN_SUPPLY_STATUSES as readonly string[]).includes(status);
+
+/** Versioned address of an uploaded item photo: a new photo gets a new URL, so browsers keep each one for good. */
+export const itemImageUrl = (itemId: string, updatedAt: Date) => `/api/items/${itemId}/image?v=${updatedAt.getTime()}`;
+
+/** Photo address for each item: an uploaded photo first, else the picture shipped with the app, else none. */
+export async function itemImageUrls(db: Conn, rows: { id: string; imagePath: string | null }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!rows.length) return out;
+  const uploads = await db
+    .select({ itemId: itemImages.itemId, updatedAt: itemImages.updatedAt })
+    .from(itemImages)
+    .where(inArray(itemImages.itemId, rows.map((r) => r.id)));
+  const up = new Map(uploads.map((u) => [u.itemId, u.updatedAt]));
+  for (const r of rows) {
+    const u = up.get(r.id);
+    if (u) out.set(r.id, itemImageUrl(r.id, u));
+    else if (r.imagePath) out.set(r.id, r.imagePath);
+  }
+  return out;
+}

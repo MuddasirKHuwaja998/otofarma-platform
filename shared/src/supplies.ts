@@ -32,6 +32,22 @@ export const ITEM_CATEGORIES = [
 ] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 
+/** Hearing-aid styles, used to filter the selling list. */
+export const FORM_FACTORS = ['cic', 'endo', 'ric', 'bte', 'open_fit', 'cros'] as const;
+export type FormFactor = (typeof FORM_FACTORS)[number];
+
+/** Italian VAT rates a list price can be quoted without (4% applies to hearing aids). */
+export const VAT_RATES = [4, 5, 10, 22] as const;
+
+/** Price bands for filtering the selling list, in cents: [from, to). */
+export const PRICE_BANDS = [
+  { id: 'lt50', from: 0, to: 5_000 },
+  { id: '50_500', from: 5_000, to: 50_000 },
+  { id: '500_1000', from: 50_000, to: 100_000 },
+  { id: '1000_3000', from: 100_000, to: 300_000 },
+  { id: 'gte3000', from: 300_000, to: Number.MAX_SAFE_INTEGER },
+] as const;
+
 /** Suggested units; any short unit is accepted. */
 export const ITEM_UNITS = ['pz', 'conf', 'risma', 'scatola', 'kit', 'rotolo', 'litro'] as const;
 

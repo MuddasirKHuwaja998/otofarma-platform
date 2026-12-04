@@ -48,6 +48,8 @@ interface FormInfo {
   link: string | null;
   contact: { name: string; avatarUrl: string | null } | null;
   privacy: { body: string; version: number };
+  /** Present on a personal link sent by head office: the person's details are filled in already. */
+  invite?: { token: string; state: 'open' | 'completed' | 'expired'; firstName: string; lastName: string; email: string; phone: string | null; company: string | null; locale: 'it' | 'en' };
 }
 
 const BUSINESS: { id: string; icon: LucideIcon }[] = [
@@ -124,7 +126,7 @@ function validate(step: number, v: Values): Errors {
  */
 export function ClientFormPage() {
   const { t } = useTranslation();
-  const { slug } = useParams();
+  const { slug, token } = useParams();
   const [params] = useSearchParams();
   const { appearance } = useTheme();
   const [lang, setLang] = useState<'it' | 'en'>(params.get('lang') === 'en' ? 'en' : 'it');
@@ -149,11 +151,22 @@ export function ClientFormPage() {
   }, [t, lang]);
 
   const info = useQuery({
-    queryKey: ['public-form', slug ?? null],
-    queryFn: () => get<FormInfo>(`/api/public/form${slug ? `?link=${encodeURIComponent(slug)}` : ''}`),
+    queryKey: ['public-form', token ?? null, slug ?? null],
+    queryFn: () => get<FormInfo>(`/api/public/form${token ? `?invite=${encodeURIComponent(token)}` : slug ? `?link=${encodeURIComponent(slug)}` : ''}`),
     retry: false,
     meta: { silent: true },
   });
+  const invite = info.data?.invite ?? null;
+  const [inviteState, setInviteState] = useState<'open' | 'completed' | 'expired' | null>(null);
+  const prefilled = useRef(false);
+  // A personal link opens with the person's details already in place, in the language they were invited in.
+  useEffect(() => {
+    if (!invite || prefilled.current) return;
+    prefilled.current = true;
+    setInviteState(invite.state);
+    if (!params.get('lang')) setLang(invite.locale === 'en' ? 'en' : 'it');
+    setV((p) => ({ ...p, firstName: invite.firstName, lastName: invite.lastName, email: invite.email, phone: invite.phone ?? p.phone, name: invite.company ?? p.name }));
+  }, [invite, params]);
 
   const set = <K extends keyof Values>(k: K, value: Values[K]) => {
     setV((p) => ({ ...p, [k]: value }));
@@ -188,6 +201,7 @@ export function ClientFormPage() {
     try {
       await post('/api/public/form', {
         link: info.data.link ?? undefined,
+        invite: invite?.token,
         shop: {
           name: v.name.trim(),
           businessType: v.businessType,
@@ -210,7 +224,9 @@ export function ClientFormPage() {
       setDone(true);
       scrollTop();
     } catch (x) {
-      if (x instanceof ApiError && x.status === 409) setFailure(t('form.failure.privacy'));
+      if (x instanceof ApiError && x.code === 'already_completed') setInviteState('completed');
+      else if (x instanceof ApiError && x.status === 410) setInviteState('expired');
+      else if (x instanceof ApiError && x.status === 409) setFailure(t('form.failure.privacy'));
       else if (x instanceof ApiError && x.status === 429) setFailure(t('form.failure.tooMany'));
       else if (x instanceof ApiError && x.status === 400) setFailure(t('form.failure.check'));
       else setFailure(t('form.failure.generic'));
@@ -239,9 +255,9 @@ export function ClientFormPage() {
           </div>
         </header>
         <div className="relative mx-auto max-w-3xl px-5 pb-24 pt-10 sm:pt-14">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">{t('form.eyebrow')}</p>
-          <h1 className="mt-3 max-w-xl text-[30px] font-semibold leading-[1.1] tracking-[-0.02em] sm:text-[40px]">{t('form.title')}</h1>
-          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/80">{t('form.subtitle')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">{invite ? t('form.invite.eyebrow') : t('form.eyebrow')}</p>
+          <h1 className="mt-3 max-w-xl text-[30px] font-semibold leading-[1.1] tracking-[-0.02em] sm:text-[40px]">{invite ? t('form.invite.title', { name: invite.firstName }) : t('form.title')}</h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/80">{invite ? t('form.invite.subtitle') : t('form.subtitle')}</p>
           {contact && (
             <div className="mt-6 inline-flex items-center gap-3 rounded-full bg-white/10 py-1.5 pl-1.5 pr-4 backdrop-blur">
               <Avatar name={contact.name} src={contact.avatarUrl} size={34} className="ring-2 ring-white/40" />
@@ -267,8 +283,12 @@ export function ClientFormPage() {
               <p className="text-lg font-semibold">{t('form.unavailableTitle')}</p>
               <p className="max-w-sm text-sm text-muted">{t('form.unavailableBody')}</p>
             </div>
+          ) : inviteState === 'completed' && !done ? (
+            <InviteClosed kind="completed" name={invite?.firstName ?? ''} contact={contact ?? null} />
+          ) : inviteState === 'expired' ? (
+            <InviteClosed kind="expired" name={invite?.firstName ?? ''} contact={contact ?? null} />
           ) : done ? (
-            <Success name={v.firstName.trim()} contact={contact ?? null} onAgain={() => { setV(empty); setStep(0); setDone(false); started.current = Date.now(); }} />
+            <Success name={v.firstName.trim()} contact={contact ?? null} onAgain={invite ? undefined : () => { setV(empty); setStep(0); setDone(false); started.current = Date.now(); }} />
           ) : (
             <>
               <Stepper step={step} />
@@ -578,7 +598,31 @@ function Summary({ v }: { v: Values }) {
   );
 }
 
-function Success({ name, contact, onAgain }: { name: string; contact: FormInfo['contact']; onAgain: () => void }) {
+/** A personal link that was already used, or has expired. */
+function InviteClosed({ kind, name, contact }: { kind: 'completed' | 'expired'; name: string; contact: FormInfo['contact'] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid justify-items-center gap-5 px-6 py-14 text-center sm:px-10">
+      <div className={cn('grid size-20 place-items-center rounded-full', kind === 'completed' ? 'bg-success-soft text-success' : 'bg-warning-soft text-[color-mix(in_oklch,var(--warning)_75%,var(--fg))]')}>
+        {kind === 'completed' ? <CheckCircle2 className="size-10" /> : <Lock className="size-9" />}
+      </div>
+      <div className="grid gap-2">
+        <h2 className="text-2xl font-semibold tracking-[-0.01em]">{kind === 'completed' ? t('form.invite.completedTitle', { name }) : t('form.invite.expiredTitle')}</h2>
+        <p className="mx-auto max-w-md text-[15px] text-muted">{kind === 'completed' ? t('form.invite.completedBody') : t('form.invite.expiredBody')}</p>
+      </div>
+      {contact && (
+        <div className="flex items-center gap-3 rounded-full bg-surface-2 py-1.5 pl-1.5 pr-4 text-sm">
+          <Avatar name={contact.name} src={contact.avatarUrl} size={32} />
+          <span>
+            {t('form.done.contact')} <span className="font-semibold">{contact.name}</span>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Success({ name, contact, onAgain }: { name: string; contact: FormInfo['contact']; onAgain?: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="grid justify-items-center gap-5 px-6 py-14 text-center sm:px-10">
@@ -605,9 +649,11 @@ function Success({ name, contact, onAgain }: { name: string; contact: FormInfo['
           </span>
         </div>
       )}
-      <Button variant="ghost" onClick={onAgain}>
-        {t('form.done.again')}
-      </Button>
+      {onAgain && (
+        <Button variant="ghost" onClick={onAgain}>
+          {t('form.done.again')}
+        </Button>
+      )}
     </div>
   );
 }
