@@ -16,6 +16,8 @@ import {
   users,
 } from '../../db/schema.js';
 import { requireGlobalPermission } from '../../lib/access.js';
+import { PASSWORD_RULE } from '../../auth/routes.js';
+import bcrypt from 'bcryptjs';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { audit, newToken, sha256 } from '../../lib/platform.js';
 import { avatarUrls } from '../people/avatars.js';
@@ -39,6 +41,25 @@ export const AssignmentInput = z
       c.addIssue({ code: 'custom', path: ['scopeKind'], message: 'Centre roles are given per location' });
     if (v.validFrom && v.validTo && v.validTo < v.validFrom) c.addIssue({ code: 'custom', path: ['validTo'], message: 'End date is before start date' });
   });
+
+/** Everything at head office, network-wide: for the people who run the platform day to day. */
+export const FULL_ACCESS_ROLES = ['hq_admin', 'hq_approver', 'deal_manager', 'network_ops', 'warehouse'] as const;
+
+const AccessChoice = z.object({ preset: z.literal('full').optional(), assignment: AssignmentInput.optional() }).refine((v) => v.preset === 'full' || !!v.assignment, {
+  message: 'Choose the access',
+  path: ['role'],
+});
+
+/** Accepts the access either nested (`assignment`) or as flat fields (`role`, `scopeKind`…) for older clients. */
+function withAccess<T extends z.ZodTypeAny>(base: T) {
+  return z.preprocess((v) => {
+    if (v && typeof v === 'object' && 'role' in v && !('assignment' in v)) {
+      const { role, scopeKind, scopeId, reviewerFocus, validFrom, validTo, ...rest } = v as Record<string, unknown>;
+      return { ...rest, assignment: { role, scopeKind, scopeId, reviewerFocus, validFrom, validTo } };
+    }
+    return v;
+  }, base.and(AccessChoice));
+}
 
 export function registerAdminRoutes(app: App, ctx: AppContext) {
   const r = typed(app);
@@ -65,6 +86,63 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
     const photos = await avatarUrls(db);
     return rows.map((u) => ({ ...u, avatarUrl: photos.get(u.id) ?? null, assignments: all.filter((a) => a.userId === u.id) }));
   });
+
+  /** Create an account directly with a password the administrator hands over (no invitation link needed). */
+  r.post(
+    '/api/admin/users',
+    {
+      schema: {
+        body: withAccess(z.object({ name: z.string().trim().min(2).max(120), email: z.string().trim().email().max(200), password: PASSWORD_RULE })),
+      },
+    },
+    async (req) => {
+      const actor = actorOf(req);
+      requireGlobalPermission(actor, 'users.manage');
+      const b = req.body;
+      const email = b.email.toLowerCase();
+      const passwordHash = await bcrypt.hash(b.password, 12);
+      return db.transaction(async (tx) => {
+        const [existing] = await tx.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`);
+        if (existing) throw badRequest('Someone already has an account with this email', { email: 'Someone already has an account with this email' });
+        const [u] = await tx.insert(users).values({ email, name: b.name, passwordHash, locale: 'it' }).returning({ id: users.id, name: users.name, email: users.email });
+        const grants =
+          b.preset === 'full'
+            ? FULL_ACCESS_ROLES.map((role) => ({ role, scopeKind: 'all', scopeId: null, reviewerFocus: null, validTo: null as string | null }))
+            : [
+                {
+                  role: b.assignment!.role,
+                  scopeKind: b.assignment!.scopeKind,
+                  scopeId: b.assignment!.scopeKind === 'all' ? null : (b.assignment!.scopeId ?? null),
+                  reviewerFocus: b.assignment!.role === 'hq_reviewer' ? (b.assignment!.reviewerFocus ?? null) : null,
+                  validTo: b.assignment!.validTo ?? null,
+                },
+              ];
+        for (const g of grants) await tx.insert(assignments).values({ userId: u!.id, ...g, createdBy: actor.userId });
+        // Any invitation still open for this email is no longer needed.
+        await tx.update(invitations).set({ revokedAt: new Date() }).where(and(sql`lower(${invitations.email}) = ${email}`, isNull(invitations.acceptedAt), isNull(invitations.revokedAt)));
+        await audit(tx, actor, { action: 'user.created', entityType: 'user', entityId: u!.id, data: { preset: b.preset ?? null, roles: grants.map((g) => g.role) } });
+        return { ...u!, signInUrl: `${config.APP_URL.replace(/\/$/, '')}/signin` };
+      });
+    },
+  );
+
+  /** Set a new password for someone who forgot theirs. They are signed out everywhere else. */
+  r.post(
+    '/api/admin/users/:id/password',
+    { schema: { params: z.object({ id: uuid }), body: z.object({ password: PASSWORD_RULE }) } },
+    async (req) => {
+      const actor = actorOf(req);
+      requireGlobalPermission(actor, 'users.manage');
+      const passwordHash = await bcrypt.hash(req.body.password, 12);
+      return db.transaction(async (tx) => {
+        const [u] = await tx.update(users).set({ passwordHash, status: 'active', updatedAt: new Date() }).where(eq(users.id, req.params.id)).returning({ id: users.id });
+        if (!u) throw notFound();
+        await tx.delete(sessions).where(and(eq(sessions.userId, u.id), sql`${sessions.id} <> ${actor.sessionId}`));
+        await audit(tx, actor, { action: 'user.password_set', entityType: 'user', entityId: u.id });
+        return { ok: true };
+      });
+    },
+  );
 
   r.patch(
     '/api/admin/users/:id',
@@ -184,17 +262,15 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
     '/api/admin/invitations',
     {
       schema: {
-        body: z.intersection(
-          z.object({ email: z.string().trim().email().max(200), name: z.string().trim().min(2).max(120) }),
-          AssignmentInput,
-        ),
+        body: withAccess(z.object({ email: z.string().trim().email().max(200), name: z.string().trim().min(2).max(120) })),
       },
     },
     async (req) => {
       const actor = actorOf(req);
       requireGlobalPermission(actor, 'users.manage');
       const token = newToken();
-      const b = req.body;
+      const { preset, assignment, ...who } = req.body;
+      const b = { ...who, ...(preset === 'full' ? { role: 'hq_admin' as const, scopeKind: 'all' as const, scopeId: null, reviewerFocus: null, validTo: null } : assignment!) };
       const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
       const inv = await db.transaction(async (tx) => {
         const [row] = await tx
@@ -208,11 +284,12 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
             scopeId: b.scopeKind === 'all' ? null : (b.scopeId ?? null),
             reviewerFocus: b.role === 'hq_reviewer' ? (b.reviewerFocus ?? null) : null,
             validTo: b.validTo ?? null,
+            preset: preset ?? null,
             expiresAt,
             invitedBy: actor.userId,
           })
           .returning({ id: invitations.id });
-        await audit(tx, actor, { action: 'invitation.created', entityType: 'invitation', entityId: row!.id, data: { role: b.role, scopeKind: b.scopeKind } });
+        await audit(tx, actor, { action: 'invitation.created', entityType: 'invitation', entityId: row!.id, data: { role: b.role, scopeKind: b.scopeKind, preset: preset ?? null } });
         return row!;
       });
       // No email is sent from the pilot: the administrator shares the link securely.

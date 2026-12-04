@@ -18,7 +18,7 @@ const LABEL = {
   centre_manager: 'Centre manager',
   centre_staff: 'Centre staff',
 };
-const LATER = new Set(['location.view', 'location.manage', 'location.activate', 'catalogue.manage', 'request.queue', 'fulfilment.manage', 'reports.view', 'centre.workspace', 'centre.team']);
+const LATER = new Set(['location.activate', 'reports.view', 'centre.team']);
 
 const head = `| Permission | ${ROLES.map((r) => LABEL[r]).join(' | ')} |\n|---|${ROLES.map(() => ':-:').join('|')}|`;
 const rows = PERMISSIONS.map((p) => `| \`${p}\`${LATER.has(p) ? ' ¹' : ''} | ${ROLES.map((r) => (ROLE_PERMISSIONS[r].includes(p) ? '●' : '')).join(' | ')} |`);
@@ -42,7 +42,7 @@ request; the web app only uses them to decide what to show.
 ${head}
 ${rows.join('\n')}
 
-¹ Declared now so the matrix is complete; the screens arrive in milestones 2–4.
+¹ Declared now so the matrix is complete; the screens arrive in later milestones (site activation, reports, centre team).
 
 ## Scope
 

@@ -16,7 +16,7 @@ export interface Session {
   assignments?: Assignment[];
   permissions?: string[];
   panels?: { hq: boolean; centre: boolean };
-  mfa?: { enabled: boolean; verified: boolean; enrolmentRequired: boolean };
+  mfa?: { offered?: boolean; enabled: boolean; verified: boolean; enrolmentRequired: boolean };
   demo: boolean;
   demoAccounts?: { email: string; name: string; role: string; roles: string[]; avatarUrl: string | null }[];
   demoPassword?: string | null;

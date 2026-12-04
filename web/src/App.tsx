@@ -39,6 +39,30 @@ const CentreHome = named(
   () => import("./pages/centre/CentreHome"),
   "CentreHome",
 );
+const CentreRequestsPage = named(
+  () => import("./pages/centre/CentreHome"),
+  "CentreRequestsPage",
+);
+const CentreStockPage = named(
+  () => import("./pages/centre/CentreHome"),
+  "CentreStockPage",
+);
+const SellingListPage = named(
+  () => import("./pages/centre/CentreHome"),
+  "SellingListPage",
+);
+const LocationsPage = named(
+  () => import("./pages/hq/LocationsPage"),
+  "LocationsPage",
+);
+const RequestsPage = named(
+  () => import("./pages/hq/RequestsPage"),
+  "RequestsPage",
+);
+const CataloguePage = named(
+  () => import("./pages/hq/CataloguePage"),
+  "CataloguePage",
+);
 const ApprovalsPage = named(
   () => import("./pages/hq/ApprovalsPage"),
   "ApprovalsPage",
@@ -218,6 +242,11 @@ export function App() {
             <Route path="offers/:id" element={<OfferPage />} />
             <Route path="offers/:id/edit" element={<OfferEditorPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
+            <Route path="locations" element={<LocationsPage />} />
+            <Route path="locations/:id" element={<LocationsPage />} />
+            <Route path="requests" element={<RequestsPage />} />
+            <Route path="requests/:id" element={<RequestsPage />} />
+            <Route path="catalogues" element={<CataloguePage />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="audit" element={<AuditPage />} />
@@ -227,12 +256,17 @@ export function App() {
             path="/centre"
             element={
               <RequireAuth panel="centre">
-                <Suspense fallback={null}>
-                  <CentreHome />
-                </Suspense>
+                <AppShell />
               </RequireAuth>
             }
-          />
+          >
+            <Route index element={<CentreHome />} />
+            <Route path="requests" element={<CentreRequestsPage />} />
+            <Route path="requests/:id" element={<CentreRequestsPage />} />
+            <Route path="stock" element={<CentreStockPage />} />
+            <Route path="listino" element={<SellingListPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
           <Route
             path="/account"
             element={

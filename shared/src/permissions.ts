@@ -31,13 +31,16 @@ export const PERMISSIONS = [
   'deal.sign',
   'deal.close',
   'approvals.view',
-  // Later milestones (declared now so the matrix is complete)
+  // Shops, catalogue, stock and supply requests
   'location.view',
   'location.manage',
   'location.activate',
   'catalogue.manage',
+  /** See shop supply requests, raise them for a shop and approve, reduce or decline their lines. */
   'request.queue',
+  /** Ship approved quantities and keep the warehouse stock. */
   'fulfilment.manage',
+  // Later milestones (declared now so the matrix is complete)
   'reports.view',
   'centre.workspace',
   'centre.team',
@@ -46,7 +49,17 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 /** Role → permissions. One place, used by server enforcement, docs and the web app. */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  hq_admin: ['users.manage', 'settings.manage', 'audit.view', 'catalogue.manage', 'reports.view'],
+  hq_admin: [
+    'users.manage',
+    'settings.manage',
+    'audit.view',
+    'location.view',
+    'location.manage',
+    'catalogue.manage',
+    'request.queue',
+    'fulfilment.manage',
+    'reports.view',
+  ],
   deal_manager: [
     'deal.view',
     'deal.create',
@@ -79,11 +92,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'approvals.view',
     'location.view',
     'location.activate',
+    'request.queue',
     'reports.view',
   ],
   hq_reviewer: ['deal.view', 'deal.restricted_view', 'diligence.review', 'deal.document_upload'],
-  network_ops: ['location.view', 'location.manage', 'request.queue', 'reports.view'],
-  warehouse: ['fulfilment.manage'],
+  network_ops: ['location.view', 'location.manage', 'request.queue', 'fulfilment.manage', 'reports.view'],
+  warehouse: ['location.view', 'fulfilment.manage'],
   centre_manager: ['centre.workspace', 'centre.team'],
   centre_staff: ['centre.workspace'],
 };

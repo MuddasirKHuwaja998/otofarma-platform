@@ -276,7 +276,7 @@ function Security() {
 
   return (
     <div className="grid gap-5">
-      <Section title={t('account.mfa')} description={t('account.mfaBody')}>
+      {s?.mfa?.offered !== false && <Section title={t('account.mfa')} description={t('account.mfaBody')}>
         {s?.mfa?.enabled ? (
           <div className="flex items-center gap-3 rounded-xl bg-success-soft px-4 py-3 text-sm">
             <ShieldCheck className="size-5 text-success" />
@@ -309,7 +309,7 @@ function Security() {
             <Button variant="primary" loading={start.isPending} onClick={() => start.mutate()}><ShieldCheck />{t('account.setUpMfa')}</Button>
           </div>
         )}
-      </Section>
+      </Section>}
 
       <Section title={t('account.password')} description={t('account.passwordBody')}>
         <form

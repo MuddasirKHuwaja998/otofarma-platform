@@ -158,7 +158,7 @@ describe('a new real installation', () => {
       const session = (await c.get('/api/auth/session')).body;
       expect(session.demoAccounts ?? []).toHaveLength(0);
       const rows = await fresh.handle.db.execute(sql`select a.role from assignments a join users u on u.id = a.user_id where u.email = 'admin@otofarma.example' order by a.role`);
-      expect((rows.rows as { role: string }[]).map((r) => r.role)).toEqual(['deal_manager', 'hq_admin', 'hq_approver']);
+      expect((rows.rows as { role: string }[]).map((r) => r.role)).toEqual(['deal_manager', 'hq_admin', 'hq_approver', 'network_ops', 'warehouse']);
       const regionCount = await fresh.handle.db.execute(sql`select count(*)::int as n from regions`);
       expect((regionCount.rows[0] as { n: number }).n).toBe(20);
 

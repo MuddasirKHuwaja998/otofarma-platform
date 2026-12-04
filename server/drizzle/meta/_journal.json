@@ -36,6 +36,13 @@
       "when": 1796294024545,
       "tag": "0004_client_form",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796379536782,
+      "tag": "0005_supplies",
+      "breakpoints": true
     }
   ]
 }

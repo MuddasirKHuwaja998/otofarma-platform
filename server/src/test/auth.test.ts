@@ -96,7 +96,7 @@ describe('invitations', () => {
 describe('multifactor authentication outside demo mode', () => {
   let strict: TestCtx;
   beforeAll(async () => {
-    strict = await setup({ DEMO_MODE: 'false' });
+    strict = await setup({ DEMO_MODE: 'false', MFA_REQUIRED: 'true' });
   });
   afterAll(async () => strict.close());
 
@@ -121,24 +121,22 @@ describe('multifactor authentication outside demo mode', () => {
   });
 });
 
-describe('two-step sign-in made optional for a pilot (MFA_REQUIRED=false)', () => {
-  let relaxed: TestCtx;
+describe('two-step sign-in switched off (the default)', () => {
+  let plain: TestCtx;
   beforeAll(async () => {
-    relaxed = await setup({ DEMO_MODE: 'false', MFA_REQUIRED: 'false' });
+    plain = await setup({ DEMO_MODE: 'false' });
   });
-  afterAll(async () => relaxed.close());
+  afterAll(async () => plain.close());
 
-  it('lets privileged users in with a password, keeps it on for those who turned it on, and stays out of demo mode', async () => {
-    const marco = await login(relaxed.app, 'marco');
+  it('signs everyone in with email and password only, even someone who set up an authenticator before', async () => {
+    const marco = await login(plain.app, 'marco');
     expect((await marco.get('/api/deals')).status).toBe(200);
     const session = await marco.get('/api/auth/session');
-    expect(session.body.mfa.enrolmentRequired).toBe(false);
+    expect(session.body.mfa).toMatchObject({ offered: false, enrolmentRequired: false, verified: true });
     expect(session.body.demo).toBe(false);
-
-    const setupRes = await marco.post('/api/auth/mfa/setup');
-    const code = (await marco.post('/api/test/totp', { secret: setupRes.body.secret })).body.code;
-    expect((await marco.post('/api/auth/mfa/confirm', { code })).status).toBe(200);
-    const again = await login(relaxed.app, 'marco');
-    expect((await again.get('/api/deals')).body.error.code).toBe('mfa_required');
+    // Turn it on behind the scenes: with the switch off, it is still never asked for.
+    await plain.handle.db.update(users).set({ mfaEnabled: true, mfaSecret: 'JBSWY3DPEHPK3PXP' }).where(eq(users.email, 'marco@demo.otofarma.test'));
+    const again = await login(plain.app, 'marco');
+    expect((await again.get('/api/deals')).status).toBe(200);
   });
 });

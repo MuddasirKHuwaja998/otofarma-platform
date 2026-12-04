@@ -29,13 +29,13 @@ const EnvSchema = z.object({
   /** Demo mode: shows demo accounts on the sign-in page and lets privileged users skip MFA enrolment. */
   DEMO_MODE: bool,
   /**
-   * Two-step sign-in is required for privileged roles (brief section 10). Set to "false" only for a pilot:
-   * people can still turn it on themselves under Account → Security.
+   * Two-step sign-in (authenticator app) for privileged roles (brief section 10). Off by default so people
+   * sign in with email and password only; set to "true" to require it again.
    */
   MFA_REQUIRED: z
     .string()
     .optional()
-    .transform((v) => v !== 'false'),
+    .transform((v) => v === 'true'),
   /** Seed fictional demo data on first start when the database is empty. */
   DEMO_SEED: bool,
   /** Real installations: who receives the one-time link to create the first administrator account. */

@@ -1,4 +1,4 @@
-import { eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { eq, inArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import {
   canSeeTerms,
   roleHas,
@@ -124,4 +124,52 @@ export function dealScopeCondition(actor: Actor, permission: Permission = 'deal.
 /** Roles the actor holds right now, de-duplicated. */
 export function actorRoles(actor: Actor): Role[] {
   return [...new Set(actor.assignments.map((a) => a.role))];
+}
+
+// ---------------------------------------------------------------------------
+// Shops (locations)
+
+export interface LocationScopeRef {
+  id: string;
+  regionId: string | null;
+}
+
+function assignmentCoversLocation(a: ActiveAssignment, loc: LocationScopeRef): boolean {
+  switch (a.scopeKind) {
+    case 'all':
+      return true;
+    case 'region':
+      return a.scopeId !== null && a.scopeId === loc.regionId;
+    case 'location':
+      return a.scopeId === loc.id;
+    default:
+      return false;
+  }
+}
+
+export function canOnLocation(actor: Actor, loc: LocationScopeRef, permission: Permission): boolean {
+  return actor.assignments.some((a) => assignmentCoversLocation(a, loc) && roleHas(a.role, permission));
+}
+
+export function requireOnLocation(actor: Actor, loc: LocationScopeRef, permission: Permission): void {
+  if (!canOnLocation(actor, loc, permission)) throw forbidden();
+}
+
+/** SQL condition limiting a locations query to the shops the actor covers with a permission. */
+export function locationScopeCondition(actor: Actor, permission: Permission, table: { id: AnyColumn; regionId: AnyColumn }): SQL {
+  const relevant = actor.assignments.filter((a) => roleHas(a.role, permission));
+  if (relevant.length === 0) return sql`false`;
+  if (relevant.some((a) => a.scopeKind === 'all')) return sql`true`;
+  const regionIds = relevant.filter((a) => a.scopeKind === 'region' && a.scopeId).map((a) => a.scopeId!);
+  const locationIds = relevant.filter((a) => a.scopeKind === 'location' && a.scopeId).map((a) => a.scopeId!);
+  const parts: SQL[] = [];
+  if (regionIds.length) parts.push(inArray(table.regionId, regionIds));
+  if (locationIds.length) parts.push(inArray(table.id, locationIds));
+  if (parts.length === 0) return sql`false`;
+  return or(...parts)!;
+}
+
+/** The shops a centre user works in (centre roles are always given per shop). */
+export function centreLocationIds(actor: Actor): string[] {
+  return [...new Set(actor.assignments.filter((a) => a.scopeKind === 'location' && a.scopeId && roleHas(a.role, 'centre.workspace')).map((a) => a.scopeId!))];
 }

@@ -103,6 +103,8 @@ export const invitations = pgTable('invitations', {
   scopeKind: text('scope_kind').notNull(),
   scopeId: uuid('scope_id'),
   reviewerFocus: text('reviewer_focus'),
+  /** "full": every head-office role, network-wide (for the people who run the platform). */
+  preset: text('preset'),
   validTo: date('valid_to', { mode: 'string' }),
   expiresAt: ts('expires_at').notNull(),
   acceptedAt: ts('accepted_at'),
@@ -604,3 +606,202 @@ export const dealConditions = pgTable('deal_conditions', {
   resolvedAt: ts('resolved_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------
+// Shops, catalogue, stock and supply requests
+
+/** A shop in the network (brief: location). Code is permanent and human-readable. */
+export const locations = pgTable(
+  'locations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: text('code').notNull().unique(),
+    name: text('name').notNull(),
+    type: text('type').notNull().default('hearing_care'),
+    status: text('status').notNull().default('onboarding'),
+    addressLine: text('address_line'),
+    town: text('town').notNull(),
+    postcode: text('postcode'),
+    province: text('province'),
+    regionId: uuid('region_id').references(() => regions.id),
+    phone: text('phone'),
+    email: text('email'),
+    managerName: text('manager_name'),
+    notes: text('notes'),
+    dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
+    statusChangedAt: ts('status_changed_at'),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdBy: uuid('created_by'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('locations_region_idx').on(t.regionId)],
+);
+
+/** Items HQ manages: materials the shops use, and products they sell (the selling list). */
+export const items = pgTable(
+  'items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    kind: text('kind').notNull(),
+    category: text('category').notNull().default('other'),
+    unit: text('unit').notNull().default('pz'),
+    description: text('description'),
+    /** Retail price shown on the selling list, VAT included. Products only. */
+    salePriceCents: money('sale_price_cents'),
+    /** Units on hand at the central warehouse. */
+    warehouseStock: integer('warehouse_stock').notNull().default(0),
+    reorderLevel: integer('reorder_level'),
+    active: boolean('active').notNull().default(true),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdBy: uuid('created_by'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('items_code_unique').on(sql`lower(${t.code})`), index('items_kind_idx').on(t.kind)],
+);
+
+/** What each shop has on hand, per item. */
+export const locationStock = pgTable(
+  'location_stock',
+  {
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id, { onDelete: 'cascade' }),
+    quantity: integer('quantity').notNull().default(0),
+    updatedBy: uuid('updated_by'),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.locationId, t.itemId] })],
+);
+
+export const supplyRequests = pgTable(
+  'supply_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    status: text('status').notNull().default('submitted'),
+    priority: text('priority').notNull().default('normal'),
+    neededBy: date('needed_by', { mode: 'string' }),
+    note: text('note'),
+    /** Raised by the shop itself, or by HQ on the shop's behalf. */
+    raisedByHq: boolean('raised_by_hq').notNull().default(false),
+    requestedBy: uuid('requested_by').references(() => users.id),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: ts('decided_at'),
+    decisionNote: text('decision_note'),
+    closedAt: ts('closed_at'),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('supply_requests_location_idx').on(t.locationId), index('supply_requests_status_idx').on(t.status)],
+);
+
+export const supplyRequestLines = pgTable(
+  'supply_request_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requestId: uuid('request_id')
+      .notNull()
+      .references(() => supplyRequests.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id),
+    position: integer('position').notNull().default(0),
+    qtyRequested: integer('qty_requested').notNull(),
+    qtyApproved: integer('qty_approved'),
+    decisionReason: text('decision_reason'),
+    qtyShipped: integer('qty_shipped').notNull().default(0),
+    qtyReceived: integer('qty_received').notNull().default(0),
+    /** Units shipped but reported missing or damaged on receipt. */
+    qtyIssue: integer('qty_issue').notNull().default(0),
+    /** Reported-missing units HQ decided not to send again (an authorised adjustment). */
+    qtyWrittenOff: integer('qty_written_off').notNull().default(0),
+  },
+  (t) => [index('supply_request_lines_request_idx').on(t.requestId)],
+);
+
+export const shipments = pgTable(
+  'shipments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    requestId: uuid('request_id')
+      .notNull()
+      .references(() => supplyRequests.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('in_transit'),
+    carrier: text('carrier'),
+    tracking: text('tracking'),
+    /** Italian transport document number (DDT). */
+    ddtNumber: text('ddt_number'),
+    note: text('note'),
+    shippedBy: uuid('shipped_by').references(() => users.id),
+    shippedAt: ts('shipped_at').notNull().defaultNow(),
+    receivedBy: uuid('received_by').references(() => users.id),
+    receivedAt: ts('received_at'),
+    receiptNote: text('receipt_note'),
+    hasIssue: boolean('has_issue').notNull().default(false),
+  },
+  (t) => [index('shipments_request_idx').on(t.requestId)],
+);
+
+export const shipmentLines = pgTable('shipment_lines', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shipmentId: uuid('shipment_id')
+    .notNull()
+    .references(() => shipments.id, { onDelete: 'cascade' }),
+  lineId: uuid('line_id')
+    .notNull()
+    .references(() => supplyRequestLines.id, { onDelete: 'cascade' }),
+  quantity: integer('quantity').notNull(),
+  qtyAccepted: integer('qty_accepted'),
+});
+
+/** Stock ledger: every change to warehouse or shop stock, one row per movement. */
+export const stockMovements = pgTable(
+  'stock_movements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id, { onDelete: 'cascade' }),
+    /** Null for the central warehouse. */
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    quantity: integer('quantity').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    requestId: uuid('request_id'),
+    shipmentId: uuid('shipment_id'),
+    reason: text('reason'),
+    actorId: uuid('actor_id'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('stock_movements_item_idx').on(t.itemId), index('stock_movements_location_idx').on(t.locationId)],
+);
+
+/** The history of a supply request. Internal entries are visible to HQ only. */
+export const supplyEvents = pgTable(
+  'supply_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requestId: uuid('request_id')
+      .notNull()
+      .references(() => supplyRequests.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    body: text('body'),
+    internal: boolean('internal').notNull().default(false),
+    data: jsonb('data').$type<Record<string, unknown>>(),
+    actorId: uuid('actor_id').references(() => users.id),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('supply_events_request_idx').on(t.requestId)],
+);

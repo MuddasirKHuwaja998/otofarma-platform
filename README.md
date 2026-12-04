@@ -15,17 +15,21 @@ The platform runs on its own: it has no dependency on OtoGo or any other interna
 
 | Area | What works |
 |---|---|
-| Access | Sign-in, two-step sign-in (TOTP) for privileged roles, invitations by link, roles with scopes (network, region, deal) and end dates, immediate removal of access, password change |
+| Access | Sign-in with email and password. Administrators create accounts directly with a password (shown once, with a ready-to-send message) or by invitation link, give "full access" in one choice or a single role scoped to the network, a region, a deal or one shop, set a new password for someone who forgot theirs, and remove access immediately. Two-step sign-in (TOTP) is available with `MFA_REQUIRED=true` |
 | Deal desk | Pipeline board with drag-and-drop and list view, filters and saved views, duplicate detection (VAT, name and town, address), stage gates that list what is missing, hold / lose / reopen, next action on every deal, activity log |
 | Due diligence | Checklists per route (share purchase, asset purchase, franchise, hosted point), per-site items, review / accept / reject / waive with reasons, document upload with versions, restricted sections (finance, payroll, identity, legal) |
 | Offers | Offer, letter of intent and final agreement versions with structured terms (price, ongoing obligations, payment schedule, pay terms), field-by-field differences between versions, approvals by amount band with no self-approval, PDF issued from HQ templates |
 | Signing | Executed agreement, every authorised signatory, conditions to meet before closing |
 | Administration | Users and access, approval rules, checklist templates, document templates (versioned), regions and brands, audit log |
 | Client form | A public, Italian-first form (`/modulo`) to send to the shops you meet: four short steps on any phone, privacy notice and consent, bot filtering. Each form sent becomes a new deal in Prospect with the shop, site and contact filled in, and notifies whoever owns the link. Personal links with QR codes (`/modulo/<name>`) under Settings → Client form |
+| Shops | The shops of the network with a permanent code (`NEG-001`), address, manager, status (opening, open, suspended, closed, with a reason and history), their stock, their requests and the people who work there. Suspended or closed shops cannot order |
+| Catalogue and warehouse | Two lists: materials the shops use (paper, pens, toner, printers, PCs, mice…) and products they sell, which form the **selling list** with retail prices. Warehouse stock with goods in / out / counts, a full movement ledger, "promised" (reserved) and available quantities, low-stock warnings, archive and restore, CSV export, and a one-click starter list |
+| Materials requests | A shop asks for items (or head office orders for it). Head office approves, reduces or declines each line with a reason the shop sees. The warehouse ships in one or more parts (DDT, carrier, tracking), never more than approved or than it holds. The shop confirms what arrived; missing or damaged units stay open until head office sends them again or closes the difference. History with public messages and internal notes, notifications at every step, repeat-safe actions |
+| Shop panel | Shop staff get a short menu: Today (deliveries on the way, requests waiting), Requests, Shop stock (with counts after selling) and the Selling list (printable). They see only their shop; a manager of several shops switches at the top |
 | People | Profile photos: everyone uploads and crops their own; without one, initials on a colour of their own are shown. Administrators can take a photo down |
 | Everywhere | English and Italian, light and dark themes, seven accent colours, four typefaces, compact density, reduced motion, command palette (Ctrl/⌘ K), notifications, reminders for overdue actions and expiring offers |
 
-Milestones 2–4 (closing and locations, centre operations, reports) appear in the navigation as "coming".
+Still to come from the brief: closing a deal into locations automatically, site activation and the service catalogue, the customer CRM and diary, the service-ticket desk, loan-equipment returns and reports.
 The full plan is in the build plan document shared with this repository.
 
 ## Demo accounts
@@ -128,7 +132,7 @@ waivers, signing, reminders, invitations, two-step sign-in, removal of access an
 | `APP_URL` | Render URL or `http://localhost:5173` | Public address, used in invitation links |
 | `ADMIN_EMAIL` | — | On a database with no users, print a one-time link at start-up to create this administrator |
 | `ADMIN_NAME` | `Amministratore` | Name for that first administrator |
-| `MFA_REQUIRED` | `true` | Two-step sign-in for privileged roles. `false` makes it optional (pilot only); people can still turn it on under Account → Security |
+| `MFA_REQUIRED` | `false` | `true` requires two-step sign-in (an authenticator app) for privileged roles, as the brief asks for live sensitive data. Off, everyone signs in with email and password |
 | `DEMO_MODE` | `false` | Demo accounts on the sign-in page; privileged roles may skip two-step enrolment |
 | `DEMO_SEED` | `false` | Load the fictional demo data when the database is empty |
 | `RUN_MIGRATIONS` | `true` | Apply database migrations at start-up |

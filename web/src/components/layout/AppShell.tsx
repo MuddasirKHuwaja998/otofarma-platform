@@ -1,24 +1,24 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
+  Boxes,
   Briefcase,
-  ChartColumn,
   CheckCheck,
   ChevronsLeft,
   ClipboardCheck,
   FileClock,
   Home,
+  Inbox,
   LayoutGrid,
-  LifeBuoy,
   LogOut,
-  MapPin,
   Menu as MenuIcon,
   Monitor,
   Moon,
-  Package,
   Search,
   Settings,
+  Store,
   Sun,
+  Tags,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -37,12 +37,14 @@ import { Avatar, Kbd, Skeleton, Tooltip } from '../ui/misc';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger } from '../ui/overlay';
 import { BrandLogo, BrandMark } from './brand';
 import { CommandPalette } from './CommandPalette';
+import { LocationSwitcher } from '../supplies/LocationSwitcher';
 
 interface NavItem {
   to: string;
   label: string;
   icon: typeof Home;
-  permission?: string;
+  /** Shown when the person holds any of these permissions. */
+  permission?: string | string[];
   soon?: string;
   badge?: number;
   badgeTone?: 'danger' | 'accent';
@@ -52,27 +54,43 @@ interface NavItem {
 interface HomeSummary {
   overdue: unknown[];
   awaiting: unknown[];
+  supplies: { toDecide: number; toShip: number; issues: number } | null;
 }
 
 function useNavItems(): { main: NavItem[]; admin: NavItem[] } {
   const { t } = useTranslation();
   const { data: s } = useSession();
-  const can = (p?: string) => !p || !!s?.permissions?.includes(p);
+  const can = (p?: string | string[]) => !p || (Array.isArray(p) ? p : [p]).some((x) => !!s?.permissions?.includes(x));
   const { data: home } = useQuery({ queryKey: ['home'], queryFn: () => get<HomeSummary>('/api/home'), refetchInterval: 60_000, enabled: !!s?.panels?.hq });
   const main = ([
     { to: '/hq', label: t('nav.home'), icon: Home, end: true },
     { to: '/hq/deals', label: t('nav.deals'), icon: Briefcase, permission: 'deal.view', badge: home?.overdue.length, badgeTone: 'danger' },
     { to: '/hq/approvals', label: t('nav.approvals'), icon: ClipboardCheck, permission: 'approvals.view', badge: home?.awaiting.length, badgeTone: 'accent' },
-    { to: '/hq/locations', label: t('nav.locations'), icon: MapPin, permission: 'location.view', soon: 'M2' },
-    { to: '/hq/requests', label: t('nav.requests'), icon: LifeBuoy, permission: 'request.queue', soon: 'M3' },
-    { to: '/hq/fulfilment', label: t('nav.fulfilment'), icon: Package, permission: 'fulfilment.manage', soon: 'M3' },
-    { to: '/hq/reports', label: t('nav.reports'), icon: ChartColumn, permission: 'reports.view', soon: 'M4' },
+    { to: '/hq/locations', label: t('nav.locations'), icon: Store, permission: 'location.view' },
+    {
+      to: '/hq/requests',
+      label: t('nav.requests'),
+      icon: Inbox,
+      permission: ['request.queue', 'fulfilment.manage'],
+      badge: home?.supplies ? home.supplies.toDecide + home.supplies.toShip + home.supplies.issues : undefined,
+      badgeTone: home?.supplies?.issues ? 'danger' : 'accent',
+    },
+    { to: '/hq/catalogues', label: t('nav.catalogues'), icon: LayoutGrid, permission: ['catalogue.manage', 'fulfilment.manage'] },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
-  // People with only centre roles reach their account page through the shell: home is the centre panel.
-  if (!s?.panels?.hq) main.splice(0, main.length, { to: '/centre', label: t('nav.home'), icon: Home, end: true });
+  // Shop staff: a short menu for their own shop (brief section 1, navigation by role).
+  if (!s?.panels?.hq) {
+    const centre = s?.panels?.centre
+      ? [
+          { to: '/centre', label: t('centre.nav.home'), icon: Home, end: true },
+          { to: '/centre/requests', label: t('centre.nav.requests'), icon: Inbox },
+          { to: '/centre/stock', label: t('centre.nav.stock'), icon: Boxes },
+          { to: '/centre/listino', label: t('centre.nav.sellingList'), icon: Tags },
+        ]
+      : [{ to: '/account', label: t('nav.account'), icon: UserRound, end: true }];
+    main.splice(0, main.length, ...centre);
+  }
   const admin = ([
     { to: '/hq/users', label: t('nav.users'), icon: Users, permission: 'users.manage' },
-    { to: '/hq/catalogues', label: t('nav.catalogues'), icon: LayoutGrid, permission: 'catalogue.manage', soon: 'M3' },
     { to: '/hq/settings', label: t('nav.settings'), icon: Settings, permission: 'settings.manage' },
     { to: '/hq/audit', label: t('nav.audit'), icon: FileClock, permission: 'audit.view' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
@@ -143,10 +161,12 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
 function Sidebar({ collapsed, onToggle, onNavigate, mobile }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void; mobile?: boolean }) {
   const { t } = useTranslation();
   const { main, admin } = useNavItems();
+  const { data: s } = useSession();
+  const homeLink = s?.panels?.hq ? '/hq' : s?.panels?.centre ? '/centre' : '/account';
   return (
     <aside className={cn('flex h-full flex-col border-r border-line bg-surface transition-[width] duration-200', collapsed ? 'w-[68px]' : 'w-[248px]', mobile && 'w-[272px]')}>
       <div className={cn('flex h-16 items-center px-4', collapsed && 'justify-center px-0')}>
-        <Link to="/hq" onClick={onNavigate} aria-label="Otofarma — Home">
+        <Link to={homeLink} onClick={onNavigate} aria-label="Otofarma — Home">
           {collapsed ? <BrandMark size={30} /> : <BrandLogo />}
         </Link>
       </div>
@@ -319,6 +339,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('oto-nav') === 'collapsed');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const { data: session } = useSession();
+  const isCentre = !!session?.panels?.centre && !session?.panels?.hq;
 
   useEffect(() => {
     localStorage.setItem('oto-nav', collapsed ? 'collapsed' : 'open');
@@ -326,14 +348,14 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !isCentre) {
         e.preventDefault();
         setPaletteOpen((o) => !o);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [isCentre]);
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -342,7 +364,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lg">
         {t('nav.skip')}
       </a>
-      <div className="hidden lg:block">
+      <div className="hidden lg:block print:!hidden">
         <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
       </div>
       <AnimatePresence>
@@ -356,10 +378,13 @@ export function AppShell({ children }: { children?: ReactNode }) {
         )}
       </AnimatePresence>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="glass sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line px-3 sm:px-6">
+        <header className="glass sticky top-0 z-30 flex h-16 print:hidden items-center gap-2 border-b border-line px-3 sm:px-6">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label={t('nav.openMenu')}>
             <MenuIcon />
           </Button>
+          {isCentre ? (
+            <LocationSwitcher />
+          ) : (
           <button
             onClick={() => setPaletteOpen(true)}
             className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-[10px] border border-line bg-surface-2/70 px-3 text-sm text-subtle transition-colors hover:border-line-strong hover:bg-surface-2"
@@ -371,6 +396,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
               <Kbd>K</Kbd>
             </span>
           </button>
+          )}
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <ThemeToggle />
             <Notifications />
@@ -378,7 +404,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <UserMenu />
           </div>
         </header>
-        <main id="main" className="scroll-thin flex-1 overflow-y-auto">
+        <main id="main" className="scroll-thin flex-1 overflow-y-auto print:overflow-visible">
           <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <Suspense fallback={<PageFallback />}>{children ?? <Outlet />}</Suspense>
           </motion.div>

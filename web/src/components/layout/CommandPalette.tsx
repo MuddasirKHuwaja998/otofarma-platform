@@ -1,7 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
-import { Briefcase, ClipboardCheck, FileClock, Home, MapPin, Moon, Plus, Settings, Sun, UserRound, Users } from 'lucide-react';
+import { Briefcase, ClipboardCheck, FileClock, Home, Inbox, MapPin, Moon, PackagePlus, Plus, Settings, Store, Sun, Tags, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -20,7 +20,7 @@ interface SearchResult {
   link: string;
 }
 
-const TYPE_ICON: Record<string, typeof Briefcase> = { deal: Briefcase, party: UserRound, site: MapPin, user: Users };
+const TYPE_ICON: Record<string, typeof Briefcase> = { deal: Briefcase, party: UserRound, site: MapPin, user: Users, location: Store, supply: Inbox };
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
@@ -72,7 +72,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                         <Icon />
                         <span className="grid min-w-0">
                           <span className="truncate font-medium">{r.title}</span>
-                          <span className="truncate text-xs text-muted">{[r.role ? t(`partyRole.${r.role}`) : null, r.subtitle, r.stage ? t(`stage.${r.stage}`) : null].filter(Boolean).join(' · ')}</span>
+                          <span className="truncate text-xs text-muted">{[r.role ? t(`partyRole.${r.role}`) : null, r.type === 'supply' ? t(`supply.status.${r.subtitle}`) : r.subtitle, r.stage ? t(`stage.${r.stage}`) : null].filter(Boolean).join(' · ')}</span>
                         </span>
                         <span className="ml-auto text-[11px] text-subtle">{t(`search.type.${r.type}`)}</span>
                       </Command.Item>
@@ -98,6 +98,26 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   {can('approvals.view') && (
                     <Command.Item value="approvals" onSelect={() => go('/hq/approvals')} className={item}>
                       <ClipboardCheck /> {t('nav.approvals')}
+                    </Command.Item>
+                  )}
+                  {can('location.view') && (
+                    <Command.Item value="locations" onSelect={() => go('/hq/locations')} className={item}>
+                      <Store /> {t('nav.locations')}
+                    </Command.Item>
+                  )}
+                  {(can('request.queue') || can('fulfilment.manage')) && (
+                    <Command.Item value="requests" onSelect={() => go('/hq/requests')} className={item}>
+                      <Inbox /> {t('nav.requests')}
+                    </Command.Item>
+                  )}
+                  {can('request.queue') && (
+                    <Command.Item value="new-request" onSelect={() => go('/hq/requests?new=1')} className={item}>
+                      <PackagePlus /> {t('supply.newForShop')}
+                    </Command.Item>
+                  )}
+                  {(can('catalogue.manage') || can('fulfilment.manage')) && (
+                    <Command.Item value="catalogue" onSelect={() => go('/hq/catalogues')} className={item}>
+                      <Tags /> {t('nav.catalogues')}
                     </Command.Item>
                   )}
                   {can('users.manage') && (

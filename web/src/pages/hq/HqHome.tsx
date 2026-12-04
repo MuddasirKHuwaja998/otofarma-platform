@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, FileSearch, PauseCircle, Settings, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, FileSearch, Inbox, PauseCircle, Settings, ShieldCheck, Store, Tags, Truck, Users } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,8 @@ interface Home {
   counts: Record<string, number>;
   totals: { open: number; onHold: number; signed: number; won: number };
   isAdmin: boolean;
+  supplies: { toDecide: number; toShip: number; issues: number } | null;
+  shops: Record<string, number> | null;
 }
 
 const PIPE = ['prospect', 'qualified', 'due_diligence', 'offer', 'final_agreement', 'signed'];
@@ -109,9 +111,12 @@ export function HqHome() {
           <h1 className="text-[28px] font-semibold tracking-[-0.025em]">
             {greet}, {first}
           </h1>
-          <p className="mt-1 text-sm text-muted">{t('home.adminSubtitle')}</p>
+          <p className="mt-1 text-sm text-muted">{data.supplies ? t('home.suppliesSubtitle') : t('home.adminSubtitle')}</p>
         </div>
+        {(data.supplies || data.shops) && <SupplyStrip data={data} />}
         <div className="grid gap-4 sm:grid-cols-3">
+          {can('location.view') && <QuickLink to="/hq/locations" icon={<Store />} title={t('nav.locations')} body={t('home.shopsBody')} />}
+          {(can('catalogue.manage') || can('fulfilment.manage')) && <QuickLink to="/hq/catalogues" icon={<Tags />} title={t('nav.catalogues')} body={t('home.catalogueBody')} />}
           {can('users.manage') && <QuickLink to="/hq/users" icon={<Users />} title={t('nav.users')} body={t('home.usersBody')} />}
           {can('settings.manage') && <QuickLink to="/hq/settings" icon={<Settings />} title={t('nav.settings')} body={t('home.settingsBody')} />}
           {can('audit.view') && <QuickLink to="/hq/audit" icon={<FileSearch />} title={t('nav.audit')} body={t('home.auditBody')} />}
@@ -145,6 +150,8 @@ export function HqHome() {
         <Stat label={t('home.signedToClose')} value={data.totals.signed} icon={<CheckCircle2 className="size-4" />} tone="oklch(0.62 0.14 152)" to="/hq/deals?stage=signed" delay={0.1} />
         <Stat label={t('home.onHold')} value={data.totals.onHold} icon={<PauseCircle className="size-4" />} tone="oklch(0.6 0.02 262)" to="/hq/deals?stage=on_hold" delay={0.15} />
       </div>
+
+      {(data.supplies || data.shops) && <SupplyStrip data={data} />}
 
       <section className="card card-pad">
         <div className="mb-4 flex items-center justify-between">
@@ -219,5 +226,38 @@ function QuickLink({ to, icon, title, body }: { to: string; icon: ReactNode; tit
       <span className="font-semibold">{title}</span>
       <span className="text-sm text-muted">{body}</span>
     </Link>
+  );
+}
+
+/** Shops and their materials requests at a glance: each figure opens the records behind it. */
+function SupplyStrip({ data }: { data: Home }) {
+  const { t } = useTranslation();
+  const shops = data.shops ?? {};
+  const live = shops.active ?? 0;
+  const onboarding = shops.onboarding ?? 0;
+  const tiles = [
+    data.supplies && { to: '/hq/requests?tab=todo', icon: <Inbox className="size-4" />, value: data.supplies.toDecide, label: t('home.supplyToDecide'), tone: 'oklch(0.66 0.15 70)' },
+    data.supplies && { to: '/hq/requests?tab=todo', icon: <Truck className="size-4" />, value: data.supplies.toShip, label: t('home.supplyToShip'), tone: 'var(--accent)' },
+    data.supplies && { to: '/hq/requests?tab=issues', icon: <AlertTriangle className="size-4" />, value: data.supplies.issues, label: t('home.supplyIssues'), tone: 'oklch(0.6 0.2 25)' },
+    data.shops && { to: '/hq/locations', icon: <Store className="size-4" />, value: live, label: t('home.shopsLive', { count: onboarding }), tone: 'oklch(0.62 0.14 152)' },
+  ].filter(Boolean) as { to: string; icon: ReactNode; value: number; label: string; tone: string }[];
+  return (
+    <section className="card card-pad">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-[15px] font-semibold">{t('home.suppliesTitle')}</h2>
+        <Link to="/hq/requests" className="text-sm font-medium text-accent-text hover:underline">{t('home.openQueue')}</Link>
+      </div>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {tiles.map((x, i) => (
+          <Link key={i} to={x.to} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg" style={{ background: `color-mix(in oklch, ${x.tone} 16%, transparent)`, color: x.tone }}>{x.icon}</span>
+            <span className="grid min-w-0">
+              <span className="text-xl font-semibold leading-tight tabular">{x.value}</span>
+              <span className="truncate text-xs text-muted">{x.label}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

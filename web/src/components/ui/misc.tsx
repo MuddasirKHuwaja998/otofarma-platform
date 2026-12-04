@@ -3,7 +3,7 @@ import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { Check, Inbox } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useAvatarSrc } from '@/lib/session';
 import { cn, hueFor, initials } from '@/lib/utils';
 
@@ -62,6 +62,19 @@ export function Switch({ checked, onCheckedChange, label, id }: { checked: boole
     >
       <SwitchPrimitive.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow-sm transition-transform duration-200 data-[state=checked]:translate-x-[21px]" />
     </SwitchPrimitive.Root>
+  );
+}
+
+/** A switch with its visible label. */
+export function SwitchField({ checked, onCheckedChange, label }: { checked: boolean; onCheckedChange: (v: boolean) => void; label: string }) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2.5">
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+      <label htmlFor={id} className="cursor-pointer select-none text-sm text-muted">
+        {label}
+      </label>
+    </div>
   );
 }
 

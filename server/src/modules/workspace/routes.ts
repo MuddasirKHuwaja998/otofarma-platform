@@ -1,4 +1,4 @@
-import { aliasedTable, and, asc, desc, eq, gt, ilike, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { aliasedTable, and, asc, desc, eq, gt, ilike, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { ACTIVE_STAGES, EXPIRY_WARNING_DAYS, HQ_ROLES, STAGES } from '@oto/shared';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
@@ -13,10 +13,13 @@ import {
   diligenceItems,
   notifications,
   offerVersions,
+  locations,
   regions,
+  supplyRequestLines,
+  supplyRequests,
   users,
 } from '../../db/schema.js';
-import { dealScopeCondition, hasGlobalPermission, hasPermission } from '../../lib/access.js';
+import { dealScopeCondition, hasGlobalPermission, hasPermission, locationScopeCondition } from '../../lib/access.js';
 import { addDays, todayIn } from '../../lib/platform.js';
 import { avatarUrls } from '../people/avatars.js';
 
@@ -129,6 +132,37 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
             .limit(8)
         : empty,
     ]);
+    // Shops' materials requests: what waits for a decision, what waits for the warehouse, open problems.
+    const approveScope = locationScopeCondition(actor, 'request.queue', locations);
+    const shipScope = locationScopeCondition(actor, 'fulfilment.manage', locations);
+    const canApprove = hasPermission(actor, 'request.queue');
+    const canShip = hasPermission(actor, 'fulfilment.manage');
+    const countSupply = (scope: SQL, cond: SQL) =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(supplyRequests)
+        .innerJoin(locations, eq(locations.id, supplyRequests.locationId))
+        .where(and(scope, cond))
+        .then((r) => r[0]!.n);
+    const [supToDecide, supToShip, supIssues, shopCounts] = await Promise.all([
+      canApprove ? countSupply(approveScope, sql`${supplyRequests.status} = 'submitted'`) : Promise.resolve(0),
+      canShip
+        ? countSupply(
+            shipScope,
+            sql`${supplyRequests.status} in ('approved','in_delivery') and exists (select 1 from ${supplyRequestLines} where ${supplyRequestLines.requestId} = ${supplyRequests.id} and coalesce(${supplyRequestLines.qtyApproved},0) > ${supplyRequestLines.qtyShipped})`,
+          )
+        : Promise.resolve(0),
+      canApprove ? countSupply(approveScope, sql`exists (select 1 from ${supplyRequestLines} where ${supplyRequestLines.requestId} = ${supplyRequests.id} and ${supplyRequestLines.qtyIssue} > 0)`) : Promise.resolve(0),
+      hasPermission(actor, 'location.view')
+        ? db
+            .select({ status: locations.status, n: sql<number>`count(*)::int` })
+            .from(locations)
+            .where(locationScopeCondition(actor, 'location.view', locations))
+            .groupBy(locations.status)
+        : Promise.resolve([] as { status: string; n: number }[]),
+    ]);
+    const supplies = canApprove || canShip ? { toDecide: supToDecide, toShip: supToShip, issues: supIssues } : null;
+    const shops = hasPermission(actor, 'location.view') ? Object.fromEntries(shopCounts.map((c) => [c.status, c.n])) : null;
     const counts = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<string, number>;
     for (const row of stageCounts as { stage: string; n: number }[]) counts[row.stage] = row.n;
     return {
@@ -146,6 +180,8 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
         won: counts.closed_won ?? 0,
       },
       isAdmin: hasGlobalPermission(actor, 'users.manage'),
+      supplies,
+      shops,
     };
   });
 
@@ -177,6 +213,24 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
         .where(and(scope, or(ilike(dealSites.addressLine, like), ilike(dealSites.city, like), ilike(dealSites.label, like))))
         .limit(6);
       siteRows.forEach((s) => results.push({ type: 'site', id: s.id, title: `${s.label} — ${s.addressLine}`, subtitle: `${s.city} · ${s.number}`, link: `/hq/deals/${s.dealId}?tab=sites` }));
+    }
+    if (hasPermission(actor, 'location.view')) {
+      const locRows = await db
+        .select({ id: locations.id, code: locations.code, name: locations.name, town: locations.town })
+        .from(locations)
+        .where(and(locationScopeCondition(actor, 'location.view', locations), or(ilike(locations.name, like), ilike(locations.code, like), ilike(locations.town, like))))
+        .limit(6);
+      locRows.forEach((l) => results.push({ type: 'location', id: l.id, title: l.name, subtitle: `${l.code} · ${l.town}`, link: `/hq/locations/${l.id}` }));
+    }
+    if (hasPermission(actor, 'request.queue') || hasPermission(actor, 'fulfilment.manage')) {
+      const reqRows = await db
+        .select({ id: supplyRequests.id, number: supplyRequests.number, status: supplyRequests.status, name: locations.name })
+        .from(supplyRequests)
+        .innerJoin(locations, eq(locations.id, supplyRequests.locationId))
+        .where(and(or(locationScopeCondition(actor, 'request.queue', locations), locationScopeCondition(actor, 'fulfilment.manage', locations)), or(ilike(supplyRequests.number, like), ilike(locations.name, like))))
+        .orderBy(desc(supplyRequests.createdAt))
+        .limit(6);
+      reqRows.forEach((r) => results.push({ type: 'supply', id: r.id, title: `${r.number} · ${r.name}`, subtitle: r.status, link: `/hq/requests/${r.id}` }));
     }
     if (hasGlobalPermission(actor, 'users.manage')) {
       const userRows = await db

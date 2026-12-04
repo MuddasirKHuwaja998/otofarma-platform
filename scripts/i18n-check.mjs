@@ -91,6 +91,7 @@ for (const file of walk(SRC)) {
 const enumsSrc = fs.readFileSync(path.join(ROOT, 'shared/src/enums.ts'), 'utf8');
 const ENUMS = {};
 for (const m of enumsSrc.matchAll(/export const (\w+)\s*(?::[^=]+)?=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/supplies.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\] as const/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/intake.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 const gatesSrc = fs.readFileSync(path.join(ROOT, 'server/src/modules/deals/gates.ts'), 'utf8');
 
@@ -106,8 +107,33 @@ const logCodes = [...new Set([...serverSrc.matchAll(/msg: (?:[^,{}]*\? )?'(\w+)'
 // Approval decisions build their code from the status: approved / rejected, with or without a comment.
 logCodes.push('approved', 'approvedWithComment', 'rejected', 'rejectedWithComment');
 const notifCodes = [...new Set([...serverSrc.matchAll(/kind: '(\w+)',[^\n]*params:|kind: '(\w+)',\n(?:[^\n]*\n){0,5}?\s*params:/g)].map((m) => m[1] ?? m[2]))];
+// Decision notifications pick their code from the outcome.
+for (const m of serverSrc.matchAll(/kind: \w+ === '\w+' \? '(\w+)' : '(\w+)'/g)) notifCodes.push(m[1], m[2]);
 
 const DYNAMIC = {
+  // Shops, catalogue and materials requests (shared/src/supplies.ts).
+  'supply.status': ENUMS.SUPPLY_STATUSES,
+  'supply.step': ['submitted', 'approved', 'in_delivery', 'delivered'],
+  'supply.tab': ['todo', 'open', 'issues', 'delivered', 'all'],
+  'supply.empty': ['todo', 'open', 'issues', 'delivered', 'all'],
+  'supply.priority': ENUMS.SUPPLY_PRIORITIES,
+  'supply.quickReason': ['outOfStock', 'tooMany', 'alreadySent', 'notForShop'],
+  'supply.ev': ['approved', 'cancelled', 'comment', 'rejected'],
+  'location.status': ENUMS.LOCATION_STATUSES,
+  'location.statusBody': ENUMS.LOCATION_STATUSES,
+  'centre.tab': ['all', 'open', 'submitted', 'delivered'],
+  itemCategory: ENUMS.ITEM_CATEGORIES,
+  itemKind: ENUMS.ITEM_KINDS,
+  'itemKind.filter': ['all', ...ENUMS.ITEM_KINDS],
+  'itemKind.hint': ENUMS.ITEM_KINDS,
+  'catalogue.tab': ENUMS.ITEM_KINDS,
+  'catalogue.tabBody': ENUMS.ITEM_KINDS,
+  'catalogue.empty': ENUMS.ITEM_KINDS,
+  'catalogue.mode': ['add', 'remove', 'set'],
+  'catalogue.modeHint': ['add', 'remove', 'set'],
+  'catalogue.reasonPh': ['add', 'remove', 'set'],
+  movement: ['restock', 'count', 'dispatch', 'receipt', 'correction'],
+  roleHint: ENUMS.ROLES,
   acquisitionType: ENUMS.ACQUISITION_TYPES,
   activityKind: ENUMS.ACTIVITY_KINDS,
   'appearance.accents': ['otofarma', 'blue', 'teal', 'violet', 'rose', 'amber', 'graphite'],

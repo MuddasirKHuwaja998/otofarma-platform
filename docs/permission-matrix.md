@@ -30,17 +30,17 @@ request; the web app only uses them to decide what to show.
 | `deal.sign` |  | ● | ● |  |  |  |  |  |
 | `deal.close` |  |  | ● |  |  |  |  |  |
 | `approvals.view` |  | ● | ● |  |  |  |  |  |
-| `location.view` ¹ |  |  | ● |  | ● |  |  |  |
-| `location.manage` ¹ |  |  |  |  | ● |  |  |  |
+| `location.view` | ● |  | ● |  | ● | ● |  |  |
+| `location.manage` | ● |  |  |  | ● |  |  |  |
 | `location.activate` ¹ |  |  | ● |  |  |  |  |  |
-| `catalogue.manage` ¹ | ● |  |  |  |  |  |  |  |
-| `request.queue` ¹ |  |  |  |  | ● |  |  |  |
-| `fulfilment.manage` ¹ |  |  |  |  |  | ● |  |  |
+| `catalogue.manage` | ● |  |  |  |  |  |  |  |
+| `request.queue` | ● |  | ● |  | ● |  |  |  |
+| `fulfilment.manage` | ● |  |  |  | ● | ● |  |  |
 | `reports.view` ¹ | ● |  | ● |  | ● |  |  |  |
-| `centre.workspace` ¹ |  |  |  |  |  |  | ● | ● |
+| `centre.workspace` |  |  |  |  |  |  | ● | ● |
 | `centre.team` ¹ |  |  |  |  |  |  | ● |  |
 
-¹ Declared now so the matrix is complete; the screens arrive in milestones 2–4.
+¹ Declared now so the matrix is complete; the screens arrive in later milestones (site activation, reports, centre team).
 
 ## Scope
 

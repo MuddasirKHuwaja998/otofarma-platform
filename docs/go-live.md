@@ -67,20 +67,23 @@ Use a new project, not the demo one, so real clients never mix with fictional da
    ```
 
    If the address shown is `localhost`, use your public address with the same `/invite/…` ending.
-2. Open the link, choose a password, scan the QR code with an authenticator app (Google
-   Authenticator, Microsoft Authenticator, 1Password…) and type the 6-digit code.
+2. Open the link and choose a password. From then on you sign in with your email and password.
+   (To require an authenticator app as well, set `MFA_REQUIRED=true`.)
 
 If the link expires or gets lost before anyone has signed up, restart the service: a new link appears.
 Once the first account exists, everyone else is invited from **Users & access**.
 
-## 5. Invite people and create form links
+## 5. People, shops and the catalogue
 
-1. **Users & access → Invite person.** For example Miko: *Administrator* + *HQ approver*, whole network.
-2. **Settings → Client form.** The main link (`/modulo`) goes to the whole deal team. **New link** gives
-   someone their own (`/modulo/miko`): requests go straight to that person, with their photo on the form.
-3. Everyone with a link also finds it, with its QR code and a **Share** button, under **Account**.
-4. **Settings → Document templates → Privacy notice for the client form**: have the company's privacy
-   person approve the text before the link goes to clients.
+1. **Users & access → Add a person.** Enter the name and email, keep **With a password** (a password is
+   suggested), and choose **Full access** for the people who run everything (for example Miko) or **One role**.
+   The next screen shows a ready-made message with the address, email and password: copy it and send it.
+2. **Shops → New shop** for each shop. On the shop's **People** tab, **Give this shop an account** creates the
+   login for its manager, who then sees only that shop.
+3. **Catalogue & warehouse → Start with a ready-made list** adds common shop materials and products. Set the
+   selling prices and the warehouse quantities (**⋯ → Warehouse stock**).
+4. **Settings → Client form** for the public form links, and **Settings → Document templates → Privacy notice
+   for the client form**: have the company's privacy person approve the text before the link goes to clients.
 
 ## What clients see, and what happens next
 

@@ -26,7 +26,7 @@ export function needsMfaEnrolment(actor: Actor, demo: boolean): boolean {
   return actor.assignments.some((a) => PRIVILEGED_ROLES.includes(a.role));
 }
 
-export function sessionPayload(actor: Actor, demo: boolean, avatarUrl: string | null = null, mfaOptional = false) {
+export function sessionPayload(actor: Actor, demo: boolean, avatarUrl: string | null = null, mfaOn = true) {
   const permissions = PERMISSIONS.filter((p: Permission) => actor.assignments.some((a) => roleHas(a.role, p)));
   const roles = [...new Set(actor.assignments.map((a) => a.role))];
   return {
@@ -38,11 +38,10 @@ export function sessionPayload(actor: Actor, demo: boolean, avatarUrl: string | 
       hq: roles.some((r) => HQ_ROLES.includes(r)),
       centre: roles.some((r) => CENTRE_ROLES.includes(r)),
     },
-    mfa: {
-      enabled: actor.mfaEnabled,
-      verified: actor.mfaVerified,
-      enrolmentRequired: needsMfaEnrolment(actor, demo || mfaOptional),
-    },
+    // With two-step sign-in switched off, nobody is asked for a code, whatever they set up before.
+    mfa: mfaOn
+      ? { offered: true, enabled: actor.mfaEnabled, verified: actor.mfaVerified, enrolmentRequired: needsMfaEnrolment(actor, demo) }
+      : { offered: false, enabled: false, verified: true, enrolmentRequired: false },
     demo,
   };
 }
@@ -89,7 +88,7 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
       return { user: null, demo: config.DEMO_MODE, demoAccounts, demoPassword: config.DEMO_MODE ? DEMO_PASSWORD : null };
     }
     const photo = await avatarUrls(db, [req.actor.userId]);
-    return sessionPayload(req.actor, config.DEMO_MODE, photo.get(req.actor.userId) ?? null, !config.MFA_REQUIRED);
+    return sessionPayload(req.actor, config.DEMO_MODE, photo.get(req.actor.userId) ?? null, config.MFA_REQUIRED);
   });
 
   r.post(
@@ -117,7 +116,7 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
         throw unauthorized('Email or password is not correct');
       }
       const token = await createSession(db, user.id, {
-        mfaVerified: !user.mfaEnabled,
+        mfaVerified: !config.MFA_REQUIRED || !user.mfaEnabled,
         ip: req.ip,
         userAgent: req.headers['user-agent'] ?? null,
         days: config.SESSION_DAYS,
@@ -127,7 +126,7 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
         await audit(tx, null, { action: 'auth.login', entityType: 'user', entityId: user.id, actorId: user.id, ip: req.ip });
       });
       setCookie(reply, token);
-      return { ok: true, mfaRequired: user.mfaEnabled };
+      return { ok: true, mfaRequired: config.MFA_REQUIRED && user.mfaEnabled };
     },
   );
 
@@ -232,8 +231,8 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
         const uid = user!.id;
         // The very first person in a new installation runs it: full access, so nothing is out of reach on day one.
         const [{ n: others }] = (await tx.select({ n: sql<number>`count(*)::int` }).from(users).where(sql`${users.id} <> ${uid}`)) as [{ n: number }];
-        if (others === 0 && inv.role === 'hq_admin') {
-          for (const role of ['hq_approver', 'deal_manager'] as const) {
+        if ((others === 0 && inv.role === 'hq_admin') || inv.preset === 'full') {
+          for (const role of ['hq_approver', 'deal_manager', 'network_ops', 'warehouse'] as const) {
             await tx.insert(assignments).values({ userId: uid, role, scopeKind: 'all', createdBy: inv.invitedBy });
           }
         }

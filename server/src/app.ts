@@ -28,6 +28,10 @@ import { registerOfferRoutes } from './modules/offers/routes.js';
 import { registerAvatarRoutes } from './modules/people/avatars.js';
 import { registerIntakeRoutes } from './modules/intake/routes.js';
 import { registerWorkspaceRoutes } from './modules/workspace/routes.js';
+import { registerCatalogueRoutes } from './modules/supplies/catalogue.js';
+import { registerCentreRoutes } from './modules/supplies/centre.js';
+import { registerLocationRoutes } from './modules/supplies/locations.js';
+import { registerRequestRoutes } from './modules/supplies/requests.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -110,10 +114,11 @@ export async function buildApp(db: Db, config: AppConfig) {
     if (!actor) return;
     const open = MFA_OPEN_PATHS.some((p) => req.url.startsWith(p)) || (config.NODE_ENV === 'test' && req.url.startsWith('/api/test/'));
     if (open) return;
+    if (!config.MFA_REQUIRED) return;
     if (actor.mfaEnabled && !actor.mfaVerified) {
       return reply.code(401).send({ error: { code: 'mfa_required', message: 'Enter the code from your authenticator app' } });
     }
-    if (needsMfaEnrolment(actor, config.DEMO_MODE || !config.MFA_REQUIRED)) {
+    if (needsMfaEnrolment(actor, config.DEMO_MODE)) {
       return reply.code(403).send({ error: { code: 'mfa_enrolment_required', message: 'Turn on two-step sign-in to continue' } });
     }
   });
@@ -149,6 +154,10 @@ export async function buildApp(db: Db, config: AppConfig) {
   registerWorkspaceRoutes(app, ctx);
   registerAvatarRoutes(app, ctx);
   registerIntakeRoutes(app, ctx);
+  registerLocationRoutes(app, ctx);
+  registerCatalogueRoutes(app, ctx);
+  registerRequestRoutes(app, ctx);
+  registerCentreRoutes(app, ctx);
 
   // Serve the built web app with a single-page fallback.
   const webDist = path.resolve(here, '..', '..', 'web', 'dist');
