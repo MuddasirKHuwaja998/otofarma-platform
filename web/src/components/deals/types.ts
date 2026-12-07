@@ -2,7 +2,10 @@ export interface Deal {
   id: string;
   number: string;
   name: string;
-  businessType: string;
+  businessType: string | null;
+  spaceAvailability?: string | null;
+  spaceType?: string | null;
+  spaceAreaM2?: number | null;
   dealModel: string | null;
   stage: string;
   priorStage: string | null;

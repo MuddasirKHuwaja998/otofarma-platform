@@ -19,6 +19,8 @@ export interface MailMessage {
   html: string;
   text: string;
   replyTo?: MailAddress;
+  /** Sender name for this message only (the address stays MAIL_FROM). */
+  fromName?: string;
   /** Shown in Brevo's logs, to tell kinds of email apart. */
   tag?: string;
 }
@@ -49,6 +51,8 @@ function describeFailure(status: number, body: string): string {
   } catch {
     message = body.slice(0, 200);
   }
+  // Brevo's IP blocking refuses a valid key from a server address it has not seen before.
+  if (/\bIP\b|unrecogni[sz]ed/i.test(message)) return `Brevo blocked this server's address: in Brevo, Settings → Security → Authorized IPs, deactivate blocking for API keys (${message})`;
   if (status === 401) return 'The email service rejected the API key (check BREVO_API_KEY on Render)';
   if (/sender/i.test(message)) return `The sender address is not confirmed in Brevo yet (${message})`;
   return message ? `Email service error ${status}: ${message}` : `Email service error ${status}`;
@@ -70,7 +74,7 @@ export function createMailer(config: Pick<AppConfig, 'BREVO_API_KEY' | 'MAIL_FRO
           method: 'POST',
           headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
           body: JSON.stringify({
-            sender: from,
+            sender: m.fromName ? { email: from.email, name: m.fromName } : from,
             to: [m.to.name ? { email: m.to.email, name: m.to.name } : { email: m.to.email }],
             ...(m.replyTo ? { replyTo: m.replyTo } : {}),
             subject: m.subject,

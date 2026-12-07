@@ -10,7 +10,7 @@ export interface GateDeal {
   stage: Stage;
   name: string;
   town: string;
-  businessType: string;
+  businessType: string | null;
   dealModel: string | null;
   leadSource: string | null;
   referrer: string | null;

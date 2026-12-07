@@ -1,30 +1,36 @@
 import {
+  HQ_ROLES,
   INTAKE_BEST_TIME,
   INTAKE_BUSINESS_TYPES,
   INTAKE_INTERESTS,
   INTAKE_PREMISES,
   INTAKE_ROLES,
   INTAKE_SHOPS,
+  INTAKE_SPACE,
+  INTAKE_SPACE_TYPES,
   INTAKE_STAFF,
   INTAKE_TIMING,
   INTAKE_YEARS,
   PREMISES_TO_USE_RIGHTS,
   PROVINCE_REGION,
+  isValidCodiceFiscale,
   isValidPartitaIva,
   regionForProvince,
 } from '@oto/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
-import { dealParties, deals, dealSites, docTemplates, intakeLinks, intakeSubmissions, regions, users } from '../../db/schema.js';
+import { assignments, dealParties, deals, dealSites, docTemplates, intakeLinks, intakeSubmissions, regions, users } from '../../db/schema.js';
 import { requireGlobalPermission } from '../../lib/access.js';
-import { badRequest, conflict, notFound } from '../../lib/errors.js';
+import { badRequest, notFound } from '../../lib/errors.js';
+import type { Mailer } from '../../lib/mailer.js';
 import { addDays, audit, notify, sha256, todayIn } from '../../lib/platform.js';
 import { logActivity, usersWithDealPermission } from '../deals/routes.js';
 import { findDuplicates, loadDealFor, nextDealNumber } from '../deals/service.js';
 import { avatarUrls } from '../people/avatars.js';
+import { registrationTeamEmail, registrationThanksEmail } from './emails.js';
 import { completeInvite, publicInviteForm } from './invites.js';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -36,56 +42,105 @@ const optional = (max: number) =>
     .optional()
     .transform((v) => v || undefined);
 
-/** What the public form sends. Codes, not labels: the web app shows them in the visitor's language. */
+/** Optional, but checked when filled in: an email address. */
+const optEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(160)
+  .optional()
+  .transform((v) => v || undefined)
+  .refine((v) => !v || z.email().safeParse(v).success, 'Invalid email');
+/** Optional, but checked when filled in: a phone number with at least six digits. */
+const optPhone = z
+  .string()
+  .trim()
+  .max(30)
+  .optional()
+  .transform((v) => v || undefined)
+  .refine((v) => !v || (/^[+\d][\d\s./-]{5,}$/.test(v) && (v.match(/\d/g)?.length ?? 0) >= 6), 'Invalid phone');
+const optArea = z.number().int().min(1).max(100_000).optional();
+
+/**
+ * What the public registration form sends (Otofarma Holding brief, sections 4–7). Every field is optional: a
+ * business may send the form with any part left empty. Codes, not labels: the web app shows them in the
+ * visitor's language. Fields marked "older form" are still accepted from pages opened before an update.
+ */
 export const IntakeBody = z.object({
   link: z.string().trim().max(60).optional(),
   /** A personal invitation token (from an emailed link) instead of a form link. */
   invite: z.string().trim().max(80).optional(),
-  shop: z.object({
-    name: text(160),
-    businessType: z.enum(INTAKE_BUSINESS_TYPES),
-    vatNumber: optional(16),
-    yearsOpen: z.enum(INTAKE_YEARS).optional(),
-    staff: z.enum(INTAKE_STAFF).optional(),
-    shops: z.enum(INTAKE_SHOPS).optional(),
-    floorArea: z.number().int().min(5).max(20000).optional(),
-    premises: z.enum(INTAKE_PREMISES).optional(),
-  }),
-  location: z.object({
-    address: text(200),
-    postcode: z
-      .string()
-      .trim()
-      .regex(/^\d{5}$/)
-      .optional()
-      .or(z.literal('').transform(() => undefined)),
-    town: text(80),
-    province: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .refine((p) => p in PROVINCE_REGION, 'Unknown province'),
-  }),
-  contact: z.object({
-    firstName: text(80),
-    lastName: text(80),
-    role: z.enum(INTAKE_ROLES),
-    phone: z
-      .string()
-      .trim()
-      .min(6)
-      .max(30)
-      .refine((p) => /^[+\d][\d\s./-]{5,}$/.test(p) && (p.match(/\d/g)?.length ?? 0) >= 6, 'Invalid phone'),
-    email: z.string().trim().toLowerCase().email().max(160),
-    bestTime: z.enum(INTAKE_BEST_TIME).optional(),
-  }),
-  interest: z.object({
-    options: z.array(z.enum(INTAKE_INTERESTS)).min(1).max(4),
-    timing: z.enum(INTAKE_TIMING),
-    message: optional(2000),
-  }),
-  consent: z.literal(true),
-  privacyVersion: z.number().int().min(1),
+  /** Section A: the company. */
+  shop: z
+    .object({
+      name: optional(160),
+      businessType: z.enum(INTAKE_BUSINESS_TYPES).optional(),
+      /** Shown when the type is "other healthcare" or "other commercial". */
+      businessTypeOther: optional(120),
+      ownerFirstName: optional(80),
+      ownerLastName: optional(80),
+      vatNumber: optional(16),
+      taxCode: optional(16).transform((v) => v?.toUpperCase()),
+      email: optEmail,
+      phone: optPhone,
+      yearsOpen: z.enum(INTAKE_YEARS).optional(),
+      staff: z.enum(INTAKE_STAFF).optional(),
+      shops: z.enum(INTAKE_SHOPS).optional(),
+      premises: z.enum(INTAKE_PREMISES).optional(),
+      floorArea: z.number().int().min(5).max(20000).optional(), // older form
+    })
+    .prefault({}),
+  location: z
+    .object({
+      address: optional(200),
+      postcode: z
+        .string()
+        .trim()
+        .regex(/^\d{5}$/)
+        .optional()
+        .or(z.literal('').transform(() => undefined)),
+      town: optional(80),
+      province: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .optional()
+        .transform((v) => v || undefined)
+        .refine((p) => !p || p in PROVINCE_REGION, 'Unknown province'),
+    })
+    .prefault({}),
+  /** Section B: space the business could give to Otofarma Holding. */
+  space: z
+    .object({
+      availability: z.enum(INTAKE_SPACE).optional(),
+      type: z.enum(INTAKE_SPACE_TYPES).optional(),
+      typeOther: optional(200),
+      areaM2: optArea,
+      premisesAreaM2: optArea,
+    })
+    .prefault({}),
+  /** Section C: the person to talk to during the negotiation. */
+  contact: z
+    .object({
+      firstName: optional(80),
+      lastName: optional(80),
+      phone: optPhone,
+      email: optEmail,
+      role: z.enum(INTAKE_ROLES).optional(), // older form
+      bestTime: z.enum(INTAKE_BEST_TIME).optional(),
+    })
+    .prefault({}),
+  /** Optional questions at the end. */
+  interest: z
+    .object({
+      options: z.array(z.enum(INTAKE_INTERESTS)).max(4).default([]),
+      timing: z.enum(INTAKE_TIMING).optional(),
+      message: optional(2000),
+    })
+    .prefault({}),
+  /** The privacy notice is shown before sending; a consent tick is not asked for at the moment. */
+  consent: z.boolean().optional(),
+  privacyVersion: z.number().int().min(1).optional(),
   // Spam guards: a field people never see, and the time spent on the form.
   website: z.string().max(200).optional(),
   elapsedMs: z.number().int().min(0),
@@ -136,6 +191,25 @@ export interface IntakeOrigin {
   via?: 'form' | 'invite';
 }
 
+const personName = (first?: string, last?: string) => [first, last].filter(Boolean).join(' ') || undefined;
+
+/** Everything needed to send the emails once the registration is saved (emails go out after the transaction). */
+export interface RegistrationMail {
+  submissionId: string;
+  dealId: string;
+  reference: string;
+  name: string;
+  locale: string;
+  via: 'form' | 'invite';
+  input: IntakeInput;
+  /** Who gets the thank-you email: the contact person, otherwise the company address. */
+  thanksTo: { email: string; name?: string } | null;
+  /** Replies to the thank-you email reach the person who owns the registration, when there is one. */
+  replyTo: { email: string; name: string } | null;
+  /** People who asked to be told about every registration (Settings → Client form). */
+  team: { id: string; name: string; email: string }[];
+}
+
 export async function createDealFromIntake(
   tx: Tx,
   input: IntakeInput,
@@ -143,13 +217,20 @@ export async function createDealFromIntake(
   meta: { ip?: string; userAgent?: string; timeZone: string },
   origin: IntakeOrigin = {},
 ) {
-  const regionName = regionForProvince(input.location.province);
+  const { shop, location, space, contact } = input;
+  const province = location.province ?? null;
+  const regionName = province ? regionForProvince(province) : null;
   const [region] = regionName ? await tx.select({ id: regions.id }).from(regions).where(eq(regions.name, regionName)) : [];
-  const vat = input.shop.vatNumber?.replace(/\s+/g, '').replace(/^IT/i, '');
-  const contactName = `${input.contact.firstName} ${input.contact.lastName}`;
-  const site = { addressLine: input.location.address, city: input.location.town };
-  const duplicates = await findDuplicates(tx, { name: input.shop.name, town: input.location.town, vatNumber: vat ?? null, addresses: [site] });
+  const vat = shop.vatNumber?.replace(/\s+/g, '').replace(/^IT/i, '') || undefined;
+  const contactName = personName(contact.firstName, contact.lastName);
+  const ownerName = personName(shop.ownerFirstName, shop.ownerLastName);
+  const town = location.town ?? '';
+  const site = location.address || location.town ? { addressLine: location.address ?? '', city: town } : null;
+  const duplicates = await findDuplicates(tx, { name: shop.name ?? '', town, vatNumber: vat ?? null, addresses: site?.addressLine && site.city ? [site] : [] });
   const number = await nextDealNumber(tx, new Date().getFullYear());
+  // Every field is optional: the deal takes the best name there is, down to its own reference.
+  const name = shop.name ?? ownerName ?? contactName ?? `Registrazione ${number}`;
+  const who = contactName ?? ownerName ?? name;
   const ownerId = origin.ownerId !== undefined ? origin.ownerId : (link?.ownerId ?? null);
   const viaInvite = origin.via === 'invite';
 
@@ -157,16 +238,19 @@ export async function createDealFromIntake(
     .insert(deals)
     .values({
       number,
-      name: input.shop.name,
-      businessType: input.shop.businessType,
-      town: input.location.town,
-      province: input.location.province,
+      name,
+      businessType: shop.businessType ?? null,
+      town,
+      province,
       regionId: region?.id ?? null,
       vatNumber: vat ?? null,
+      spaceAvailability: space.availability ?? null,
+      spaceType: space.availability === 'dedicated' ? (space.type ?? null) : null,
+      spaceAreaM2: space.availability === 'entire' ? (space.premisesAreaM2 ?? null) : space.availability === 'dedicated' ? (space.areaM2 ?? null) : null,
       leadSource: origin.leadSource ?? 'Modulo clienti',
       referrer: origin.referrer !== undefined ? origin.referrer : link && !link.isDefault ? link.label : null,
       ownerId,
-      nextActionText: viaInvite ? `Preparare l'offerta per ${contactName} (modulo compilato)` : `Ricontattare ${contactName} (richiesta dal modulo clienti)`,
+      nextActionText: viaInvite ? `Preparare l'offerta per ${who} (modulo compilato)` : `Valutare la registrazione di ${name} e assegnare il referente`,
       nextActionDue: new Date(`${addDays(todayIn(meta.timeZone), 1)}T09:00:00Z`),
       nextActionOwnerId: ownerId,
       duplicateReview: duplicates.length ? 'pending' : 'none',
@@ -177,64 +261,138 @@ export async function createDealFromIntake(
     .returning();
   const d = deal!;
 
-  await tx.insert(dealParties).values({
-    dealId: d.id,
-    role: 'owner_contact',
-    kind: 'person',
-    name: contactName,
-    capacity: input.contact.role === 'owner' ? 'Titolare' : input.contact.role === 'partner' ? 'Socio' : input.contact.role === 'manager' ? 'Responsabile' : null,
-    phone: input.contact.phone,
-    email: input.contact.email,
-    createdBy: ownerId,
-  });
-  await tx.insert(dealSites).values({
-    dealId: d.id,
-    label: input.shop.name,
-    addressLine: input.location.address,
-    city: input.location.town,
-    province: input.location.province,
-    postcode: input.location.postcode ?? null,
-    useRights: input.shop.premises ? PREMISES_TO_USE_RIGHTS[input.shop.premises] : null,
-    floorAreaM2: input.shop.floorArea ?? null,
-  });
+  // The company, its owner and the person for the negotiation, as parties of the deal.
+  const parties: (typeof dealParties.$inferInsert)[] = [];
+  if (shop.name || vat || shop.taxCode || shop.email || shop.phone) {
+    parties.push({ dealId: d.id, role: 'selling_entity', kind: 'company', name: shop.name ?? name, vatNumber: vat ?? null, taxCode: shop.taxCode ?? null, email: shop.email ?? null, phone: shop.phone ?? null, createdBy: ownerId });
+  }
+  const sameAsOwner = !!ownerName && !!contactName && ownerName.toLowerCase() === contactName.toLowerCase();
+  if (ownerName && !sameAsOwner) parties.push({ dealId: d.id, role: 'decision_maker', kind: 'person', name: ownerName, capacity: 'Titolare', createdBy: ownerId });
+  if (contactName || contact.email || contact.phone) {
+    const capacity = sameAsOwner || contact.role === 'owner' ? 'Titolare' : contact.role === 'partner' ? 'Socio' : contact.role === 'manager' ? 'Responsabile' : 'Referente per la trattativa';
+    parties.push({ dealId: d.id, role: 'owner_contact', kind: 'person', name: contactName ?? who, capacity, phone: contact.phone ?? null, email: contact.email ?? null, createdBy: ownerId });
+  }
+  if (parties.length) await tx.insert(dealParties).values(parties);
+  if (site) {
+    await tx.insert(dealSites).values({
+      dealId: d.id,
+      label: name,
+      addressLine: site.addressLine,
+      city: site.city,
+      province,
+      postcode: location.postcode ?? null,
+      useRights: shop.premises ? PREMISES_TO_USE_RIGHTS[shop.premises] : null,
+      floorAreaM2: (space.availability === 'entire' ? space.premisesAreaM2 : undefined) ?? shop.floorArea ?? null,
+    });
+  }
 
   const { website: _w, elapsedMs: _e, consent: _c, invite: _i, ...payload } = input;
-  await tx.insert(intakeSubmissions).values({
-    linkId: link?.id ?? null,
-    dealId: d.id,
-    payload,
-    consentAt: new Date(),
-    privacyVersion: input.privacyVersion,
-    ipHash: meta.ip ? sha256(meta.ip).slice(0, 32) : null,
-    userAgent: meta.userAgent?.slice(0, 300) ?? null,
-  });
+  const [submission] = await tx
+    .insert(intakeSubmissions)
+    .values({
+      linkId: link?.id ?? null,
+      dealId: d.id,
+      payload,
+      consentAt: input.consent ? new Date() : null,
+      privacyVersion: input.privacyVersion ?? null,
+      ipHash: meta.ip ? sha256(meta.ip).slice(0, 32) : null,
+      userAgent: meta.userAgent?.slice(0, 300) ?? null,
+    })
+    .returning({ id: intakeSubmissions.id });
 
   await logActivity(
     tx,
     d.id,
     null,
     'system',
-    viaInvite ? `Form completed from a personal invitation (${contactName})` : `Request received from the client form (${contactName})`,
-    { msg: viaInvite ? 'inviteCompleted' : 'intakeReceived', params: { name: contactName } },
+    viaInvite ? `Form completed from a personal invitation (${who})` : `Registration received from the client form (${who})`,
+    { msg: viaInvite ? 'inviteCompleted' : 'intakeReceived', params: { name: who } },
   );
   if (duplicates.length) {
     await logActivity(tx, d.id, null, 'system', `Possible duplicate of ${duplicates.map((x) => x.number).join(', ')}`, { duplicates, msg: 'possibleDuplicate', params: { numbers: duplicates.map((x) => x.number).join(', ') } });
   }
 
-  // The link's owner hears about it; for the general form, everyone who can take on new deals there.
-  const recipients = ownerId ? [ownerId] : await usersWithDealPermission(tx, d, 'deal.create');
-  for (const uid of recipients) {
+  // Who hears about it: the person the registration belongs to, plus everyone who asked to be told about every
+  // registration. When there is nobody, everyone who can take on new deals there.
+  const team = await tx
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(and(eq(users.notifyRegistrations, true), eq(users.status, 'active')));
+  const base = ownerId ? [ownerId] : team.length ? [] : await usersWithDealPermission(tx, d, 'deal.create');
+  for (const uid of new Set([...base, ...team.map((u) => u.id)])) {
     await notify(tx, uid, {
       kind: viaInvite ? 'invite_completed' : 'intake',
-      title: viaInvite ? `${contactName} filled in the form: ${d.name}` : `New request from the client form: ${d.name}`,
-      body: `${contactName} · ${d.town}`,
+      title: viaInvite ? `${who} filled in the form: ${d.name}` : `New registration: ${d.name}`,
+      body: [who, d.town].filter(Boolean).join(' · '),
       link: `/hq/deals/${d.id}`,
       eventKey: `intake:${d.id}`,
-      params: { deal: d.name, name: contactName, town: d.town },
+      params: { deal: d.name, name: who, town: d.town },
     });
   }
   await audit(tx, null, { action: 'intake.submitted', entityType: 'deal', entityId: d.id, dealId: d.id, summary: `${d.number} ${d.name}`, ip: meta.ip ?? null, data: { link: link?.slug ?? null, via: origin.via ?? 'form', duplicates: duplicates.length } });
-  return { deal: d, duplicates };
+
+  const [owner] = ownerId ? await tx.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, ownerId)) : [];
+  const thanksEmail = contact.email ?? shop.email;
+  const mail: RegistrationMail = {
+    submissionId: submission!.id,
+    dealId: d.id,
+    reference: d.number,
+    name: d.name,
+    locale: input.locale,
+    via: viaInvite ? 'invite' : 'form',
+    input,
+    thanksTo: thanksEmail ? { email: thanksEmail, name: contact.email ? contactName : (ownerName ?? contactName) } : null,
+    replyTo: owner ? { email: owner.email, name: owner.name } : null,
+    team,
+  };
+  return { deal: d, duplicates, mail };
+}
+
+/**
+ * After a registration is saved: the thank-you email to the business (when it left an address) and a short email
+ * to the people who follow every registration. A failure is recorded and never undoes the registration.
+ */
+export async function sendRegistrationEmails(db: Tx, mailer: Mailer, appUrl: string, m: RegistrationMail) {
+  const base = appUrl.replace(/\/$/, '');
+  const { shop, contact } = m.input;
+  const greet = contact.email ? { first: contact.firstName, last: contact.lastName } : { first: shop.ownerFirstName ?? contact.firstName, last: shop.ownerLastName ?? contact.lastName };
+  let confirmation: { status: string; to: string | null } = { status: 'no_address', to: null };
+  try {
+    if (m.thanksTo) {
+      const mail = registrationThanksEmail({ locale: m.locale, firstName: greet.first, lastName: greet.last, company: shop.name, reference: m.reference, appUrl: base });
+      const res = await mailer.send({ to: m.thanksTo, ...mail, fromName: 'Otofarma Holding', replyTo: m.replyTo ?? undefined, tag: 'registration-thanks' });
+      confirmation = { status: res.status, to: m.thanksTo.email };
+      await db
+        .update(intakeSubmissions)
+        .set({ confirmationEmailTo: m.thanksTo.email, confirmationEmailStatus: res.status, confirmationEmailError: res.status === 'failed' ? res.error : null })
+        .where(eq(intakeSubmissions.id, m.submissionId));
+    } else {
+      await db.update(intakeSubmissions).set({ confirmationEmailStatus: 'no_address' }).where(eq(intakeSubmissions.id, m.submissionId));
+    }
+    for (const person of m.team) {
+      const mail = registrationTeamEmail({
+        recipientName: person.name,
+        reference: m.reference,
+        name: m.name,
+        businessType: shop.businessType,
+        businessTypeOther: shop.businessTypeOther,
+        town: m.input.location.town,
+        province: m.input.location.province,
+        contactName: personName(contact.firstName, contact.lastName) ?? personName(shop.ownerFirstName, shop.ownerLastName),
+        phone: contact.phone ?? shop.phone,
+        email: contact.email ?? shop.email,
+        space: m.input.space,
+        via: m.via,
+        url: `${base}/hq/deals/${m.dealId}`,
+        appUrl: base,
+      });
+      await mailer.send({ to: { email: person.email, name: person.name }, ...mail, fromName: 'Otofarma Holding', tag: 'registration-team' });
+    }
+  } catch (err) {
+    // The registration is safe; only an email could not go out.
+    console.error('Registration emails', err);
+  }
+  return confirmation;
 }
 
 export function registerIntakeRoutes(app: App, ctx: AppContext) {
@@ -246,8 +404,8 @@ export function registerIntakeRoutes(app: App, ctx: AppContext) {
     if (req.query.invite) return publicInviteForm(db, req.query.invite);
     const link = await resolveLink(db, req.query.link);
     if (!link) throw notFound('This form link is not active');
+    // Shown before sending when head office has written one (Settings → Client form).
     const privacy = await currentPrivacy(db);
-    if (!privacy) throw notFound('The form is not available');
     let contact: { name: string; avatarUrl: string | null } | null = null;
     if (link.ownerId) {
       const [owner] = await db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.id, link.ownerId), eq(users.status, 'active')));
@@ -266,18 +424,18 @@ export function registerIntakeRoutes(app: App, ctx: AppContext) {
       // Bots fill the hidden field or send in a blink: accept quietly, store nothing.
       if (b.website || b.elapsedMs < MIN_FILL_MS) return reply.code(201).send({ ok: true });
       if (b.shop.vatNumber && !isValidPartitaIva(b.shop.vatNumber)) throw badRequest('Check the VAT number', { 'shop.vatNumber': 'invalid' });
-      const privacy = await currentPrivacy(db);
-      if (!privacy) throw notFound('The form is not available');
-      if (b.privacyVersion !== privacy.version) throw conflict('The privacy notice has been updated. Please reload the page.');
+      if (b.shop.taxCode && !isValidCodiceFiscale(b.shop.taxCode) && !isValidPartitaIva(b.shop.taxCode)) throw badRequest('Check the tax code', { 'shop.taxCode': 'invalid' });
       const meta = { ip: req.ip, userAgent: req.headers['user-agent'], timeZone: config.TIME_ZONE };
+      let result: Awaited<ReturnType<typeof createDealFromIntake>>;
       if (b.invite) {
-        await db.transaction((tx) => completeInvite(tx, b.invite!, b, meta));
-        return reply.code(201).send({ ok: true });
+        result = await db.transaction((tx) => completeInvite(tx, b.invite!, b, meta));
+      } else {
+        const link = await resolveLink(db, b.link);
+        if (!link) throw notFound('This form link is not active');
+        result = await db.transaction((tx) => createDealFromIntake(tx, b, link, meta));
       }
-      const link = await resolveLink(db, b.link);
-      if (!link) throw notFound('This form link is not active');
-      await db.transaction((tx) => createDealFromIntake(tx, b, link, meta));
-      return reply.code(201).send({ ok: true });
+      const confirmation = await sendRegistrationEmails(db, ctx.mailer, config.APP_URL, result.mail);
+      return reply.code(201).send({ ok: true, reference: result.deal.number, submittedAt: result.deal.createdAt, confirmationEmail: confirmation });
     },
   );
 
@@ -346,6 +504,41 @@ export function registerIntakeRoutes(app: App, ctx: AppContext) {
     },
   );
 
+  // --- Administration: who is told about every registration ------------------------------------------
+  // Head-office people (anyone with a current head-office role); the ones switched on get a notification and an email.
+  async function registrationRecipients() {
+    const rows = await db
+      .selectDistinct({ id: users.id, name: users.name, email: users.email, on: users.notifyRegistrations })
+      .from(users)
+      .innerJoin(assignments, eq(assignments.userId, users.id))
+      .where(
+        and(
+          eq(users.status, 'active'),
+          inArray(assignments.role, [...HQ_ROLES]),
+          isNull(assignments.revokedAt),
+          or(isNull(assignments.validTo), sql`${assignments.validTo} >= current_date`),
+        ),
+      )
+      .orderBy(users.name);
+    const avatars = await avatarUrls(db, rows.map((r) => r.id));
+    return { people: rows.map((r) => ({ ...r, avatarUrl: avatars.get(r.id) ?? null })) };
+  }
+  r.get('/api/admin/registration-recipients', async (req) => {
+    requireGlobalPermission(actorOf(req), 'settings.manage');
+    return registrationRecipients();
+  });
+  r.put('/api/admin/registration-recipients', { schema: { body: z.object({ userIds: z.array(z.string().uuid()).max(200) }) } }, async (req) => {
+    const actor = actorOf(req);
+    requireGlobalPermission(actor, 'settings.manage');
+    const ids = [...new Set(req.body.userIds)];
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ notifyRegistrations: false }).where(eq(users.notifyRegistrations, true));
+      if (ids.length) await tx.update(users).set({ notifyRegistrations: true }).where(inArray(users.id, ids));
+      await audit(tx, actor, { action: 'settings.registration_recipients', entityType: 'settings', summary: `${ids.length} people`, data: { userIds: ids } });
+    });
+    return registrationRecipients();
+  });
+
   // Signed-in people see their own personal form link (to send to the shops they meet).
   r.get('/api/me/intake-link', async (req) => {
     const actor = actorOf(req);
@@ -359,7 +552,18 @@ export function registerIntakeRoutes(app: App, ctx: AppContext) {
   r.get('/api/deals/:id/intake', { schema: { params: z.object({ id: z.string().uuid() }) } }, async (req) => {
     const deal = await loadDealFor(db, actorOf(req), req.params.id);
     const [s] = await db.select().from(intakeSubmissions).where(eq(intakeSubmissions.dealId, deal.id)).orderBy(desc(intakeSubmissions.createdAt)).limit(1);
-    return { submission: s ? { payload: s.payload, createdAt: s.createdAt, privacyVersion: s.privacyVersion } : null };
+    return {
+      submission: s
+        ? {
+            payload: s.payload,
+            createdAt: s.createdAt,
+            reference: deal.number,
+            privacyVersion: s.privacyVersion,
+            consentAt: s.consentAt,
+            confirmationEmail: { status: s.confirmationEmailStatus, to: s.confirmationEmailTo, error: s.confirmationEmailError },
+          }
+        : null,
+    };
   });
 }
 

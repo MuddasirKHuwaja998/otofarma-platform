@@ -42,7 +42,35 @@ export type ScopeKind = (typeof SCOPE_KINDS)[number];
 export const REVIEWER_FOCUS = ['finance', 'legal'] as const;
 export type ReviewerFocus = (typeof REVIEWER_FOCUS)[number];
 
-export const BUSINESS_TYPES = ['hearing_care', 'optical', 'pharmacy_point', 'other_retail'] as const;
+/**
+ * Kinds of business. The first 22 are the categories of the Otofarma Holding registration form, in the order of
+ * Miko's brief (section 5); 'pharmacy_point' (a corner hosted in a pharmacy) stays for deals and shops created before.
+ */
+export const BUSINESS_TYPES = [
+  'pharmacy',
+  'parapharmacy',
+  'orthopedic_store',
+  'optical',
+  'hearing_care',
+  'nursing_clinic',
+  'medical_clinic',
+  'specialist_practice',
+  'multispecialty_center',
+  'healthcare_facility',
+  'diagnostic_center',
+  'clinical_lab',
+  'rehab_center',
+  'private_hospital',
+  'nursing_home',
+  'rsa',
+  'dental_clinic',
+  'wellness_center',
+  'caf',
+  'patronato',
+  'other_healthcare',
+  'other_retail',
+  'pharmacy_point',
+] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export const DEAL_MODELS = ['share_purchase', 'asset_purchase', 'franchise', 'hosted'] as const;

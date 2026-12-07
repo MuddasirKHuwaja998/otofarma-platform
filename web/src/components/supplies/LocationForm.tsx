@@ -3,7 +3,7 @@ import { Send, Store } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { PROVINCES_BY_REGION } from '@oto/shared';
+import { PROVINCES_BY_REGION, LOCATION_TYPES } from '@oto/shared';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/overlay';
@@ -26,7 +26,7 @@ export interface LocationRecord {
   lockVersion: number;
 }
 
-const TYPES = ['hearing_care', 'optical', 'pharmacy_point', 'other_retail'];
+const TYPES = LOCATION_TYPES;
 
 /** Add or edit a shop by hand. For a new shop, `onInvite` offers sending the form instead, so the shop types its own details. */
 export function LocationDialog({

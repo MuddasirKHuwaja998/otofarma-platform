@@ -117,7 +117,7 @@ const DealCreate = z.object({
 const DealUpdate = z.object({
   lockVersion: z.number().int(),
   name: z.string().trim().min(2).max(160).optional(),
-  businessType: z.enum(BUSINESS_TYPES).optional(),
+  businessType: z.enum(BUSINESS_TYPES).nullable().optional(),
   dealModel: z.enum(DEAL_MODELS).nullable().optional(),
   town: z.string().trim().min(2).max(80).optional(),
   province: optText(4),

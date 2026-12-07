@@ -1,3 +1,4 @@
+import { BUSINESS_TYPES } from '@oto/shared';
 import { CalendarCheck, ListChecks, Save } from 'lucide-react';
 import { IntakeCard } from '../IntakeCard';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +13,7 @@ import type { DealDetail } from '../types';
 import { useDealMutation } from '../useDealMutation';
 
 const MODELS = ['share_purchase', 'asset_purchase', 'franchise', 'hosted'];
-const TYPES = ['hearing_care', 'optical', 'pharmacy_point', 'other_retail'];
+const TYPES = BUSINESS_TYPES;
 
 export function OverviewTab({ data }: { data: DealDetail }) {
   const { t } = useTranslation();
@@ -21,7 +22,7 @@ export function OverviewTab({ data }: { data: DealDetail }) {
   const initial = useMemo(
     () => ({
       name: d.name,
-      businessType: d.businessType,
+      businessType: d.businessType ?? '',
       dealModel: d.dealModel ?? '',
       town: d.town,
       province: d.province ?? '',
@@ -69,7 +70,7 @@ export function OverviewTab({ data }: { data: DealDetail }) {
       const body: Record<string, unknown> = { lockVersion: d.lockVersion };
       const toBody = (v: typeof f): Record<string, unknown> => ({
         name: v.name,
-        businessType: v.businessType,
+        businessType: v.businessType || null,
         dealModel: v.dealModel || null,
         town: v.town,
         province: v.province || null,
@@ -127,6 +128,7 @@ export function OverviewTab({ data }: { data: DealDetail }) {
           <Field label={t('deals.businessType')}>
             {(id) => (
               <Select id={id} value={f.businessType} onChange={set('businessType')}>
+                {!f.businessType && <option value="">{t('common.notSet')}</option>}
                 {TYPES.map((x) => <option key={x} value={x}>{t(`businessType.${x}`)}</option>)}
               </Select>
             )}

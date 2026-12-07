@@ -27,7 +27,7 @@ export interface DealRow {
   name: string;
   stage: string;
   priorStage: string | null;
-  businessType: string;
+  businessType: string | null;
   dealModel: string | null;
   town: string;
   regionName: string | null;
@@ -77,9 +77,13 @@ function DealCard({ deal, dragging }: { deal: DealRow; dragging?: boolean }) {
           </Link>
           <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-subtle">
             <span className="shrink-0 whitespace-nowrap tabular">{deal.number}</span>
-            <span aria-hidden>·</span>
-            <MapPin className="size-3 shrink-0" aria-hidden />
-            <span className="min-w-0 truncate">{deal.town}</span>
+            {deal.town && (
+              <>
+                <span aria-hidden>·</span>
+                <MapPin className="size-3 shrink-0" aria-hidden />
+                <span className="min-w-0 truncate">{deal.town}</span>
+              </>
+            )}
           </span>
         </div>
         {deal.ownerName && <Avatar name={deal.ownerName} size={24} />}
@@ -456,7 +460,8 @@ export function DealsPage() {
                         {d.name}
                       </Link>
                       <div className="text-xs text-subtle">
-                        <span className="tabular">{d.number}</span> · {d.town}
+                        <span className="tabular">{d.number}</span>
+                        {d.town && ` · ${d.town}`}
                       </div>
                     </td>
                     <td className="px-4 py-[var(--row-y)]">

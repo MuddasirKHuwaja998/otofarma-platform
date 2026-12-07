@@ -2,12 +2,14 @@
  * Shops (network locations), the item catalogue, shop stock and supply requests.
  * Reference keys stay in English; labels live in the web app's translation files.
  */
+import { BUSINESS_TYPES } from './enums.js';
 
 /** A shop's trading status. Only HQ changes it (brief section 1). */
 export const LOCATION_STATUSES = ['onboarding', 'active', 'suspended', 'closed'] as const;
 export type LocationStatus = (typeof LOCATION_STATUSES)[number];
 
-export const LOCATION_TYPES = ['hearing_care', 'optical', 'pharmacy_point', 'other_retail'] as const;
+/** A shop can be any kind of business that joins the network. */
+export const LOCATION_TYPES = BUSINESS_TYPES;
 export type LocationType = (typeof LOCATION_TYPES)[number];
 
 /**

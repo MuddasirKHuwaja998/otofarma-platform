@@ -141,12 +141,14 @@ export function DealPage() {
             <StageBadge stage={deal.stage} />
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
-            <span className="flex items-center gap-1.5">
-              <MapPin className="size-3.5" />
-              {deal.town}
-              {deal.province ? ` (${deal.province})` : ''}
-            </span>
-            <span>{t(`businessType.${deal.businessType}`)}</span>
+            {(deal.town || deal.province) && (
+              <span className="flex items-center gap-1.5">
+                <MapPin className="size-3.5" />
+                {deal.town}
+                {deal.province ? ` (${deal.province})` : ''}
+              </span>
+            )}
+            {deal.businessType && <span>{t(`businessType.${deal.businessType}`)}</span>}
             {deal.dealModel && <span>{t(`dealModel.${deal.dealModel}`)}</span>}
             {deal.regionName && <span>{deal.regionName}</span>}
             <span>{t('deal.updated', { when: relative(deal.updatedAt) })}</span>

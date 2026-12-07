@@ -100,3 +100,12 @@ describe('provinces', () => {
     expect(new Set(Object.values(PROVINCE_REGION))).toEqual(new Set(ITALIAN_REGIONS.map((r) => r.name)));
   });
 });
+
+describe('registration form categories', () => {
+  it('are all known business types, so deals and shops can use them', async () => {
+    const { BUSINESS_TYPES, INTAKE_BUSINESS_TYPES, LOCATION_TYPES } = await import('./index.js');
+    expect(INTAKE_BUSINESS_TYPES).toHaveLength(22);
+    for (const b of INTAKE_BUSINESS_TYPES) expect(BUSINESS_TYPES).toContain(b);
+    expect(LOCATION_TYPES).toBe(BUSINESS_TYPES);
+  });
+});

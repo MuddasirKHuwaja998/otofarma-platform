@@ -53,7 +53,7 @@ describe('personal form invitations', () => {
     const mail = mailer.outbox.at(-1)!;
     expect(mail.to.email).toBe('marta@example.test');
     expect(mail.replyTo?.email).toBe('marco@demo.otofarma.test');
-    expect(mail.subject).toBe('Marta, ecco il Suo modulo Otofarma');
+    expect(mail.subject).toBe('Marta, ecco il Suo modulo Otofarma Holding');
     expect(mail.html).toContain(res.body.invite.url);
     expect(mail.html).toContain('Udito Posillipo');
     expect(mail.text).toContain('Gentile Marta Esposito');
@@ -193,7 +193,7 @@ describe('new shop invitations (from Negozi)', () => {
 describe('email', () => {
   it('writes the invitation in English when asked, escaping what people typed', () => {
     const m = inviteEmail({ locale: 'en', firstName: 'Ann', lastName: '<b>Lee</b>', company: null, message: null, url: 'https://x.test/modulo/invito/abc', expiresAt: new Date('2027-01-03T12:00:00Z'), senderName: 'Miko', timeZone: 'Europe/Rome' });
-    expect(m.subject).toBe('Ann, here is your Otofarma form');
+    expect(m.subject).toBe('Ann, here is your Otofarma Holding form');
     expect(m.html).toContain('&lt;b&gt;Lee&lt;/b&gt;');
     expect(m.html).not.toContain('<b>Lee</b>');
     expect(m.text).toContain('3 January 2027');

@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import { agreedPriceCents, type DealModel } from '@oto/shared';
 import { DEMO_PASSWORD } from '../auth/routes.js';
 import { addDays, todayIn } from '../lib/platform.js';
-import { createDealFromIntake, ensureDefaultIntakeLink } from '../modules/intake/routes.js';
+import { IntakeBody, createDealFromIntake, ensureDefaultIntakeLink } from '../modules/intake/routes.js';
 import { saveAvatar } from '../modules/people/avatars.js';
 import type { Db, Tx } from './client.js';
 import {
@@ -479,17 +479,17 @@ export async function seedDemo(db: Db, timeZone: string) {
     const [mikoLink] = await tx.insert(intakeLinks).values({ slug: 'miko', label: 'Miko', ownerId: U.miko, createdBy: U.admin }).returning();
     await createDealFromIntake(
       tx,
-      {
+      IntakeBody.parse({
         link: 'miko',
-        shop: { name: 'Centro Acustico Flegreo', businessType: 'hearing_care', vatNumber: undefined, yearsOpen: '5to10', staff: '2to5', shops: '1', floorArea: 65, premises: 'rented' },
+        shop: { name: 'Centro Acustico Flegreo', businessType: 'hearing_care', ownerFirstName: 'Laura', ownerLastName: 'Russo', yearsOpen: '5to10', staff: '2to5', shops: '1', premises: 'rented' },
         location: { address: 'Via Napoli 112', postcode: '80078', town: 'Pozzuoli', province: 'NA' },
-        contact: { firstName: 'Laura', lastName: 'Russo', role: 'owner', phone: '+39 081 555 0190', email: 'laura.russo@example.test', bestTime: 'morning' },
+        space: { availability: 'dedicated', type: 'booth', areaM2: 12 },
+        contact: { firstName: 'Laura', lastName: 'Russo', phone: '+39 081 555 0190', email: 'laura.russo@example.test', bestTime: 'morning' },
         interest: { options: ['franchise', 'info'], timing: 'within6m', message: 'Vorrei capire come funziona il franchising Otofarma per un centro già avviato.' },
-        consent: true,
         privacyVersion: 1,
         elapsedMs: 90_000,
         locale: 'it',
-      },
+      }),
       mikoLink!,
       { timeZone },
     );

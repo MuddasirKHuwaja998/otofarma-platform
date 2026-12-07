@@ -174,6 +174,11 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
       setHeaders: (res, filePath) => {
         if (filePath.includes(`${path.sep}assets${path.sep}`)) res.header('cache-control', 'public, max-age=31536000, immutable');
         if (filePath.includes(`${path.sep}catalogo${path.sep}`)) res.header('cache-control', 'public, max-age=604800');
+        // The logo is shown inside emails, which mail apps load from their own pages.
+        if (filePath.includes(`${path.sep}brand${path.sep}`)) {
+          res.header('cross-origin-resource-policy', 'cross-origin');
+          res.header('cache-control', 'public, max-age=604800');
+        }
         if (filePath.endsWith('index.html')) res.header('cache-control', 'no-cache');
       },
     });

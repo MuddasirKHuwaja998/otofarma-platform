@@ -5,14 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { regionForProvince } from '@oto/shared';
+import { regionForProvince, BUSINESS_TYPES } from '@oto/shared';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/overlay';
 import { ApiError, post } from '@/lib/api';
 import { fromDateTimeInput } from '@/lib/format';
 import { useMeta } from '@/lib/session';
 
-const BUSINESS_TYPES = ['hearing_care', 'optical', 'pharmacy_point', 'other_retail'];
 
 interface SiteDraft {
   label: string;

@@ -67,6 +67,8 @@ export const users = pgTable(
     mfaEnabled: boolean('mfa_enabled').notNull().default(false),
     status: text('status').$type<'active' | 'disabled'>().notNull().default('active'),
     lastLoginAt: ts('last_login_at'),
+    /** Always told about new registrations from the client form (in the platform and by email). */
+    notifyRegistrations: boolean('notify_registrations').notNull().default(false),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
@@ -247,7 +249,8 @@ export const deals = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     number: text('number').notNull().unique(),
     name: text('name').notNull(),
-    businessType: text('business_type').notNull(),
+    /** Empty when a registration arrives without it (every field of the form is optional). */
+    businessType: text('business_type'),
     dealModel: text('deal_model'),
     stage: text('stage').notNull().default('prospect'),
     priorStage: text('prior_stage'),
@@ -259,6 +262,10 @@ export const deals = pgTable(
     leadSource: text('lead_source'),
     referrer: text('referrer'),
     vatNumber: text('vat_number'),
+    /** Space the business offers to Otofarma Holding (registration form, section B). */
+    spaceAvailability: text('space_availability'),
+    spaceType: text('space_type'),
+    spaceAreaM2: integer('space_area_m2'),
     rationale: text('rationale'),
     siteVisitOn: date('site_visit_on', { mode: 'string' }),
     nextMeetingAt: ts('next_meeting_at'),
@@ -423,8 +430,13 @@ export const intakeSubmissions = pgTable(
     linkId: uuid('link_id').references(() => intakeLinks.id),
     dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
-    consentAt: ts('consent_at').notNull(),
-    privacyVersion: integer('privacy_version').notNull(),
+    /** Set only when the visitor ticked a consent box; the privacy notice shown is in privacyVersion. */
+    consentAt: ts('consent_at'),
+    privacyVersion: integer('privacy_version'),
+    /** The thank-you email: who it went to and how it went ('sent', 'failed', 'not_configured', 'no_address'). */
+    confirmationEmailTo: text('confirmation_email_to'),
+    confirmationEmailStatus: text('confirmation_email_status'),
+    confirmationEmailError: text('confirmation_email_error'),
     ipHash: text('ip_hash'),
     userAgent: text('user_agent'),
     createdAt: ts('created_at').notNull().defaultNow(),

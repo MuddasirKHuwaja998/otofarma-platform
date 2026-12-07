@@ -7,6 +7,7 @@ import type { Db, Tx } from '../../db/client.js';
 import { deals, intakeInvites, locations, users } from '../../db/schema.js';
 import { hasGlobalPermission, hasPermission, requireGlobalPermission, requirePermission, type Actor } from '../../lib/access.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { brandedEmail, button, para } from '../../lib/email-layout.js';
 import { escapeHtml, type Mailer, type MailResult } from '../../lib/mailer.js';
 import { audit, notify } from '../../lib/platform.js';
 import { avatarUrls } from '../people/avatars.js';
@@ -53,16 +54,17 @@ export function inviteEmail(input: {
   expiresAt: Date;
   senderName: string;
   timeZone: string;
+  appUrl?: string;
 }) {
   const en = input.locale === 'en';
   const full = `${input.firstName} ${input.lastName}`.trim();
   const until = formatDate(input.expiresAt, input.locale, input.timeZone);
-  const subject = en ? `${input.firstName}, here is your Otofarma form` : `${input.firstName}, ecco il Suo modulo Otofarma`;
+  const subject = en ? `${input.firstName}, here is your Otofarma Holding form` : `${input.firstName}, ecco il Suo modulo Otofarma Holding`;
   const intro =
     input.message?.trim() ||
     (en
-      ? `As agreed, here is the form to tell us about ${input.company ? input.company : 'your business'}, so we can prepare a proposal made for you.`
-      : `come d'accordo, Le invio il modulo per conoscere meglio ${input.company ? input.company : 'la Sua attività'} e prepararLe una proposta su misura.`);
+      ? `As agreed, here is the registration form to tell us about ${input.company ? input.company : 'your business'}, so we can evaluate a collaboration with Otofarma Holding together.`
+      : `come d'accordo, Le invio il modulo di registrazione per conoscere meglio ${input.company ? input.company : 'la Sua attività'} e valutare insieme una possibile collaborazione con Otofarma Holding.`);
   const lines = {
     greeting: en ? `Dear ${full},` : `Gentile ${full},`,
     effort: en ? 'It takes about 3 minutes, and your contact details are already filled in.' : 'Bastano circa 3 minuti e i Suoi dati di contatto sono già inseriti.',
@@ -71,42 +73,25 @@ export function inviteEmail(input: {
     reply: en ? 'If you have any question, just reply to this email.' : 'Per qualsiasi domanda può rispondere direttamente a questa email.',
     regards: en ? 'Kind regards,' : 'Cordiali saluti,',
     fallback: en ? 'If the button does not work, copy this address into your browser:' : 'Se il pulsante non funziona, copi questo indirizzo nel browser:',
-    footer: en ? 'Otofarma S.p.A. · hearing solutions' : 'Otofarma S.p.A. · soluzioni per l’udito',
   };
   const e = escapeHtml;
-  const paragraphs = intro
-    .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#27302b">${e(p).replace(/\n/g, '<br>')}</p>`)
-    .join('');
-  const html = `<!doctype html>
-<html lang="${en ? 'en' : 'it'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(subject)}</title></head>
-<body style="margin:0;padding:0;background:#f2f5f3">
-<div style="display:none;max-height:0;overflow:hidden">${e(lines.effort)}</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f5f3;padding:28px 12px">
-<tr><td align="center">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<tr><td style="background:#0f3b24;padding:22px 32px">
-<span style="font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#ffffff">+otofarma</span>
-<span style="display:block;margin-top:2px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#a9d5b8">${en ? 'hearing solutions' : 'soluzioni per l’udito'}</span>
-</td></tr>
-<tr><td style="padding:32px 32px 8px">
-<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#27302b">${e(lines.greeting)}</p>
-${paragraphs}
-<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#27302b">${e(lines.effort)}</p>
-<table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="border-radius:12px;background:#1d7a45">
-<a href="${e(input.url)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:12px">${e(lines.button)} &rarr;</a>
-</td></tr></table>
-<p style="margin:22px 0 0;font-size:13px;line-height:1.5;color:#5d6862">${e(lines.personal)} ${e(lines.reply)}</p>
-<p style="margin:22px 0 4px;font-size:15px;line-height:1.6;color:#27302b">${e(lines.regards)}<br><strong>${e(input.senderName)}</strong><br>Otofarma S.p.A.</p>
-</td></tr>
-<tr><td style="padding:18px 32px 26px">
-<p style="margin:0;font-size:12px;line-height:1.5;color:#7a857f">${e(lines.fallback)}<br><a href="${e(input.url)}" style="color:#1d7a45;word-break:break-all">${e(input.url)}</a></p>
-</td></tr>
-<tr><td style="background:#f6f8f7;padding:14px 32px;font-size:11px;color:#8a948e">${e(lines.footer)}</td></tr>
-</table>
-</td></tr></table>
-</body></html>`;
-  const text = [lines.greeting, '', intro, '', lines.effort, '', `${lines.button}: ${input.url}`, '', `${lines.personal} ${lines.reply}`, '', lines.regards, input.senderName, 'Otofarma S.p.A.'].join('\n');
+  const body = [
+    para(lines.greeting),
+    ...intro.split(/\n{2,}/).map((p) => para(p)),
+    para(lines.effort, 'margin-bottom:22px'),
+    button(lines.button, input.url),
+    `<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#5d6862">${e(lines.personal)} ${e(lines.reply)}</p>`,
+    `<p style="margin:22px 0 4px;font-size:15px;line-height:1.6;color:#27302b">${e(lines.regards)}<br><strong>${e(input.senderName)}</strong><br>Otofarma Holding</p>`,
+  ].join('\n');
+  const html = brandedEmail({
+    lang: en ? 'en' : 'it',
+    subject,
+    preheader: lines.effort,
+    body,
+    after: `<p style="margin:0;font-size:12px;line-height:1.5;color:#7a857f">${e(lines.fallback)}<br><a href="${e(input.url)}" style="color:#1d7a45;word-break:break-all">${e(input.url)}</a></p>`,
+    appUrl: input.appUrl ?? new URL(input.url).origin,
+  });
+  const text = [lines.greeting, '', intro, '', lines.effort, '', `${lines.button}: ${input.url}`, '', `${lines.personal} ${lines.reply}`, '', lines.regards, input.senderName, 'Otofarma Holding'].join('\n');
   return { subject, html, text };
 }
 
@@ -120,8 +105,9 @@ async function sendInviteEmail(tx: Tx | Db, mailer: Mailer, invite: InviteRow, c
     message: invite.message,
     url: inviteUrl(cfg.appUrl, invite.token),
     expiresAt: invite.expiresAt,
-    senderName: sender?.name ?? 'Otofarma',
+    senderName: sender?.name ?? 'Otofarma Holding',
     timeZone: cfg.timeZone,
+    appUrl: cfg.appUrl,
   });
   return mailer.send({
     to: { email: invite.email, name: `${invite.firstName} ${invite.lastName}` },
@@ -147,7 +133,6 @@ export async function publicInviteForm(db: Db, token: string) {
   const [inv] = await db.select().from(intakeInvites).where(eq(intakeInvites.token, token));
   if (!inv || inv.revokedAt) throw notFound('This form link is not active');
   const privacy = await currentPrivacy(db);
-  if (!privacy) throw notFound('The form is not available');
   const status = inviteStatus(inv);
   if (!inv.openedAt && status !== 'expired' && status !== 'completed') {
     await db.update(intakeInvites).set({ openedAt: new Date(), updatedAt: new Date() }).where(eq(intakeInvites.id, inv.id));
@@ -182,12 +167,13 @@ export async function completeInvite(tx: Tx, token: string, input: IntakeInput, 
   if (inv.completedAt) throw new AppError(409, 'already_completed', 'This form has already been sent. Thank you!');
   if (inv.expiresAt < new Date()) throw new AppError(410, 'expired', 'This link has expired. Ask your Otofarma contact for a new one.');
   const [sender] = inv.createdBy ? await tx.select({ name: users.name }).from(users).where(eq(users.id, inv.createdBy)) : [];
-  const { deal } = await createDealFromIntake(tx, input, null, meta, {
+  const result = await createDealFromIntake(tx, input, null, meta, {
     ownerId: inv.ownerId ?? inv.createdBy,
     leadSource: 'Invito modulo',
     referrer: sender?.name ?? null,
     via: 'invite',
   });
+  const { deal } = result;
   const now = new Date();
   // Sent from Negozi: the shop's own answers also add it to the shops, "in onboarding", linked to the deal.
   const shop = inv.target === 'shop' ? await shopFromInvite(tx, inv, input, deal.id, sender?.name ?? null) : null;
@@ -206,7 +192,7 @@ export async function completeInvite(tx: Tx, token: string, input: IntakeInput, 
     });
   }
   await audit(tx, null, { action: 'invite.completed', entityType: 'intake_invite', entityId: inv.id, dealId: deal.id, summary: `${inv.firstName} ${inv.lastName}` });
-  return deal;
+  return result;
 }
 
 /**
@@ -214,31 +200,35 @@ export async function completeInvite(tx: Tx, token: string, input: IntakeInput, 
  * exists in that town, it is linked instead of added twice: the person filling in the form never sees an error.
  */
 async function shopFromInvite(tx: Tx, inv: InviteRow, input: IntakeInput, dealId: string, senderName: string | null) {
+  // Without a business name there is nothing to call the shop: the deal alone records the answers.
+  const shopName = input.shop.name;
+  if (!shopName) return null;
+  const town = input.location.town ?? '';
   const [existing] = await tx
     .select({ id: locations.id, code: locations.code, dealId: locations.dealId })
     .from(locations)
-    .where(and(sql`lower(${locations.name}) = lower(${input.shop.name})`, sql`lower(${locations.town}) = lower(${input.location.town})`))
+    .where(and(sql`lower(${locations.name}) = lower(${shopName})`, sql`lower(${locations.town}) = lower(${town})`))
     .limit(1);
   if (existing) {
     if (!existing.dealId) await tx.update(locations).set({ dealId, updatedAt: new Date() }).where(eq(locations.id, existing.id));
     return { id: existing.id, code: existing.code, created: false };
   }
   const code = locationCode(await nextSeq(tx, 'location_code_seq'));
-  const contactName = `${input.contact.firstName} ${input.contact.lastName}`;
+  const contactName = [input.contact.firstName, input.contact.lastName].filter(Boolean).join(' ') || null;
   const [loc] = await tx
     .insert(locations)
     .values({
       code,
-      name: input.shop.name,
-      type: input.shop.businessType,
+      name: shopName,
+      type: input.shop.businessType ?? 'other_retail',
       status: 'onboarding',
-      addressLine: input.location.address,
-      town: input.location.town,
+      addressLine: input.location.address ?? null,
+      town,
       postcode: input.location.postcode ?? null,
-      province: input.location.province,
+      province: input.location.province ?? null,
       regionId: await regionIdForProvince(tx, input.location.province),
-      phone: input.contact.phone,
-      email: input.contact.email,
+      phone: input.contact.phone ?? input.shop.phone ?? null,
+      email: input.contact.email ?? input.shop.email ?? null,
       managerName: contactName,
       notes: senderName ? `Dati inseriti dal negozio con il modulo inviato da ${senderName}.` : 'Dati inseriti dal negozio con il modulo.',
       dealId,
@@ -246,7 +236,7 @@ async function shopFromInvite(tx: Tx, inv: InviteRow, input: IntakeInput, dealId
       statusChangedAt: new Date(),
     })
     .returning({ id: locations.id, code: locations.code });
-  await audit(tx, null, { action: 'location.created', entityType: 'location', entityId: loc!.id, actorId: inv.createdBy ?? undefined, dealId, summary: `${code} ${input.shop.name}`, data: { via: 'invite' } });
+  await audit(tx, null, { action: 'location.created', entityType: 'location', entityId: loc!.id, actorId: inv.createdBy ?? undefined, dealId, summary: `${code} ${shopName}`, data: { via: 'invite' } });
   return { id: loc!.id, code, created: true };
 }
 

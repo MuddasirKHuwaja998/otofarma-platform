@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { createMemoryMailer } from '../lib/mailer.js';
 import { bootstrap } from '../db/bootstrap.js';
 import { client, login, setup, type Client, type TestCtx } from './helpers.js';
 
@@ -60,7 +61,8 @@ describe('public client form', () => {
     expect(detail.deal.province).toBe('NA');
     const meta = (await miko.get('/api/meta')).body;
     expect(detail.deal.regionId).toBe(meta.regions.find((r: { name: string }) => r.name === 'Campania').id);
-    expect(detail.parties[0].email).toBe('paola.ferri@example.test');
+    const contact = detail.parties.find((x: { role: string }) => x.role === 'owner_contact');
+    expect(contact.email).toBe('paola.ferri@example.test');
     expect(detail.sites[0].useRights).toBe('owned');
     expect(detail.activities.some((a: { data?: { msg?: string } }) => a.data?.msg === 'intakeReceived')).toBe(true);
 
@@ -72,12 +74,15 @@ describe('public client form', () => {
     expect(notes.some((n) => n.kind === 'intake' && n.params.deal === 'Udito Vomero')).toBe(true);
   });
 
-  it('checks the answers and refuses missing consent, a bad VAT number, an unknown province or an outdated notice', async () => {
-    expect((await anon.post('/api/public/form', form({ consent: false }))).status).toBe(400);
+  it('checks what is filled in (VAT, tax code, province, email, phone), but asks for nothing', async () => {
     expect((await anon.post('/api/public/form', form({ shop: { name: 'X Shop', businessType: 'optical', vatNumber: '12345678901' } }))).status).toBe(400);
+    expect((await anon.post('/api/public/form', form({ shop: { name: 'X Shop', taxCode: 'NOTACODE' } }))).status).toBe(400);
     expect((await anon.post('/api/public/form', form({ location: { address: 'Via Roma 1', town: 'Roma', province: 'XX' } }))).status).toBe(400);
-    expect((await anon.post('/api/public/form', form({ interest: { options: [], timing: 'now' } }))).status).toBe(400);
-    expect((await anon.post('/api/public/form', form({ privacyVersion: 7 }))).status).toBe(409);
+    expect((await anon.post('/api/public/form', form({ contact: { email: 'not-an-email' } }))).status).toBe(400);
+    expect((await anon.post('/api/public/form', form({ shop: { phone: '12' } }))).status).toBe(400);
+    // No consent tick and no notice version are needed any more (the notice is shown before sending).
+    const relaxed = await anon.post('/api/public/form', form({ shop: { name: 'Ottica Relax', businessType: 'optical' }, consent: undefined, privacyVersion: undefined, interest: undefined }));
+    expect(relaxed.status).toBe(201);
   });
 
   it('quietly drops robot submissions (hidden field filled, or sent too fast)', async () => {
@@ -172,5 +177,114 @@ describe('a new real installation', () => {
     } finally {
       await fresh.close();
     }
+  });
+});
+
+describe('Otofarma Holding registration form', () => {
+  let h: TestCtx;
+  let pub: Client;
+  const outbox = createMemoryMailer();
+  beforeAll(async () => {
+    h = await setup({}, { mailer: outbox });
+    pub = client(h.app);
+  });
+  afterAll(async () => h.close());
+
+  const full = {
+    link: 'miko',
+    shop: {
+      name: 'Farmacia Santa Lucia',
+      businessType: 'pharmacy',
+      ownerFirstName: 'Gennaro',
+      ownerLastName: 'Esposito',
+      vatNumber: '01234567897',
+      taxCode: 'SPSGNR70A01F839S',
+      email: 'info@farmaciasantalucia.example',
+      phone: '081 555 0100',
+    },
+    location: { address: 'Via Santa Lucia 50', postcode: '80132', town: 'Napoli', province: 'NA' },
+    space: { availability: 'dedicated', type: 'exam_room', areaM2: 14 },
+    contact: { firstName: 'Anna', lastName: 'Esposito', phone: '+39 333 555 0101', email: 'anna@farmaciasantalucia.example' },
+    elapsedMs: 40_000,
+    locale: 'it',
+  };
+
+  it('accepts a completely empty form and still registers it, with its reference', async () => {
+    const res = await pub.post('/api/public/form', { elapsedMs: 9_000, locale: 'it' });
+    expect(res.status).toBe(201);
+    expect(res.body.reference).toMatch(/^D-\d{4}-\d{4}$/);
+    expect(res.body.confirmationEmail).toEqual({ status: 'no_address', to: null });
+    const giulia = await login(h.app, 'giulia');
+    const deals = (await giulia.get('/api/deals')).body as { id: string; name: string; number: string; businessType: string | null }[];
+    const d = deals.find((x) => x.number === res.body.reference)!;
+    expect(d.name).toBe(`Registrazione ${res.body.reference}`);
+    expect(d.businessType).toBeNull();
+  });
+
+  it('records the company, owner, contact and space, and thanks the contact person by email', async () => {
+    const res = await pub.post('/api/public/form', full);
+    expect(res.status).toBe(201);
+    expect(res.body.confirmationEmail).toEqual({ status: 'sent', to: 'anna@farmaciasantalucia.example' });
+
+    const thanks = outbox.outbox.find((m) => m.to.email === 'anna@farmaciasantalucia.example')!;
+    expect(thanks.subject).toBe(`Registrazione ricevuta – Otofarma Holding (${res.body.reference})`);
+    expect(thanks.fromName).toBe('Otofarma Holding');
+    expect(thanks.text).toContain('Gentile Anna Esposito,');
+    expect(thanks.text).toContain('Azienda: Farmacia Santa Lucia');
+    expect(thanks.text).toContain(`Codice di registrazione: ${res.body.reference}`);
+    expect(thanks.text).toContain('Mandato di Affiliazione e Acquisizione');
+    expect(thanks.replyTo?.name).toBe('Miko');
+
+    const miko = await login(h.app, 'miko');
+    const list = (await miko.get('/api/deals')).body as { id: string; number: string }[];
+    const id = list.find((x) => x.number === res.body.reference)!.id;
+    const detail = (await miko.get(`/api/deals/${id}`)).body;
+    expect(detail.deal).toMatchObject({ name: 'Farmacia Santa Lucia', businessType: 'pharmacy', spaceAvailability: 'dedicated', spaceType: 'exam_room', spaceAreaM2: 14, vatNumber: '01234567897' });
+    const byRole = Object.fromEntries(detail.parties.map((x: { role: string }) => [x.role, x]));
+    expect(byRole.selling_entity).toMatchObject({ kind: 'company', name: 'Farmacia Santa Lucia', taxCode: 'SPSGNR70A01F839S', email: 'info@farmaciasantalucia.example' });
+    expect(byRole.decision_maker).toMatchObject({ name: 'Gennaro Esposito', capacity: 'Titolare' });
+    expect(byRole.owner_contact).toMatchObject({ name: 'Anna Esposito', phone: '+39 333 555 0101' });
+
+    const intake = (await miko.get(`/api/deals/${id}/intake`)).body.submission;
+    expect(intake.reference).toBe(res.body.reference);
+    expect(intake.confirmationEmail).toMatchObject({ status: 'sent', to: 'anna@farmaciasantalucia.example' });
+    expect(intake.payload.space).toEqual({ availability: 'dedicated', type: 'exam_room', areaM2: 14 });
+  });
+
+  it('writes to the company address when there is no contact email, in English when the form was in English', async () => {
+    const res = await pub.post('/api/public/form', {
+      shop: { name: 'Wellness Point', businessType: 'other_healthcare', businessTypeOther: 'Centro estetico medicale', email: 'hello@wellness.example' },
+      space: { availability: 'entire', premisesAreaM2: 180 },
+      elapsedMs: 20_000,
+      locale: 'en',
+    });
+    expect(res.body.confirmationEmail.to).toBe('hello@wellness.example');
+    const mail = outbox.outbox.find((m) => m.to.email === 'hello@wellness.example')!;
+    expect(mail.subject).toContain('Your registration has been received');
+    expect(mail.text).toContain('Dear Sir or Madam,');
+  });
+
+  it('tells the people chosen in Settings about every registration, by notification and email', async () => {
+    const admin = await login(h.app, 'admin');
+    expect((await (await login(h.app, 'marco')).get('/api/admin/registration-recipients')).status).toBe(403);
+    const people = (await admin.get('/api/admin/registration-recipients')).body.people as { id: string; name: string; on: boolean }[];
+    expect(people.length).toBeGreaterThan(3);
+    expect(people.every((p) => !p.on)).toBe(true);
+    const giulia = people.find((p) => p.name === 'Giulia Ferrara')!;
+    const saved = (await admin.put('/api/admin/registration-recipients', { userIds: [giulia.id] })).body.people as { id: string; on: boolean }[];
+    expect(saved.find((p) => p.id === giulia.id)!.on).toBe(true);
+
+    const res = await pub.post('/api/public/form', { ...full, shop: { ...full.shop, name: 'Farmacia Chiaia', vatNumber: undefined } });
+    const team = outbox.outbox.find((m) => m.subject === `Nuova registrazione: Farmacia Chiaia (${res.body.reference})`)!;
+    expect(team.to.email).toBe('giulia@demo.otofarma.test');
+    expect(team.text).toContain('Tipo di attività: Farmacia');
+    expect(team.text).toContain('Spazio disponibile: Sì, uno spazio dedicato (ambulatorio medico, 14 m²)');
+
+    const g = await login(h.app, 'giulia');
+    const notes = (await g.get('/api/notifications')).body.items as { kind: string; params: { deal: string } }[];
+    expect(notes.some((n) => n.kind === 'intake' && n.params.deal === 'Farmacia Chiaia')).toBe(true);
+    // The link's owner hears about it as before.
+    const m = await login(h.app, 'miko');
+    expect(((await m.get('/api/notifications')).body.items as { params: { deal: string } }[]).some((n) => n.params.deal === 'Farmacia Chiaia')).toBe(true);
   });
 });

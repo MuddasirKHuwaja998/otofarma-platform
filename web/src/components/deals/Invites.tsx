@@ -373,9 +373,9 @@ function EmailPreview({ locale, firstName, lastName, message, sender }: { locale
       {open && (
         <div className="border-t border-line bg-[#f2f5f3] p-3">
           <div className="overflow-hidden rounded-xl bg-white text-[13px] leading-relaxed text-[#27302b] shadow-sm">
-            <div className="bg-[#0f3b24] px-5 py-3 text-white">
-              <div className="text-base font-extrabold tracking-tight">+otofarma</div>
-              <div className="text-[10px] uppercase tracking-[0.15em] text-[#a9d5b8]">{en ? 'hearing solutions' : 'soluzioni per l’udito'}</div>
+            <div className="bg-[#0f3b24] px-5 py-3.5 text-white">
+              <img src="/brand/otofarma-logo-white.png" alt="OTOFARMA HOLDING" className="h-5 w-auto" />
+              <div className="mt-1.5 text-[10px] uppercase tracking-[0.15em] text-[#a9d5b8]">Holding · Business Development &amp; {en ? 'Acquisition' : 'Acquisizioni'}</div>
             </div>
             <div className="grid gap-2.5 px-5 py-4">
               <p>{en ? `Dear ${full},` : `Gentile ${full},`}</p>
@@ -388,7 +388,7 @@ function EmailPreview({ locale, firstName, lastName, message, sender }: { locale
                 <br />
                 <strong>{sender}</strong>
                 <br />
-                Otofarma S.p.A.
+                Otofarma Holding
               </p>
             </div>
           </div>

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, Input, MoneyInput, Select, Textarea } from '@/components/ui/input';
-import { PageHeader, Section, Skeleton, Switch } from '@/components/ui/misc';
+import { Avatar, PageHeader, Section, Skeleton, Switch } from '@/components/ui/misc';
 import { Dialog, TabPanel, Tabs } from '@/components/ui/overlay';
 import { ApiError, get, patch, post, put } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
@@ -33,6 +33,7 @@ export function SettingsPage() {
         <TabPanel value="form">
           <div className="grid gap-5">
             <MailSettings />
+            <RegistrationRecipients />
             <ClientFormLinks />
           </div>
         </TabPanel>
@@ -434,6 +435,55 @@ function MailSettings() {
           <span className="text-muted">{data.configured ? t('settings.mail.from', { from: data.fromName ? `${data.fromName} <${data.from}>` : data.from }) : t('settings.mail.notConfiguredBody')}</span>
         </div>
       </div>
+    </Section>
+  );
+}
+
+interface Recipient {
+  id: string;
+  name: string;
+  email: string;
+  on: boolean;
+  avatarUrl: string | null;
+}
+
+/** People told about every registration from the form (in the platform and by email), on top of the link's owner. */
+function RegistrationRecipients() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ['registration-recipients'], queryFn: () => get<{ people: Recipient[] }>('/api/admin/registration-recipients') });
+  const save = useMutation({
+    mutationFn: (userIds: string[]) => put<{ people: Recipient[] }>('/api/admin/registration-recipients', { userIds }),
+    onMutate: (userIds) => qc.setQueryData<{ people: Recipient[] }>(['registration-recipients'], (d) => d && { people: d.people.map((p) => ({ ...p, on: userIds.includes(p.id) })) }),
+    onSuccess: (d) => {
+      qc.setQueryData(['registration-recipients'], d);
+      toast.success(t('settings.recipients.saved'));
+    },
+    onError: (e) => {
+      toast.error(e instanceof ApiError ? e.message : t('errors.generic'));
+      void qc.invalidateQueries({ queryKey: ['registration-recipients'] });
+    },
+  });
+  if (!data) return <Skeleton className="h-40 rounded-[var(--radius)]" />;
+  const chosen = data.people.filter((p) => p.on).map((p) => p.id);
+  const toggle = (id: string, on: boolean) => save.mutate(on ? [...chosen, id] : chosen.filter((x) => x !== id));
+  return (
+    <Section title={t('settings.recipients.title')} description={t('settings.recipients.body')}>
+      <ul className="grid gap-1 sm:grid-cols-2">
+        {data.people.map((p) => (
+          <li key={p.id}>
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-surface-2/70">
+              <Avatar name={p.name} src={p.avatarUrl} size={32} />
+              <span className="grid min-w-0 flex-1">
+                <span className="truncate text-sm font-medium">{p.name}</span>
+                <span className="truncate text-xs text-muted">{p.email}</span>
+              </span>
+              <Switch checked={p.on} onCheckedChange={(on) => toggle(p.id, on)} aria-label={p.name} />
+            </label>
+          </li>
+        ))}
+      </ul>
+      {!chosen.length && <p className="mt-3 rounded-xl bg-warning-soft px-3.5 py-2.5 text-xs text-[color-mix(in_oklch,var(--warning)_70%,var(--fg))]">{t('settings.recipients.none')}</p>}
     </Section>
   );
 }
