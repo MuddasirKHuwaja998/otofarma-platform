@@ -2,6 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   Boxes,
+  Ear,
+  SlidersHorizontal,
+  UsersRound,
+  Video,
   Briefcase,
   CheckCheck,
   ChevronsLeft,
@@ -55,9 +59,15 @@ interface HomeSummary {
   overdue: unknown[];
   awaiting: unknown[];
   supplies: { toDecide: number; toShip: number; issues: number } | null;
+  care?: { teleWaiting: number } | null;
 }
 
-function useNavItems(): { main: NavItem[]; admin: NavItem[] } {
+interface NavSection {
+  label: string;
+  items: NavItem[];
+}
+
+function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavItem[] } {
   const { t } = useTranslation();
   const { data: s } = useSession();
   const can = (p?: string | string[]) => !p || (Array.isArray(p) ? p : [p]).some((x) => !!s?.permissions?.includes(x));
@@ -77,24 +87,43 @@ function useNavItems(): { main: NavItem[]; admin: NavItem[] } {
     },
     { to: '/hq/catalogues', label: t('nav.catalogues'), icon: LayoutGrid, permission: ['catalogue.manage', 'fulfilment.manage'] },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
-  // Shop staff: a short menu for their own shop (brief section 1, navigation by role).
+  const sections: NavSection[] = [];
+  const clinical = ([
+    { to: '/hq/tele', label: t('nav.teleDesk'), icon: Video, permission: 'tele.manage', badge: home?.care?.teleWaiting, badgeTone: 'accent' },
+    { to: '/hq/screenings', label: t('nav.screenings'), icon: Ear, permission: 'clinical.view' },
+    { to: '/hq/clinical', label: t('nav.clinicalSettings'), icon: SlidersHorizontal, permission: 'clinical.manage' },
+  ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
+  if (clinical.length) sections.push({ label: t('nav.clinicalArea'), items: clinical });
+  // Facility staff: their patient work first, then materials for their own shop (navigation by role).
   if (!s?.panels?.hq) {
-    const centre = s?.panels?.centre
-      ? [
+    sections.length = 0;
+    if (s?.panels?.centre) {
+      main.splice(
+        0,
+        main.length,
+        ...([
           { to: '/centre', label: t('centre.nav.home'), icon: Home, end: true },
+          { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
+          { to: '/centre/patients', label: t('centre.nav.patients'), icon: UsersRound, permission: 'patient.manage' },
+          { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
+        ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
+      );
+      sections.push({
+        label: t('centre.nav.materials'),
+        items: [
           { to: '/centre/requests', label: t('centre.nav.requests'), icon: Inbox },
           { to: '/centre/stock', label: t('centre.nav.stock'), icon: Boxes },
           { to: '/centre/listino', label: t('centre.nav.sellingList'), icon: Tags },
-        ]
-      : [{ to: '/account', label: t('nav.account'), icon: UserRound, end: true }];
-    main.splice(0, main.length, ...centre);
+        ],
+      });
+    } else main.splice(0, main.length, { to: '/account', label: t('nav.account'), icon: UserRound, end: true });
   }
   const admin = ([
     { to: '/hq/users', label: t('nav.users'), icon: Users, permission: 'users.manage' },
     { to: '/hq/settings', label: t('nav.settings'), icon: Settings, permission: 'settings.manage' },
     { to: '/hq/audit', label: t('nav.audit'), icon: FileClock, permission: 'audit.view' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
-  return { main, admin };
+  return { main, sections, admin };
 }
 
 function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed: boolean; onNavigate?: () => void }) {
@@ -160,7 +189,7 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
 
 function Sidebar({ collapsed, onToggle, onNavigate, mobile }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void; mobile?: boolean }) {
   const { t } = useTranslation();
-  const { main, admin } = useNavItems();
+  const { main, sections, admin } = useNavItems();
   const { data: s } = useSession();
   const homeLink = s?.panels?.hq ? '/hq' : s?.panels?.centre ? '/centre' : '/account';
   return (
@@ -172,6 +201,13 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile }: { collapsed: boole
       </div>
       <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4" aria-label={t('nav.main')}>
         <NavList items={main} collapsed={collapsed} onNavigate={onNavigate} />
+        {sections.map((sec) => (
+          <div key={sec.label}>
+            {!collapsed && <div className="label-caps mb-1.5 mt-6 px-2.5">{sec.label}</div>}
+            {collapsed && <div className="mx-3 my-4 h-px bg-line" />}
+            <NavList items={sec.items} collapsed={collapsed} onNavigate={onNavigate} />
+          </div>
+        ))}
         {admin.length > 0 && (
           <>
             {!collapsed && <div className="label-caps mb-1.5 mt-6 px-2.5">{t('nav.administration')}</div>}

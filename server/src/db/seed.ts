@@ -8,6 +8,7 @@ import { DEMO_PASSWORD } from '../auth/routes.js';
 import { addDays, todayIn } from '../lib/platform.js';
 import { IntakeBody, createDealFromIntake, ensureDefaultIntakeLink } from '../modules/intake/routes.js';
 import { saveAvatar } from '../modules/people/avatars.js';
+import { seedFacilityDemo } from './seed-care.js';
 import type { Db, Tx } from './client.js';
 import {
   agreementSignatories,
@@ -496,6 +497,9 @@ export async function seedDemo(db: Db, timeZone: string) {
       mikoLink!,
       { timeZone },
     );
+
+    // 12. Phase 2: an affiliated facility with patients, AUDIOTEST results and teleaudiology.
+    await seedFacilityDemo(tx, { passwordHash: hash, regionId: R.CAM!, miko: U.miko!, day, at });
 
     await tx.insert(auditEvents).values({ action: 'seed.demo', entityType: 'system', summary: 'Fictional demo data loaded' });
   });

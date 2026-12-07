@@ -15,7 +15,7 @@ const uuid = z.string().uuid();
  * The shop the centre user is working in: the one chosen in this session, else their first shop.
  * Every centre screen shows it, and a manager of several shops can switch (brief section 1).
  */
-async function activeLocation(db: AppContext['db'], actor: Actor) {
+export async function activeLocation(db: AppContext['db'], actor: Actor) {
   const ids = centreLocationIds(actor);
   if (!ids.length) throw forbidden('No shop is assigned to your account yet');
   const rows = await db.select().from(locations).where(inArray(locations.id, ids)).orderBy(asc(locations.name));

@@ -33,6 +33,11 @@ import { registerIntakeRoutes } from './modules/intake/routes.js';
 import { registerWorkspaceRoutes } from './modules/workspace/routes.js';
 import { registerCatalogueRoutes } from './modules/supplies/catalogue.js';
 import { registerCentreRoutes } from './modules/supplies/centre.js';
+import { registerClinicalRoutes } from './modules/care/clinical.js';
+import { registerFacilityDashboard } from './modules/care/dashboard.js';
+import { registerPatientRoutes } from './modules/care/patients.js';
+import { registerScreeningRoutes } from './modules/care/screenings.js';
+import { registerTeleRoutes } from './modules/care/tele.js';
 import { registerLocationRoutes } from './modules/supplies/locations.js';
 import { registerRequestRoutes } from './modules/supplies/requests.js';
 
@@ -163,6 +168,11 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
   registerCatalogueRoutes(app, ctx);
   registerRequestRoutes(app, ctx);
   registerCentreRoutes(app, ctx);
+  registerPatientRoutes(app, ctx);
+  registerScreeningRoutes(app, ctx);
+  registerTeleRoutes(app, ctx);
+  registerClinicalRoutes(app, ctx);
+  registerFacilityDashboard(app, ctx);
 
   // Serve the built web app with a single-page fallback.
   const webDist = path.resolve(here, '..', '..', 'web', 'dist');

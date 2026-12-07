@@ -40,6 +40,19 @@ export const PERMISSIONS = [
   'request.queue',
   /** Ship approved quantities and keep the warehouse stock. */
   'fulfilment.manage',
+  // Affiliated facilities' patient work (Phase 2)
+  /** Register and update the patients of one's own facility. */
+  'patient.manage',
+  /** Run AUDIOTEST hearing screenings in one's own facility. */
+  'screening.run',
+  /** Ask for and follow teleaudiology consultations for one's own facility. */
+  'tele.request',
+  /** Head office: see patients, screenings and consultations across the network. */
+  'clinical.view',
+  /** Head office: the screening protocol, its approval and the calibration profiles. */
+  'clinical.manage',
+  /** Head office: the teleaudiology desk (schedule, link, report, close). */
+  'tele.manage',
   // Later milestones (declared now so the matrix is complete)
   'reports.view',
   'centre.workspace',
@@ -98,8 +111,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   hq_reviewer: ['deal.view', 'deal.restricted_view', 'diligence.review', 'deal.document_upload'],
   network_ops: ['location.view', 'location.manage', 'request.queue', 'fulfilment.manage', 'reports.view'],
   warehouse: ['location.view', 'fulfilment.manage'],
-  centre_manager: ['centre.workspace', 'centre.team'],
-  centre_staff: ['centre.workspace'],
+  centre_manager: ['centre.workspace', 'centre.team', 'patient.manage', 'screening.run', 'tele.request'],
+  centre_staff: ['centre.workspace', 'patient.manage', 'screening.run', 'tele.request'],
+  hq_clinical: ['clinical.view', 'clinical.manage', 'tele.manage'],
 };
 
 export function roleHas(role: Role, permission: Permission): boolean {

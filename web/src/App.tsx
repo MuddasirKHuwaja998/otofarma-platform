@@ -35,9 +35,41 @@ const AccountPage = named(
   () => import("./pages/account/AccountPage"),
   "AccountPage",
 );
-const CentreHome = named(
-  () => import("./pages/centre/CentreHome"),
-  "CentreHome",
+const FacilityHome = named(
+  () => import("./pages/centre/FacilityHome"),
+  "FacilityHome",
+);
+const AudiotestPage = named(
+  () => import("./pages/centre/CarePages"),
+  "AudiotestPage",
+);
+const ScreeningPage = named(
+  () => import("./pages/centre/CarePages"),
+  "ScreeningPage",
+);
+const PatientsPage = named(
+  () => import("./pages/centre/CarePages"),
+  "PatientsPage",
+);
+const TelePage = named(
+  () => import("./pages/centre/CarePages"),
+  "TelePage",
+);
+const AudiotestRun = named(
+  () => import("./pages/centre/AudiotestRun"),
+  "AudiotestRun",
+);
+const TeleDeskPage = named(
+  () => import("./pages/hq/ClinicalPages"),
+  "TeleDeskPage",
+);
+const ScreeningsMonitorPage = named(
+  () => import("./pages/hq/ClinicalPages"),
+  "ScreeningsMonitorPage",
+);
+const ClinicalSettingsPage = named(
+  () => import("./pages/hq/ClinicalPages"),
+  "ClinicalSettingsPage",
 );
 const CentreRequestsPage = named(
   () => import("./pages/centre/CentreHome"),
@@ -258,6 +290,11 @@ export function App() {
             <Route path="users" element={<UsersPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="audit" element={<AuditPage />} />
+            <Route path="tele" element={<TeleDeskPage />} />
+            <Route path="tele/:id" element={<TeleDeskPage />} />
+            <Route path="screenings" element={<ScreeningsMonitorPage />} />
+            <Route path="screenings/:id" element={<ScreeningsMonitorPage />} />
+            <Route path="clinical" element={<ClinicalSettingsPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route
@@ -268,7 +305,14 @@ export function App() {
               </RequireAuth>
             }
           >
-            <Route index element={<CentreHome />} />
+            <Route index element={<FacilityHome />} />
+            <Route path="audiotest" element={<AudiotestPage />} />
+            <Route path="audiotest/:id" element={<ScreeningPage />} />
+            <Route path="audiotest/:id/test" element={<AudiotestRun />} />
+            <Route path="patients" element={<PatientsPage />} />
+            <Route path="patients/:id" element={<PatientsPage />} />
+            <Route path="tele" element={<TelePage />} />
+            <Route path="tele/:id" element={<TelePage />} />
             <Route path="requests" element={<CentreRequestsPage />} />
             <Route path="requests/:id" element={<CentreRequestsPage />} />
             <Route path="stock" element={<CentreStockPage />} />

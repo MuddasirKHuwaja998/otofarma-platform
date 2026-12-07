@@ -6,3 +6,5 @@ export * from './money.js';
 export * from './provinces.js';
 export * from './intake.js';
 export * from './supplies.js';
+export * from './audiotest.js';
+export * from './care.js';

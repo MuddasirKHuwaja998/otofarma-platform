@@ -40,7 +40,8 @@ describe('shops and materials requests', () => {
     const other = await admin.post('/api/locations', { name: 'Ottica Roma Centro', town: 'Roma', province: 'RM' });
     otherShopId = other.body.id;
     const list = await admin.get('/api/locations');
-    expect(list.body.items).toHaveLength(2);
+    // The demo facility (Phase 2) is there too.
+    expect(list.body.items.filter((l: { id: string }) => l.id === shopId || l.id === otherShopId)).toHaveLength(2);
     // Deal managers have nothing to do with shops.
     expect((await (await login(t.app, 'marco')).get('/api/locations')).status).toBe(403);
   });

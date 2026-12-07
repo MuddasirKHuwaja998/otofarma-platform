@@ -93,6 +93,8 @@ const ENUMS = {};
 for (const m of enumsSrc.matchAll(/export const (\w+)\s*(?::[^=]+)?=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/supplies.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\] as const/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/intake.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+// Phase 2: AUDIOTEST and teleaudiology (shared/src/audiotest.ts, shared/src/care.ts).
+for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 const gatesSrc = fs.readFileSync(path.join(ROOT, 'server/src/modules/deals/gates.ts'), 'utf8');
 
 // Activity and notification messages: codes the server writes (msg: 'code' / kind: 'code' with params).
@@ -111,6 +113,8 @@ const notifCodes = [...new Set([...serverSrc.matchAll(/kind: '(\w+)',[^\n]*param
 for (const m of serverSrc.matchAll(/kind: \w+ === '\w+' \? '(\w+)' : '(\w+)'/g)) notifCodes.push(m[1], m[2]);
 // …or from how the record arrived (client form or personal invitation).
 for (const m of serverSrc.matchAll(/kind: \w+ \? '(\w+)' : '(\w+)'/g)) notifCodes.push(m[1], m[2]);
+// Teleaudiology desk updates pick their code from the action.
+notifCodes.push('tele_scheduled', 'tele_started', 'tele_completed', 'tele_cancelled');
 
 const DYNAMIC = {
   // Shops, catalogue and materials requests (shared/src/supplies.ts).
@@ -168,6 +172,32 @@ const DYNAMIC = {
   'diligence.filter': ['all', 'offer', 'closing'],
   'diligence.for': ENUMS.MILESTONES,
   'diligence.status': ENUMS.DILIGENCE_STATUS,
+  // Phase 2: AUDIOTEST, patients and teleaudiology.
+  'audiotest.band': ENUMS.HEARING_BANDS,
+  'audiotest.check.headphones': ['ok', 'skipped'],
+  'audiotest.check.noise': ['quiet', 'moderate', 'noisy', 'not_measured'],
+  'audiotest.daily': ['conversation', 'noise', 'tv', 'quietVoices'].flatMap((k) => [`${k}.title`, `${k}.body`]),
+  'audiotest.ear': ENUMS.EARS,
+  'audiotest.earPattern': ['none', 'high', 'low', 'broad'],
+  'audiotest.flow': ['patient', 'checks', 'test', 'result'],
+  'audiotest.hero': ENUMS.SCREENING_OUTCOMES,
+  'audiotest.heroBody': ENUMS.SCREENING_OUTCOMES,
+  'audiotest.msg': ['passWithin', 'passCheck', 'incomplete', 'unreliable', 'repeat', 'broad', 'highFreq', 'lowFreq', 'speechNoise', 'hearNotUnderstand', 'oneEarRight', 'oneEarLeft', 'asymmetry', 'specialist'],
+  'audiotest.outcome': ENUMS.SCREENING_OUTCOMES,
+  'audiotest.run.intro': ['one', 'two', 'three', 'four'],
+  'audiotest.run.problem': ['none', 'swapped', 'both', 'mixed'],
+  'audiotest.run.where': ['left', 'both', 'right', 'none'],
+  'audiotest.sound': ['birds', 'watch', 'tap', 'dog', 'piano', 'phone', 'car', 'plane'],
+  'clinical.issue': ['frequencies', 'ears', 'levels', 'startLevel', 'screeningLevel', 'steps', 'maxTrials', 'catchRate', 'timing', 'config'],
+  'clinical.method': ENUMS.SCREENING_METHODS,
+  'desk.done': ['schedule', 'start', 'complete', 'cancel', 'edit'],
+  'facility.journey': ['register', 'audiotest', 'result', 'tele', 'reservation', 'transmit', 'production', 'delivery', 'accrual', 'payout'].flatMap((k) => [`${k}.title`, `${k}.body`]),
+  'facility.module': ENUMS.FACILITY_MODULES.flatMap((k) => [`${k}.title`, `${k}.body`]),
+  'tele.empty': ['open', 'done', 'all'],
+  'tele.kind': ENUMS.TELE_KINDS,
+  'tele.kindBody': ENUMS.TELE_KINDS,
+  'tele.status': ENUMS.TELE_STATUSES,
+  'tele.view': ['open', 'done', 'all'],
   docClass: ENUMS.DOC_CLASSES,
   docKind: ['diligence', 'signed_agreement', 'authority', 'other', 'offer_pdf'],
   duplicate: ENUMS.DUPLICATE_REVIEW,

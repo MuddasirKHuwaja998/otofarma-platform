@@ -878,3 +878,157 @@ export const supplyEvents = pgTable(
   },
   (t) => [index('supply_events_request_idx').on(t.requestId)],
 );
+
+// ---------------------------------------------------------------------------
+// Affiliated facilities: patients, AUDIOTEST screenings and teleaudiology (Phase 2)
+
+/** A patient of one affiliated facility. Health data: only that facility and HQ clinical staff see it. */
+export const patients = pgTable(
+  'patients',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Permanent reference, e.g. PZ-000123. */
+    code: text('code').notNull().unique(),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull(),
+    /** Lower-case, accent-free "first last" for matching and search. */
+    nameKey: text('name_key').notNull(),
+    phone: text('phone'),
+    phoneDigits: text('phone_digits'),
+    age: integer('age'),
+    ageRecordedOn: date('age_recorded_on'),
+    // Filled in later (reservation and contract).
+    birthDate: date('birth_date'),
+    birthPlace: text('birth_place'),
+    taxCode: text('tax_code'),
+    email: text('email'),
+    addressLine: text('address_line'),
+    streetNumber: text('street_number'),
+    town: text('town'),
+    province: text('province'),
+    postcode: text('postcode'),
+    // Consent, recorded with the operator, the time and the wording version.
+    privacyAcceptedAt: ts('privacy_accepted_at'),
+    healthConsentAt: ts('health_consent_at'),
+    teleConsentAt: ts('tele_consent_at'),
+    consentVersion: text('consent_version'),
+    consentBy: uuid('consent_by').references(() => users.id),
+    notes: text('notes'),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedBy: uuid('updated_by').references(() => users.id),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('patients_location_idx').on(t.locationId, t.nameKey),
+    index('patients_phone_idx').on(t.phoneDigits),
+  ],
+);
+
+/** Versions of the screening protocol. One is active; approval by the clinical team ends trial mode. */
+export const screeningProtocols = pgTable('screening_protocols', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  version: integer('version').notNull().unique(),
+  config: jsonb('config').$type<Record<string, unknown>>().notNull(),
+  notes: text('notes'),
+  active: boolean('active').notNull().default(false),
+  /** Who approved it for patient use (name and qualification as written by HQ) and when. */
+  approvedByName: text('approved_by_name'),
+  approvedAt: ts('approved_at'),
+  approvedBy: uuid('approved_by').references(() => users.id),
+  createdBy: uuid('created_by').references(() => users.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+/** A validated headphone set-up: the digital level that gives 0 dB HL at each frequency. */
+export const calibrationProfiles = pgTable('calibration_profiles', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  headphoneModel: text('headphone_model').notNull(),
+  deviceNote: text('device_note'),
+  volumeInstruction: text('volume_instruction'),
+  referenceDbfs: jsonb('reference_dbfs').$type<Record<string, number>>().notNull(),
+  maxLevel: integer('max_level').notNull(),
+  validatedByName: text('validated_by_name'),
+  validatedOn: date('validated_on'),
+  validUntil: date('valid_until'),
+  active: boolean('active').notNull().default(true),
+  lockVersion: integer('lock_version').notNull().default(1),
+  createdBy: uuid('created_by').references(() => users.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** One AUDIOTEST screening. The result is recomputed by the server from the recorded trials. */
+export const screenings = pgTable(
+  'screenings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    operatorId: uuid('operator_id').references(() => users.id),
+    protocolId: uuid('protocol_id').references(() => screeningProtocols.id),
+    /** The protocol and level ceilings used, frozen at the start. */
+    config: jsonb('config').$type<Record<string, unknown>>().notNull(),
+    calibrationId: uuid('calibration_id').references(() => calibrationProfiles.id),
+    calibration: jsonb('calibration').$type<Record<string, unknown>>(),
+    mode: text('mode').notNull(),
+    /** Run before the protocol was approved by the clinical team. */
+    trial: boolean('trial').notNull(),
+    status: text('status').notNull().default('in_progress'),
+    checks: jsonb('checks').$type<Record<string, unknown>>(),
+    trials: jsonb('trials').$type<unknown[]>(),
+    summary: jsonb('summary').$type<Record<string, unknown>>(),
+    interpretation: jsonb('interpretation').$type<Record<string, unknown>>(),
+    outcome: text('outcome'),
+    repeatOf: uuid('repeat_of'),
+    startedAt: ts('started_at').notNull().defaultNow(),
+    completedAt: ts('completed_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('screenings_location_idx').on(t.locationId, t.createdAt), index('screenings_patient_idx').on(t.patientId)],
+);
+
+/** A teleaudiology consultation asked for by a facility and handled by the HQ desk. */
+export const teleConsults = pgTable(
+  'tele_consults',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    screeningId: uuid('screening_id').references(() => screenings.id),
+    kind: text('kind').notNull(),
+    /** The slot the facility asked for (appointments). */
+    preferredAt: ts('preferred_at'),
+    scheduledAt: ts('scheduled_at'),
+    status: text('status').notNull().default('requested'),
+    specialistName: text('specialist_name'),
+    joinUrl: text('join_url'),
+    notes: text('notes'),
+    report: text('report'),
+    reportAt: ts('report_at'),
+    reportBy: uuid('report_by').references(() => users.id),
+    cancelReason: text('cancel_reason'),
+    requestedBy: uuid('requested_by').references(() => users.id),
+    statusChangedAt: ts('status_changed_at').notNull().defaultNow(),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('tele_consults_location_idx').on(t.locationId, t.status), index('tele_consults_status_idx').on(t.status, t.scheduledAt)],
+);

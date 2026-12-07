@@ -22,7 +22,7 @@ describe('profile photos', () => {
     const res = await anon.get('/api/auth/session');
     const first = res.body.demoAccounts[0];
     expect(first.name).toBe('Miko');
-    expect(first.roles).toEqual(['hq_admin', 'hq_approver']);
+    expect(first.roles).toEqual(['hq_admin', 'hq_approver', 'hq_clinical']);
     expect(first.avatarUrl).toMatch(/^\/api\/users\/[0-9a-f-]{36}\/avatar\?v=\d+$/);
     // One card per person, even with two roles.
     expect(res.body.demoAccounts.filter((a: { name: string }) => a.name === 'Miko')).toHaveLength(1);

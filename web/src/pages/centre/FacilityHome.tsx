@@ -1,0 +1,347 @@
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowRight,
+  AudioLines,
+  BarChart3,
+  Banknote,
+  CalendarClock,
+  Ear,
+  Factory,
+  FilePenLine,
+  FlaskConical,
+  Inbox,
+  PackageCheck,
+  Send,
+  ShoppingBag,
+  Truck,
+  UserPlus,
+  Video,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import { m as motion } from 'motion/react';
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router-dom';
+import type { FacilityModule } from '@oto/shared';
+import { fullName, PatientInitials } from '@/components/care/patients';
+import { OutcomeBadge, TeleStatusBadge } from '@/components/care/result';
+import { StartScreeningDialog } from '@/components/care/start';
+import type { ConsultRow, ScreeningRow } from '@/components/care/types';
+import { LocationStatusBadge } from '@/components/supplies/shared';
+import { Button } from '@/components/ui/button';
+import { CountUp, Skeleton } from '@/components/ui/misc';
+import { get } from '@/lib/api';
+import { dateTime, relative } from '@/lib/format';
+import { useSession } from '@/lib/session';
+import { cn, firstName } from '@/lib/utils';
+
+interface Dashboard {
+  location: { id: string; code: string; name: string; status: string; town: string; province: string | null };
+  can: { patients: boolean; audiotest: boolean; tele: boolean };
+  protocol: { approved: boolean; version: number } | null;
+  stats: {
+    screenings: number | null;
+    screeningsMonth: number | null;
+    screeningsRefer: number | null;
+    teleCompleted: number | null;
+    teleOpen: number | null;
+    patients: number | null;
+  };
+  recentScreenings: ScreeningRow[];
+  upcomingTele: ConsultRow[];
+}
+
+interface MaterialsSummary {
+  incoming: unknown[];
+  counts: { waiting: number; approved: number; delivered: number };
+}
+
+/** Module colours from Miko's mockup: teal, blue, green, slate, bronze, green. */
+const MODULES: { id: FacilityModule; icon: LucideIcon; hue: string; to?: string }[] = [
+  { id: 'audiotest', icon: Ear, hue: 'oklch(0.55 0.1 205)', to: '/centre/audiotest' },
+  { id: 'reservations', icon: FilePenLine, hue: 'oklch(0.5 0.13 255)' },
+  { id: 'tele', icon: Video, hue: 'oklch(0.55 0.1 175)', to: '/centre/tele' },
+  { id: 'sales', icon: ShoppingBag, hue: 'oklch(0.56 0.06 265)' },
+  { id: 'deliveries', icon: PackageCheck, hue: 'oklch(0.6 0.1 65)' },
+  { id: 'commissions', icon: Wallet, hue: 'oklch(0.52 0.11 155)' },
+];
+
+/** The patient's journey in Miko's ten steps; the first four work today. */
+const JOURNEY: { id: string; icon: LucideIcon; live: boolean }[] = [
+  { id: 'register', icon: UserPlus, live: true },
+  { id: 'audiotest', icon: Ear, live: true },
+  { id: 'result', icon: BarChart3, live: true },
+  { id: 'tele', icon: Video, live: true },
+  { id: 'reservation', icon: FilePenLine, live: false },
+  { id: 'transmit', icon: Send, live: false },
+  { id: 'production', icon: Factory, live: false },
+  { id: 'delivery', icon: PackageCheck, live: false },
+  { id: 'accrual', icon: Wallet, live: false },
+  { id: 'payout', icon: Banknote, live: false },
+];
+
+/** An affiliated facility's home: its modules, today's figures and what needs attention. */
+export function FacilityHome() {
+  const { t } = useTranslation();
+  const { data: s } = useSession();
+  const navigate = useNavigate();
+  const [startOpen, setStartOpen] = useState(false);
+  const { data, isLoading } = useQuery({ queryKey: ['centre-dashboard'], queryFn: () => get<Dashboard>('/api/centre/dashboard'), refetchInterval: 60_000 });
+  const { data: mat } = useQuery({ queryKey: ['centre-home'], queryFn: () => get<MaterialsSummary>('/api/centre/home') });
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? t('home.morning') : hour < 18 ? t('home.afternoon') : t('home.evening');
+
+  if (isLoading || !data) {
+    return (
+      <div className="grid gap-6">
+        <Skeleton className="h-28 rounded-[var(--radius)]" />
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-28 rounded-[var(--radius)]" />
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-44 rounded-[var(--radius)]" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const st = data.stats;
+  const blocked = data.location.status === 'suspended' || data.location.status === 'closed';
+  const live = (id: FacilityModule) => (id === 'audiotest' ? data.can.audiotest : id === 'tele' ? data.can.tele : false);
+  const moduleStat: Partial<Record<FacilityModule, string>> = {
+    audiotest: st.screenings !== null ? t('facility.moduleStat.audiotest', { count: st.screenings }) : undefined,
+    tele: st.teleOpen !== null ? t('facility.moduleStat.tele', { count: st.teleOpen }) : undefined,
+  };
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
+      {/* Facility header with Otofarma Holding branding */}
+      <section className="card relative overflow-hidden p-5 sm:p-6 animate-fade-in">
+        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklch,oklch(0.55_0.1_205)_22%,transparent),transparent)]" />
+        <div className="relative flex flex-wrap items-center gap-4">
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[oklch(0.32_0.06_230)] text-white shadow-md">
+            <AudioLines className="size-7" />
+          </span>
+          <div className="grid min-w-0 flex-1 gap-0.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[oklch(0.5_0.09_215)] dark:text-[oklch(0.78_0.08_205)]">Otofarma Holding · {t('facility.brandSub')}</p>
+            <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[28px]">
+              {greet}, {firstName(s?.user?.name)}
+            </h1>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              <span className="font-medium text-fg">{data.location.name}</span>
+              <span className="text-subtle">·</span> {data.location.code}
+              <LocationStatusBadge status={data.location.status} />
+            </p>
+          </div>
+          {data.can.audiotest && !blocked && (
+            <Button variant="primary" size="lg" onClick={() => setStartOpen(true)} className="w-full sm:w-auto">
+              <Ear />
+              {t('audiotest.start')}
+            </Button>
+          )}
+        </div>
+      </section>
+
+      {blocked && <div className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">{t('centre.blocked')}</div>}
+      {data.protocol && !data.protocol.approved && (
+        <p className="-mt-3 flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-[13px] leading-snug text-[oklch(0.42_0.1_70)] dark:text-warning">
+          <FlaskConical className="mt-0.5 size-4 shrink-0" />
+          {t('facility.trialBanner')}
+        </p>
+      )}
+
+      {/* Operational overview */}
+      <section className="grid gap-3">
+        <h2 className="label-caps px-0.5">{t('facility.overview')}</h2>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <Stat label={t('facility.stat.screenings')} value={st.screenings} sub={st.screeningsMonth !== null ? t('facility.stat.thisMonth', { count: st.screeningsMonth }) : undefined} icon={Ear} hue="oklch(0.55 0.1 205)" to="/centre/audiotest" />
+          <Stat label={t('facility.stat.tele')} value={st.teleCompleted} sub={st.teleOpen ? t('facility.stat.teleOpen', { count: st.teleOpen }) : t('facility.stat.teleNone')} icon={Video} hue="oklch(0.55 0.1 175)" to="/centre/tele" delay={0.05} />
+          <Stat label={t('facility.stat.refer')} value={st.screeningsRefer} sub={t('facility.stat.referSub')} icon={CalendarClock} hue="oklch(0.66 0.15 70)" to="/centre/audiotest" delay={0.1} />
+          <Stat label={t('facility.stat.patients')} value={st.patients} sub={t('facility.stat.patientsSub')} icon={UserPlus} hue="oklch(0.56 0.06 265)" to="/centre/patients" delay={0.15} />
+        </div>
+      </section>
+
+      {/* Operational modules */}
+      <section className="grid gap-3">
+        <h2 className="label-caps px-0.5">{t('facility.modules')}</h2>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          {MODULES.map((mod, i) => (
+            <ModuleCard key={mod.id} n={i + 1} mod={mod} live={live(mod.id)} stat={moduleStat[mod.id]} onOpen={() => mod.to && navigate(mod.to)} delay={i * 0.04} />
+          ))}
+        </div>
+      </section>
+
+      {/* Recent work */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {data.can.audiotest && (
+          <ListCard title={t('facility.recentScreenings')} icon={Ear} to="/centre/audiotest" empty={t('facility.noScreenings')}>
+            {data.recentScreenings.map((r) => (
+              <Link key={r.id} to={`/centre/audiotest/${r.id}`} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2">
+                <PatientInitials p={r.patient} size={34} />
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate text-sm font-medium">{fullName(r.patient)}</span>
+                  <span className="truncate text-xs text-muted">
+                    {r.number} · {relative(r.completedAt)}
+                  </span>
+                </span>
+                <OutcomeBadge outcome={r.outcome} />
+              </Link>
+            ))}
+          </ListCard>
+        )}
+        {data.can.tele && (
+          <ListCard title={t('facility.teleUpcoming')} icon={Video} to="/centre/tele" empty={t('facility.noTele')}>
+            {data.upcomingTele.map((c) => (
+              <Link key={c.id} to={`/centre/tele/${c.id}`} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2">
+                <PatientInitials p={c.patient} size={34} />
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate text-sm font-medium">{fullName(c.patient)}</span>
+                  <span className="truncate text-xs text-muted">
+                    {c.number} · {c.scheduledAt ? dateTime(c.scheduledAt) : c.kind === 'immediate' ? t('tele.kind.immediate') : c.preferredAt ? t('tele.preferredShort', { when: dateTime(c.preferredAt) }) : '—'}
+                  </span>
+                </span>
+                <TeleStatusBadge status={c.status} />
+              </Link>
+            ))}
+          </ListCard>
+        )}
+      </div>
+
+      {/* The patient's journey */}
+      <section className="card p-[var(--pad-card)]">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] font-semibold">{t('facility.journeyTitle')}</h2>
+            <p className="text-[13px] text-muted">{t('facility.journeyBody')}</p>
+          </div>
+        </div>
+        <ol className="scroll-thin -mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
+          {JOURNEY.map((j, i) => {
+            const Icon = j.icon;
+            return (
+              <li key={j.id} className={cn('flex min-w-[132px] snap-start flex-col gap-2 rounded-xl border p-3', j.live ? 'border-line bg-surface' : 'border-dashed border-line bg-surface-2/50 opacity-70')}>
+                <span className="flex items-center justify-between">
+                  <span className={cn('grid size-8 place-items-center rounded-lg', j.live ? 'bg-accent-soft text-accent-text' : 'bg-surface-3 text-subtle')}>
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="text-[11px] font-semibold tabular-nums text-subtle">{String(i + 1).padStart(2, '0')}</span>
+                </span>
+                <span className="text-[13px] font-semibold leading-tight">{t(`facility.journey.${j.id}.title`)}</span>
+                <span className="text-[11.5px] leading-snug text-muted">{j.live ? t(`facility.journey.${j.id}.body`) : t('facility.soon')}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      {/* Materials for the shop */}
+      {mat && (
+        <section className="card flex flex-wrap items-center gap-x-6 gap-y-3 p-[var(--pad-card)]">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-surface-3 text-muted">
+              <Inbox className="size-5" />
+            </span>
+            <div>
+              <p className="text-[15px] font-semibold">{t('centre.nav.materials')}</p>
+              <p className="text-[13px] text-muted">{t('facility.materialsBody')}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 text-[13px]">
+            <Link to="/centre/requests?status=open" className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 hover:bg-surface-2">
+              <Truck className="size-3.5 text-accent-text" />
+              {t('facility.materialsIncoming', { count: mat.incoming.length })}
+            </Link>
+            <Link to="/centre/requests?status=submitted" className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 hover:bg-surface-2">
+              <Inbox className="size-3.5 text-subtle" />
+              {t('facility.materialsWaiting', { count: mat.counts.waiting })}
+            </Link>
+          </div>
+          <Button variant="ghost" size="sm" className="ml-auto" asChild>
+            <Link to="/centre/requests">
+              {t('common.viewAll')}
+              <ArrowRight />
+            </Link>
+          </Button>
+        </section>
+      )}
+
+      <StartScreeningDialog open={startOpen} onOpenChange={setStartOpen} />
+    </div>
+  );
+}
+
+function Stat({ label, value, sub, icon: Icon, hue, to, delay = 0 }: { label: string; value: number | null; sub?: string; icon: LucideIcon; hue: string; to: string; delay?: number }) {
+  return (
+    <Link to={to}>
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.35 }} className="card hover-lift group relative h-full overflow-hidden p-4 sm:p-5">
+        <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full opacity-[0.12] blur-xl transition-opacity group-hover:opacity-25" style={{ background: hue }} />
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-[13px] font-medium leading-snug text-muted">{label}</span>
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg" style={{ background: `color-mix(in oklch, ${hue} 16%, transparent)`, color: hue }}>
+            <Icon className="size-4" />
+          </span>
+        </div>
+        <div className="mt-3 text-[32px] font-semibold leading-none tracking-[-0.03em]">{value === null ? '—' : <CountUp value={value} />}</div>
+        {sub && <p className="mt-1.5 truncate text-xs text-subtle">{sub}</p>}
+      </motion.div>
+    </Link>
+  );
+}
+
+function ModuleCard({ n, mod, live, stat, onOpen, delay }: { n: number; mod: (typeof MODULES)[number]; live: boolean; stat?: string; onOpen: () => void; delay: number }) {
+  const { t } = useTranslation();
+  const Icon = mod.icon;
+  return (
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.35 }}
+      onClick={live ? onOpen : undefined}
+      disabled={!live}
+      aria-label={`${t(`facility.module.${mod.id}.title`)}${live ? '' : ` — ${t('facility.soon')}`}`}
+      className={cn('card group relative flex min-h-[176px] flex-col items-start gap-3 overflow-hidden p-4 text-left sm:min-h-[196px] sm:p-5', live ? 'hover-lift cursor-pointer' : 'cursor-default')}
+    >
+      <div className="flex w-full items-start justify-between">
+        <span className={cn('grid size-12 place-items-center rounded-2xl text-white shadow-sm transition-transform sm:size-14', live && 'group-hover:scale-105', !live && 'opacity-55 saturate-50')} style={{ background: mod.hue }}>
+          <Icon className="size-6 sm:size-7" strokeWidth={1.9} />
+        </span>
+        <span className="text-[15px] font-medium tabular-nums text-subtle sm:text-[17px]">{String(n).padStart(2, '0')}</span>
+      </div>
+      <div className={cn('grid gap-1', !live && 'opacity-60')}>
+        <span className="text-[16px] font-semibold leading-snug tracking-tight sm:text-[19px]">{t(`facility.module.${mod.id}.title`)}</span>
+        <span className="text-[12.5px] leading-snug text-muted sm:text-[14px]">{t(`facility.module.${mod.id}.body`)}</span>
+      </div>
+      <div className="mt-auto flex w-full items-center justify-between gap-2">
+        {live ? (
+          <>
+            <span className="truncate text-xs font-medium text-subtle">{stat}</span>
+            <ArrowRight className="size-5 shrink-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-fg" />
+          </>
+        ) : (
+          <span className="rounded-md bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-subtle">{t('facility.soon')}</span>
+        )}
+      </div>
+    </motion.button>
+  );
+}
+
+function ListCard({ title, icon: Icon, to, empty, children }: { title: string; icon: LucideIcon; to: string; empty: string; children: ReactNode[] }) {
+  const { t } = useTranslation();
+  return (
+    <section className="card">
+      <header className="flex items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">
+        <Icon className="size-4 text-accent-text" />
+        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <Link to={to} className="ml-auto text-xs font-medium text-accent-text hover:underline">
+          {t('common.viewAll')}
+        </Link>
+      </header>
+      <div className="grid gap-0.5 p-2">{children.length ? children : <p className="px-3 py-8 text-center text-sm text-muted">{empty}</p>}</div>
+    </section>
+  );
+}

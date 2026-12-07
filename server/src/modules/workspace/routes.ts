@@ -1,4 +1,4 @@
-import { aliasedTable, and, asc, desc, eq, gt, ilike, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { aliasedTable, and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { ACTIVE_STAGES, DEAL_STATUSES, EXPIRY_WARNING_DAYS, HQ_ROLES, STAGES, WORKING_STATUSES } from '@oto/shared';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
@@ -18,6 +18,8 @@ import {
   supplyRequestLines,
   supplyRequests,
   users,
+  screenings,
+  teleConsults,
 } from '../../db/schema.js';
 import { dealScopeCondition, hasGlobalPermission, hasPermission, locationScopeCondition } from '../../lib/access.js';
 import { addDays, todayIn } from '../../lib/platform.js';
@@ -162,6 +164,28 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
         : Promise.resolve([] as { status: string; n: number }[]),
     ]);
     const supplies = canApprove || canShip ? { toDecide: supToDecide, toShip: supToShip, issues: supIssues } : null;
+    // Head-office clinical staff: the teleaudiology desk and this month's screenings across the network.
+    let care: { teleWaiting: number; teleScheduled: number; teleInProgress: number; screeningsMonth: number; referMonth: number } | null = null;
+    if (hasPermission(actor, 'tele.manage') || hasPermission(actor, 'clinical.view')) {
+      const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+      const [[tc], [sc]] = await Promise.all([
+        db
+          .select({
+            waiting: sql<number>`count(*) filter (where ${teleConsults.status} = 'requested')::int`,
+            scheduled: sql<number>`count(*) filter (where ${teleConsults.status} = 'scheduled')::int`,
+            inProgress: sql<number>`count(*) filter (where ${teleConsults.status} = 'in_progress')::int`,
+          })
+          .from(teleConsults)
+          .innerJoin(locations, eq(locations.id, teleConsults.locationId))
+          .where(locationScopeCondition(actor, 'tele.manage', locations)),
+        db
+          .select({ n: sql<number>`count(*)::int`, refer: sql<number>`count(*) filter (where ${screenings.outcome} = 'refer')::int` })
+          .from(screenings)
+          .innerJoin(locations, eq(locations.id, screenings.locationId))
+          .where(and(locationScopeCondition(actor, 'clinical.view', locations), eq(screenings.status, 'completed'), gte(screenings.completedAt, monthStart))),
+      ]);
+      care = { teleWaiting: tc?.waiting ?? 0, teleScheduled: tc?.scheduled ?? 0, teleInProgress: tc?.inProgress ?? 0, screeningsMonth: sc?.n ?? 0, referMonth: sc?.refer ?? 0 };
+    }
     const shops = hasPermission(actor, 'location.view') ? Object.fromEntries(shopCounts.map((c) => [c.status, c.n])) : null;
     const counts = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<string, number>;
     const statusCounts = Object.fromEntries(DEAL_STATUSES.map((s) => [s, 0])) as Record<string, number>;
@@ -192,6 +216,7 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
       isAdmin: hasGlobalPermission(actor, 'users.manage'),
       supplies,
       shops,
+      care,
     };
   });
 

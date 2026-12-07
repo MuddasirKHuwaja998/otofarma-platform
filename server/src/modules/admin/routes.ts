@@ -43,7 +43,7 @@ export const AssignmentInput = z
   });
 
 /** Everything at head office, network-wide: for the people who run the platform day to day. */
-export const FULL_ACCESS_ROLES = ['hq_admin', 'hq_approver', 'deal_manager', 'network_ops', 'warehouse'] as const;
+export const FULL_ACCESS_ROLES = ['hq_admin', 'hq_approver', 'deal_manager', 'network_ops', 'warehouse', 'hq_clinical'] as const;
 
 const AccessChoice = z.object({ preset: z.literal('full').optional(), assignment: AssignmentInput.optional() }).refine((v) => v.preset === 'full' || !!v.assignment, {
   message: 'Choose the access',

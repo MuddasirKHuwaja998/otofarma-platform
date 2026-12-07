@@ -1,6 +1,6 @@
 import { COMPLETED_STATUSES, WORKING_STATUSES } from '@oto/shared';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, FileSearch, Inbox, PauseCircle, Settings, ShieldCheck, Store, Tags, Truck, Users } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, Ear, FileSearch, Inbox, PauseCircle, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,8 @@ import { CountUp, EmptyState, Skeleton } from '@/components/ui/misc';
 import { get } from '@/lib/api';
 import { date, due, isPast, money, relative } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import { cn } from '@/lib/utils';
+import { cn, firstName } from '@/lib/utils';
+import { ClinicalHomeCard } from './ClinicalPages';
 
 interface Home {
   myActions: { id: string; number: string; name: string; stage: string; status: string; nextActionText: string | null; nextActionDue: string | null }[];
@@ -27,6 +28,7 @@ interface Home {
   isAdmin: boolean;
   supplies: { toDecide: number; toShip: number; issues: number } | null;
   shops: Record<string, number> | null;
+  care: { teleWaiting: number; teleScheduled: number; teleInProgress: number; screeningsMonth: number; referMonth: number } | null;
 }
 
 /** Miko's statuses from the first registration to the welcome, for the pipeline bar. */
@@ -85,7 +87,7 @@ export function HqHome() {
   const can = (p: string) => !!s?.permissions?.includes(p);
   const hour = new Date().getHours();
   const greet = hour < 12 ? t('home.morning') : hour < 18 ? t('home.afternoon') : t('home.evening');
-  const first = s?.user?.name.split(' ')[0];
+  const first = firstName(s?.user?.name);
 
   if (isLoading || !data) {
     return (
@@ -114,10 +116,14 @@ export function HqHome() {
           <h1 className="text-[28px] font-semibold tracking-[-0.025em]">
             {greet}, {first}
           </h1>
-          <p className="mt-1 text-sm text-muted">{data.supplies ? t('home.suppliesSubtitle') : t('home.adminSubtitle')}</p>
+          <p className="mt-1 text-sm text-muted">{data.care && !data.supplies ? t('home.clinicalSubtitle') : data.supplies ? t('home.suppliesSubtitle') : t('home.adminSubtitle')}</p>
         </div>
+        {data.care && <ClinicalHomeCard care={data.care} />}
         {(data.supplies || data.shops) && <SupplyStrip data={data} />}
         <div className="grid gap-4 sm:grid-cols-3">
+          {can('tele.manage') && <QuickLink to="/hq/tele" icon={<Video />} title={t('nav.teleDesk')} body={t('home.teleBody')} />}
+          {can('clinical.view') && <QuickLink to="/hq/screenings" icon={<Ear />} title={t('nav.screenings')} body={t('home.screeningsBody')} />}
+          {can('clinical.manage') && <QuickLink to="/hq/clinical" icon={<SlidersHorizontal />} title={t('nav.clinicalSettings')} body={t('home.clinicalSettingsBody')} />}
           {can('location.view') && <QuickLink to="/hq/locations" icon={<Store />} title={t('nav.locations')} body={t('home.shopsBody')} />}
           {(can('catalogue.manage') || can('fulfilment.manage')) && <QuickLink to="/hq/catalogues" icon={<Tags />} title={t('nav.catalogues')} body={t('home.catalogueBody')} />}
           {can('users.manage') && <QuickLink to="/hq/users" icon={<Users />} title={t('nav.users')} body={t('home.usersBody')} />}
@@ -165,6 +171,7 @@ export function HqHome() {
       </div>
 
       {(data.supplies || data.shops) && <SupplyStrip data={data} />}
+      {data.care && <ClinicalHomeCard care={data.care} />}
 
       <section className="card card-pad">
         <div className="mb-4 flex items-center justify-between">

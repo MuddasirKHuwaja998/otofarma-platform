@@ -5,6 +5,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** Titles that come before a name ("Dott.ssa Valeria Conte" → "Valeria"). */
+const TITLE = /^(dott\.?(ssa)?|dr\.?|prof\.?(ssa)?|sig\.?(ra)?|ing\.?|avv\.?|arch\.?|rag\.?)$/i;
+
+/** The first name to greet someone with, skipping a title. */
+export function firstName(name: string | null | undefined): string {
+  const parts = (name ?? '').split(/\s+/).filter(Boolean);
+  return parts.find((p) => !TITLE.test(p)) ?? parts[0] ?? '';
+}
+
 export function initials(name: string): string {
   return name
     .split(/\s+/)
