@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Check, ChevronRight, Circle, CircleSlash, Copy, MapPin, MoreHorizontal, PauseCircle, RotateCcw, Store, UserCog, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronRight, Circle, CircleSlash, Copy, MapPin, MoreHorizontal, PartyPopper, PauseCircle, Store, UserCog, XCircle } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { HealthChips, StageBadge } from '@/components/deals/chips';
+import { StatusBadge, StatusMenu, StatusTrack, useStatusChange, useStatusRights, type StatusDeal } from '@/components/deals/status';
 import { ActivityTab } from '@/components/deals/tabs/ActivityTab';
 import { DiligenceTab } from '@/components/deals/tabs/DiligenceTab';
 import { DocumentsTab } from '@/components/deals/tabs/DocumentsTab';
@@ -12,7 +13,7 @@ import { OffersTab } from '@/components/deals/tabs/OffersTab';
 import { OverviewTab } from '@/components/deals/tabs/OverviewTab';
 import { PartiesTab } from '@/components/deals/tabs/PartiesTab';
 import { SitesTab } from '@/components/deals/tabs/SitesTab';
-import { AssignOwnerDialog, DuplicateReviewDialog, HoldDialog, LoseDialog, ReopenDialog } from '@/components/deals/StageDialogs';
+import { AssignOwnerDialog, DuplicateReviewDialog } from '@/components/deals/StageDialogs';
 import type { DealDetail } from '@/components/deals/types';
 import { useDealMutation } from '@/components/deals/useDealMutation';
 import { Button } from '@/components/ui/button';
@@ -21,40 +22,6 @@ import { Menu, MenuContent, MenuItem, MenuTrigger, TabPanel, Tabs } from '@/comp
 import { ApiError, get, newIdempotencyKey, post } from '@/lib/api';
 import { date, due, isPast, relative } from '@/lib/format';
 import { cn } from '@/lib/utils';
-
-const PIPE = ['prospect', 'qualified', 'due_diligence', 'offer', 'final_agreement', 'signed', 'closed_won'];
-
-function StageStepper({ stage, priorStage }: { stage: string; priorStage: string | null }) {
-  const { t } = useTranslation();
-  const effective = stage === 'on_hold' || stage === 'closed_lost' ? (priorStage ?? 'prospect') : stage;
-  const idx = PIPE.indexOf(effective);
-  return (
-    <ol className="scroll-thin flex items-center gap-1 overflow-x-auto pb-1" aria-label={t('deal.progress')}>
-      {PIPE.map((s, i) => {
-        const done = i < idx;
-        const current = i === idx;
-        return (
-          <li key={s} className="flex shrink-0 items-center gap-1">
-            <span
-              className={cn(
-                'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors',
-                done && 'text-success',
-                current && 'bg-accent text-accent-fg shadow-sm',
-                !done && !current && 'text-subtle',
-                current && (stage === 'on_hold' || stage === 'closed_lost') && 'bg-surface-3 text-muted',
-              )}
-              aria-current={current ? 'step' : undefined}
-            >
-              {done ? <Check className="size-3.5" strokeWidth={3} /> : <Circle className={cn('size-2.5', current ? 'fill-current' : '')} />}
-              {t(`stage.${s}`)}
-            </span>
-            {i < PIPE.length - 1 && <ChevronRight className="size-3.5 text-line-strong" aria-hidden />}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 function Blockers({ data, onAdvance, advancing }: { data: DealDetail; onAdvance: () => void; advancing: boolean }) {
   const { t } = useTranslation();
@@ -66,8 +33,12 @@ function Blockers({ data, onAdvance, advancing }: { data: DealDetail; onAdvance:
     <section className={cn('card overflow-hidden', ready && 'accent-glow')}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <div>
-          <p className="label-caps">{t('deal.nextStage')}</p>
-          <p className="mt-0.5 font-semibold">{t(`stage.${target}`)}</p>
+          <p className="label-caps">{t('deal.formalStage')}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 font-semibold">
+            <StageBadge stage={data.deal.stage} />
+            <ArrowRight className="size-3.5 text-subtle" />
+            <span className="text-[13px]">{t(`stage.${target}`)}</span>
+          </p>
         </div>
         {ready ? <span className="grid size-8 place-items-center rounded-full bg-success-soft text-success"><Check className="size-4" strokeWidth={3} /></span> : <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-[color-mix(in_oklch,var(--warning)_75%,var(--fg))]">{t('deal.toDo', { count: unmet.length })}</span>}
       </div>
@@ -97,9 +68,11 @@ export function DealPage() {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'overview';
-  const [dialog, setDialog] = useState<null | 'hold' | 'lose' | 'reopen' | 'duplicate' | 'owner'>(null);
+  const [dialog, setDialog] = useState<null | 'duplicate' | 'owner'>(null);
   const { data, isLoading, error } = useQuery({ queryKey: ['deal', id], queryFn: () => get<DealDetail>(`/api/deals/${id}`) });
   const advance = useDealMutation(id, () => post(`/api/deals/${id}/advance`, { lockVersion: data!.deal.lockVersion }, newIdempotencyKey()), { success: t('deal.advanced') });
+  const statusChange = useStatusChange();
+  const rights = useStatusRights();
 
   if (error instanceof ApiError && error.status === 404) return <EmptyState icon={<AlertTriangle className="size-5" />} title={t('deal.notFound')} body={t('deal.notFoundBody')} action={<Button asChild><Link to="/hq/deals">{t('deal.backToDeals')}</Link></Button>} />;
   if (isLoading || !data) {
@@ -117,6 +90,9 @@ export function DealPage() {
   }
 
   const { deal, permissions: p } = data;
+  const statusDeal: StatusDeal = { id: deal.id, name: deal.name, lockVersion: deal.lockVersion, ownerId: deal.ownerId, status: deal.status, stage: deal.stage, priorStatus: deal.priorStatus, dealModel: deal.dealModel, duplicateReview: deal.duplicateReview };
+  const pickStatus = (s: string) => statusChange.request(statusDeal, s);
+  const completed = deal.status === 'affiliation_completed' || deal.status === 'acquisition_completed';
   const setTab = (v: string) => {
     const next = new URLSearchParams(params);
     next.set('tab', v);
@@ -125,7 +101,7 @@ export function DealPage() {
   const openItems = data.diligence.filter((i) => !['accepted', 'waived'].includes(i.status)).length;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <nav className="flex items-center gap-1.5 text-[13px] text-muted" aria-label={t('common.breadcrumb')}>
         <Link to="/hq/deals" className="hover:text-fg">
           {t('nav.deals')}
@@ -138,7 +114,7 @@ export function DealPage() {
         <div className="grid min-w-0 gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{deal.name}</h1>
-            <StageBadge stage={deal.stage} />
+            <StatusBadge status={deal.status} full className="text-[12.5px]" />
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
             {(deal.town || deal.province) && (
@@ -161,7 +137,8 @@ export function DealPage() {
           </div>
           <HealthChips flags={data.health} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {rights.any && <StatusMenu deal={statusDeal} onPick={pickStatus} disabled={statusChange.busy} />}
           {deal.ownerName && (
             <Tooltip content={t('deal.ownerTip')}>
               <span className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-[13px] font-medium">
@@ -170,7 +147,7 @@ export function DealPage() {
               </span>
             </Tooltip>
           )}
-          {(p.hold || p.reopen || p.duplicateReview || p.assignOwner) && (
+          {(p.duplicateReview || p.assignOwner) && (
             <Menu>
               <MenuTrigger asChild>
                 <Button variant="outline" size="icon" aria-label={t('common.moreActions')}>
@@ -190,38 +167,21 @@ export function DealPage() {
                     {t('deal.assignOwner')}
                   </MenuItem>
                 )}
-                {p.hold && deal.stage !== 'on_hold' && (
-                  <MenuItem onSelect={() => setDialog('hold')}>
-                    <PauseCircle />
-                    {t('deal.putOnHold')}
-                  </MenuItem>
-                )}
-                {p.reopen && (
-                  <MenuItem onSelect={() => setDialog('reopen')}>
-                    <RotateCcw />
-                    {deal.stage === 'on_hold' ? t('deal.resume') : t('deal.reopen')}
-                  </MenuItem>
-                )}
-                {p.hold && (
-                  <MenuItem danger onSelect={() => setDialog('lose')}>
-                    <XCircle />
-                    {t('deal.closeLost')}
-                  </MenuItem>
-                )}
               </MenuContent>
             </Menu>
           )}
         </div>
       </header>
 
-      <div className="card px-3 py-2.5">
-        <StageStepper stage={deal.stage} priorStage={deal.priorStage} />
+      <div className="card min-w-0 px-2 py-1.5">
+        <StatusTrack deal={statusDeal} onPick={pickStatus} />
       </div>
 
       {deal.stage === 'on_hold' && (
         <Banner tone="neutral" icon={<PauseCircle />} title={t('deal.onHoldTitle', { date: date(deal.holdReviewOn) })} body={`${deal.holdReason ?? ''}${deal.holdReviewOwnerName ? ` · ${t('deal.reviewBy', { name: deal.holdReviewOwnerName })}` : ''}`} />
       )}
       {deal.stage === 'closed_lost' && <Banner tone="danger" icon={<XCircle />} title={t('deal.lostTitle', { date: date(deal.lostDecidedOn) })} body={deal.lostReason ?? ''} />}
+      {completed && <Banner tone="success" icon={<PartyPopper />} title={t(`dealStatus.${deal.status}`)} body={t('deal.completedOn', { date: date(deal.closedAt) })} />}
       {deal.duplicateReview === 'pending' && data.duplicateOf && (
         <Banner
           tone="danger"
@@ -312,19 +272,17 @@ export function DealPage() {
         </aside>
       </div>
 
-      <HoldDialog open={dialog === 'hold'} onOpenChange={(o) => setDialog(o ? 'hold' : null)} data={data} />
-      <LoseDialog open={dialog === 'lose'} onOpenChange={(o) => setDialog(o ? 'lose' : null)} data={data} />
-      <ReopenDialog open={dialog === 'reopen'} onOpenChange={(o) => setDialog(o ? 'reopen' : null)} data={data} />
       <DuplicateReviewDialog open={dialog === 'duplicate'} onOpenChange={(o) => setDialog(o ? 'duplicate' : null)} data={data} />
       <AssignOwnerDialog open={dialog === 'owner'} onOpenChange={(o) => setDialog(o ? 'owner' : null)} data={data} />
+      {statusChange.dialog}
     </div>
   );
 }
 
-function Banner({ tone, icon, title, body, action }: { tone: 'neutral' | 'danger'; icon: React.ReactNode; title: string; body: React.ReactNode; action?: React.ReactNode }) {
+function Banner({ tone, icon, title, body, action }: { tone: 'neutral' | 'danger' | 'success'; icon: React.ReactNode; title: string; body: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className={cn('flex flex-wrap items-center gap-3 rounded-[var(--radius)] border px-4 py-3 animate-fade-in [&_svg]:size-5', tone === 'danger' ? 'border-danger/25 bg-danger-soft' : 'border-line bg-surface-2')}>
-      <span className={tone === 'danger' ? 'text-danger' : 'text-muted'}>{icon}</span>
+    <div className={cn('flex flex-wrap items-center gap-3 rounded-[var(--radius)] border px-4 py-3 animate-fade-in [&_svg]:size-5', tone === 'danger' ? 'border-danger/25 bg-danger-soft' : tone === 'success' ? 'border-success/25 bg-success-soft' : 'border-line bg-surface-2')}>
+      <span className={tone === 'danger' ? 'text-danger' : tone === 'success' ? 'text-success' : 'text-muted'}>{icon}</span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{title}</p>
         <p className="text-[13px] text-muted">{body}</p>

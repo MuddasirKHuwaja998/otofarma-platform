@@ -3,7 +3,15 @@ import { z } from 'zod';
 import {
   ACTIVE_STAGES,
   BUSINESS_TYPES,
+  COMPLETED_STATUSES,
   DEAL_MODELS,
+  DEAL_STATUSES,
+  INTAKE_SPACE,
+  INTAKE_SPACE_TYPES,
+  WORKING_STATUSES,
+  laterStatus,
+  statusForStage,
+  type DealStatus,
   DILIGENCE_DONE,
   EXPIRY_WARNING_DAYS,
   isValidPartitaIva,
@@ -47,7 +55,7 @@ import {
   requirePermission,
   type Actor,
 } from '../../lib/access.js';
-import { badRequest, blocked, notFound } from '../../lib/errors.js';
+import { badRequest, blocked, forbidden, notFound } from '../../lib/errors.js';
 import { assertLockVersion, audit, notify, runIdempotent, todayIn } from '../../lib/platform.js';
 import { unmetToAdvance } from './gates.js';
 import { bumpDeal, findDuplicates, gateBundle, loadDealFor, nextDealNumber, type DealRow } from './service.js';
@@ -133,7 +141,168 @@ const DealUpdate = z.object({
   nextActionDue: z.coerce.date().optional(),
   nextActionOwnerId: uuid.nullable().optional(),
   ownerId: uuid.optional(),
+  spaceAvailability: z.enum(INTAKE_SPACE).nullable().optional(),
+  spaceType: z.enum(INTAKE_SPACE_TYPES).nullable().optional(),
+  spaceAreaM2: z.number().int().min(1).max(100_000).nullable().optional(),
 });
+
+/** Filters shared by the list, the board and the Excel / CSV export. */
+export const DealListQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  stage: z.string().optional(),
+  /** One or more of Miko's statuses, comma separated. */
+  status: z.string().optional(),
+  ownerId: uuid.optional(),
+  regionId: uuid.optional(),
+  brandId: uuid.optional(),
+  dealModel: z.enum(DEAL_MODELS).optional(),
+  businessType: z.enum(BUSINESS_TYPES).optional(),
+  town: z.string().trim().max(80).optional(),
+  province: z.string().trim().toUpperCase().max(4).optional(),
+  /** "any": a dedicated space or the entire premises. */
+  space: z.enum(['dedicated', 'entire', 'any']).optional(),
+  /** Registration (creation) date, in the company's time zone. */
+  createdFrom: isoDate.optional(),
+  createdTo: isoDate.optional(),
+  nextActionFrom: isoDate.optional(),
+  nextActionTo: isoDate.optional(),
+  include: z.enum(['open', 'all']).default('all'),
+  sort: z.enum(['next_action', 'updated', 'name', 'created']).default('next_action'),
+});
+export type DealListFilters = z.infer<typeof DealListQuery>;
+
+/** The SQL conditions for a list query, always limited to what the person may see. */
+export function dealListConditions(actor: Actor, q: DealListFilters, timeZone: string) {
+  const stages = q.stage ? q.stage.split(',').filter((x): x is Stage => (STAGES as readonly string[]).includes(x)) : [];
+  const statuses = q.status ? q.status.split(',').filter((x): x is DealStatus => (DEAL_STATUSES as readonly string[]).includes(x)) : [];
+  const localDay = sql`(${deals.createdAt} at time zone ${timeZone})::date`;
+  return [
+    dealScopeCondition(actor, 'deal.view'),
+    stages.length ? inArray(deals.stage, stages) : undefined,
+    statuses.length ? inArray(deals.status, statuses) : undefined,
+    q.include === 'open' ? inArray(deals.stage, [...ACTIVE_STAGES, 'on_hold']) : undefined,
+    q.ownerId ? eq(deals.ownerId, q.ownerId) : undefined,
+    q.regionId ? eq(deals.regionId, q.regionId) : undefined,
+    q.brandId ? eq(deals.brandId, q.brandId) : undefined,
+    q.dealModel ? eq(deals.dealModel, q.dealModel) : undefined,
+    q.businessType ? eq(deals.businessType, q.businessType) : undefined,
+    q.town ? ilike(deals.town, `%${q.town}%`) : undefined,
+    q.province ? eq(deals.province, q.province) : undefined,
+    q.space === 'any' ? inArray(deals.spaceAvailability, ['dedicated', 'entire']) : q.space ? eq(deals.spaceAvailability, q.space) : undefined,
+    q.createdFrom ? sql`${localDay} >= ${q.createdFrom}::date` : undefined,
+    q.createdTo ? sql`${localDay} <= ${q.createdTo}::date` : undefined,
+    q.nextActionFrom ? gte(deals.nextActionDue, new Date(`${q.nextActionFrom}T00:00:00Z`)) : undefined,
+    q.nextActionTo ? lte(deals.nextActionDue, new Date(`${q.nextActionTo}T23:59:59Z`)) : undefined,
+    q.q
+      ? or(
+          ilike(deals.name, `%${q.q}%`),
+          ilike(deals.number, `%${q.q}%`),
+          ilike(deals.town, `%${q.q}%`),
+          sql`exists (select 1 from ${dealParties} p where p.deal_id = ${deals.id} and (p.name ilike ${`%${q.q}%`} or p.vat_number ilike ${`%${q.q}%`} or p.email ilike ${`%${q.q}%`}))`,
+        )
+      : undefined,
+  ].filter(Boolean);
+}
+
+export function dealListOrder(q: DealListFilters) {
+  return q.sort === 'updated' ? [desc(deals.updatedAt)] : q.sort === 'name' ? [asc(deals.name)] : q.sort === 'created' ? [desc(deals.createdAt)] : [asc(deals.nextActionDue)];
+}
+
+// --- Status changes ---------------------------------------------------------------------------------
+// Pausing, closing, completing and reopening move the formal stage too, so the two never disagree.
+
+const isOpenStage = (stage: string) => (PAUSABLE_STAGES as readonly string[]).includes(stage);
+
+async function holdDeal(tx: Tx, actor: Actor, deal: DealRow, input: { reason: string; reviewOwnerId: string; reviewOn: string }) {
+  if (!isOpenStage(deal.stage)) throw blocked('This deal cannot be put on hold');
+  const updated = await bumpDeal(tx, deal.id, actor.userId, {
+    stage: 'on_hold',
+    priorStage: deal.stage,
+    status: 'suspended',
+    priorStatus: deal.status,
+    statusChangedAt: new Date(),
+    holdReason: input.reason,
+    holdReviewOwnerId: input.reviewOwnerId,
+    holdReviewOn: input.reviewOn,
+  });
+  await logActivity(tx, deal.id, actor, 'stage_change', `Put on hold: ${input.reason}`, { from: deal.stage, to: 'on_hold', reviewOn: input.reviewOn, msg: 'held', params: { reason: input.reason } });
+  await audit(tx, actor, { action: 'deal.held', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.stage, status: deal.status } });
+  await notify(tx, input.reviewOwnerId, { kind: 'hold_review', title: `Review held deal ${deal.name} by ${input.reviewOn}`, link: `/hq/deals/${deal.id}`, eventKey: `hold:${deal.id}:${updated.lockVersion}`, params: { deal: deal.name, date: input.reviewOn } });
+  return updated;
+}
+
+async function loseDeal(tx: Tx, actor: Actor, deal: DealRow, input: { reason: string; decidedOn: string }) {
+  if (!isOpenStage(deal.stage) && deal.stage !== 'on_hold') throw blocked('This deal cannot be closed as lost');
+  const updated = await bumpDeal(tx, deal.id, actor.userId, {
+    stage: 'closed_lost',
+    priorStage: deal.stage === 'on_hold' ? deal.priorStage : deal.stage,
+    status: 'closed',
+    priorStatus: deal.status === 'suspended' ? deal.priorStatus : deal.status,
+    statusChangedAt: new Date(),
+    lostReason: input.reason,
+    lostDecidedOn: input.decidedOn,
+    closedAt: new Date(),
+  });
+  await cancelPendingApprovals(tx, deal.id);
+  await logActivity(tx, deal.id, actor, 'stage_change', `Closed as lost: ${input.reason}`, { from: deal.stage, to: 'closed_lost', msg: 'lost', params: { reason: input.reason } });
+  await audit(tx, actor, { action: 'deal.lost', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.stage, status: deal.status } });
+  return updated;
+}
+
+/** Back to work after a pause, a close or a completion: the formal stage and the status are restored. */
+async function reopenDeal(tx: Tx, actor: Actor, deal: DealRow, note: string, toStatus?: DealStatus) {
+  const restored = (deal.priorStage ?? 'prospect') as Stage;
+  const status = toStatus ?? ((deal.priorStatus && (WORKING_STATUSES as readonly string[]).includes(deal.priorStatus) ? deal.priorStatus : statusForStage(restored)) as DealStatus);
+  const updated = await bumpDeal(tx, deal.id, actor.userId, {
+    stage: restored,
+    priorStage: null,
+    status,
+    priorStatus: null,
+    statusChangedAt: new Date(),
+    holdReason: null,
+    holdReviewOwnerId: null,
+    holdReviewOn: null,
+    lostReason: null,
+    lostDecidedOn: null,
+    closedAt: null,
+  });
+  await logActivity(tx, deal.id, actor, 'stage_change', `Reopened to ${restored}: ${note}`, { from: deal.stage, to: restored, msg: 'reopened', params: { to: restored, note } });
+  await audit(tx, actor, { action: 'deal.reopened', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.stage, to: restored, status } });
+  return updated;
+}
+
+/** Who may reopen: anyone who may pause it, for a held deal; HQ for a lost or completed one. */
+function requireReopen(actor: Actor, deal: DealRow) {
+  if (deal.stage === 'on_hold') {
+    if (!canOnDeal(actor, deal, 'deal.hold')) requireOnDeal(actor, deal, 'deal.reopen');
+  } else if (deal.stage === 'closed_lost' || deal.stage === 'closed_won') {
+    requireOnDeal(actor, deal, 'deal.reopen');
+  } else {
+    throw blocked('Only held, lost or completed deals can be reopened');
+  }
+}
+
+/** Affiliation or acquisition completed: the deal is won. Confirmed by an authorised closer, with the date. */
+async function completeDeal(tx: Tx, actor: Actor, deal: DealRow, input: { status: DealStatus; decidedOn: string; note?: string }) {
+  if (!isOpenStage(deal.stage)) throw blocked('Reopen the deal before marking it completed');
+  const updated = await bumpDeal(tx, deal.id, actor.userId, {
+    stage: 'closed_won',
+    priorStage: deal.stage,
+    status: input.status,
+    priorStatus: deal.status,
+    statusChangedAt: new Date(),
+    closedAt: new Date(`${input.decidedOn}T12:00:00Z`),
+  });
+  await cancelPendingApprovals(tx, deal.id);
+  await logActivity(tx, deal.id, actor, 'stage_change', `${input.status === 'acquisition_completed' ? 'Acquisition' : 'Affiliation'} completed on ${input.decidedOn}${input.note ? `: ${input.note}` : ''}`, {
+    from: deal.stage,
+    to: 'closed_won',
+    msg: input.note ? 'completedNote' : 'completed',
+    params: { next: input.status, date: input.decidedOn, ...(input.note ? { note: input.note } : {}) },
+  });
+  await audit(tx, actor, { action: 'deal.completed', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.stage, status: input.status, on: input.decidedOn } });
+  return updated;
+}
 
 export function registerDealRoutes(app: App, ctx: AppContext) {
   const r = typed(app);
@@ -141,94 +310,58 @@ export function registerDealRoutes(app: App, ctx: AppContext) {
 
   // --- List and board ------------------------------------------------------------
 
-  r.get(
-    '/api/deals',
-    {
-      schema: {
-        querystring: z.object({
-          q: z.string().trim().max(100).optional(),
-          stage: z.string().optional(),
-          ownerId: uuid.optional(),
-          regionId: uuid.optional(),
-          brandId: uuid.optional(),
-          dealModel: z.enum(DEAL_MODELS).optional(),
-          businessType: z.enum(BUSINESS_TYPES).optional(),
-          nextActionFrom: isoDate.optional(),
-          nextActionTo: isoDate.optional(),
-          include: z.enum(['open', 'all']).default('all'),
-          sort: z.enum(['next_action', 'updated', 'name', 'created']).default('next_action'),
-        }),
-      },
-    },
-    async (req) => {
-      const actor = actorOf(req);
-      requirePermission(actor, 'deal.view');
-      const q = req.query;
-      const stages = q.stage ? q.stage.split(',').filter((s): s is Stage => (STAGES as readonly string[]).includes(s)) : [];
-      const owner = aliasedTable(users, 'owner');
-      const conds = [
-        dealScopeCondition(actor, 'deal.view'),
-        stages.length ? inArray(deals.stage, stages) : undefined,
-        q.include === 'open' ? inArray(deals.stage, [...ACTIVE_STAGES, 'on_hold']) : undefined,
-        q.ownerId ? eq(deals.ownerId, q.ownerId) : undefined,
-        q.regionId ? eq(deals.regionId, q.regionId) : undefined,
-        q.brandId ? eq(deals.brandId, q.brandId) : undefined,
-        q.dealModel ? eq(deals.dealModel, q.dealModel) : undefined,
-        q.businessType ? eq(deals.businessType, q.businessType) : undefined,
-        q.nextActionFrom ? gte(deals.nextActionDue, new Date(`${q.nextActionFrom}T00:00:00Z`)) : undefined,
-        q.nextActionTo ? lte(deals.nextActionDue, new Date(`${q.nextActionTo}T23:59:59Z`)) : undefined,
-        q.q
-          ? or(
-              ilike(deals.name, `%${q.q}%`),
-              ilike(deals.number, `%${q.q}%`),
-              ilike(deals.town, `%${q.q}%`),
-              sql`exists (select 1 from ${dealParties} p where p.deal_id = ${deals.id} and (p.name ilike ${`%${q.q}%`} or p.vat_number ilike ${`%${q.q}%`}))`,
-            )
-          : undefined,
-      ].filter(Boolean);
-      const order =
-        q.sort === 'updated' ? [desc(deals.updatedAt)] : q.sort === 'name' ? [asc(deals.name)] : q.sort === 'created' ? [desc(deals.createdAt)] : [asc(deals.nextActionDue)];
+  r.get('/api/deals', { schema: { querystring: DealListQuery } }, async (req) => {
+    const actor = actorOf(req);
+    requirePermission(actor, 'deal.view');
+    const q = req.query;
+    const owner = aliasedTable(users, 'owner');
+    const rows = await db
+      .select({
+        id: deals.id,
+        number: deals.number,
+        name: deals.name,
+        stage: deals.stage,
+        priorStage: deals.priorStage,
+        status: deals.status,
+        priorStatus: deals.priorStatus,
+        statusChangedAt: deals.statusChangedAt,
+        businessType: deals.businessType,
+        dealModel: deals.dealModel,
+        town: deals.town,
+        province: deals.province,
+        regionId: deals.regionId,
+        regionName: regions.name,
+        brandId: deals.brandId,
+        brandName: brands.name,
+        ownerId: deals.ownerId,
+        ownerName: owner.name,
+        spaceAvailability: deals.spaceAvailability,
+        spaceType: deals.spaceType,
+        spaceAreaM2: deals.spaceAreaM2,
+        nextActionText: deals.nextActionText,
+        nextActionDue: deals.nextActionDue,
+        lastActivityAt: deals.lastActivityAt,
+        duplicateReview: deals.duplicateReview,
+        lockVersion: deals.lockVersion,
+        createdAt: deals.createdAt,
+        updatedAt: deals.updatedAt,
+        siteCount: sql<number>`(select count(*)::int from ${dealSites} s where s.deal_id = ${deals.id})`,
+        pendingApprovals: sql<number>`(select count(*)::int from ${approvals} a where a.deal_id = ${deals.id} and a.status = 'pending')`,
+        blockingItems: sql<number>`(select count(*)::int from ${diligenceItems} i where i.deal_id = ${deals.id} and i.status not in ('accepted','waived') and ((${deals.stage} in ('due_diligence','offer') and i.required_for = 'offer') or (${deals.stage} in ('final_agreement','signed') and i.required_for = 'closing')))`,
+        offerExpiresOn: sql<string | null>`(select o.valid_until::text from ${offerVersions} o where o.deal_id = ${deals.id} and o.status in ('approved','issued') order by o.version_no desc limit 1)`,
+      })
+      .from(deals)
+      .leftJoin(regions, eq(regions.id, deals.regionId))
+      .leftJoin(brands, eq(brands.id, deals.brandId))
+      .leftJoin(owner, eq(owner.id, deals.ownerId))
+      .where(and(...dealListConditions(actor, q, config.TIME_ZONE)))
+      .orderBy(...dealListOrder(q))
+      .limit(1000);
 
-      const rows = await db
-        .select({
-          id: deals.id,
-          number: deals.number,
-          name: deals.name,
-          stage: deals.stage,
-          priorStage: deals.priorStage,
-          businessType: deals.businessType,
-          dealModel: deals.dealModel,
-          town: deals.town,
-          regionId: deals.regionId,
-          regionName: regions.name,
-          brandId: deals.brandId,
-          brandName: brands.name,
-          ownerId: deals.ownerId,
-          ownerName: owner.name,
-          nextActionText: deals.nextActionText,
-          nextActionDue: deals.nextActionDue,
-          lastActivityAt: deals.lastActivityAt,
-          duplicateReview: deals.duplicateReview,
-          lockVersion: deals.lockVersion,
-          updatedAt: deals.updatedAt,
-          siteCount: sql<number>`(select count(*)::int from ${dealSites} s where s.deal_id = ${deals.id})`,
-          pendingApprovals: sql<number>`(select count(*)::int from ${approvals} a where a.deal_id = ${deals.id} and a.status = 'pending')`,
-          blockingItems: sql<number>`(select count(*)::int from ${diligenceItems} i where i.deal_id = ${deals.id} and i.status not in ('accepted','waived') and ((${deals.stage} in ('due_diligence','offer') and i.required_for = 'offer') or (${deals.stage} in ('final_agreement','signed') and i.required_for = 'closing')))`,
-          offerExpiresOn: sql<string | null>`(select o.valid_until::text from ${offerVersions} o where o.deal_id = ${deals.id} and o.status in ('approved','issued') order by o.version_no desc limit 1)`,
-        })
-        .from(deals)
-        .leftJoin(regions, eq(regions.id, deals.regionId))
-        .leftJoin(brands, eq(brands.id, deals.brandId))
-        .leftJoin(owner, eq(owner.id, deals.ownerId))
-        .where(and(...conds))
-        .orderBy(...order)
-        .limit(1000);
-
-      const now = Date.now();
-      const today = todayIn(config.TIME_ZONE);
-      return rows.map((d) => ({ ...d, health: healthFlags(d, now, today) }));
-    },
-  );
+    const now = Date.now();
+    const today = todayIn(config.TIME_ZONE);
+    return rows.map((d) => ({ ...d, health: healthFlags(d, now, today) }));
+  });
 
   // --- Create ------------------------------------------------------------------------
 
@@ -369,7 +502,9 @@ export function registerDealRoutes(app: App, ctx: AppContext) {
         const { unmet } = unmetToAdvance(bundle);
         if (unmet.length) throw blocked('Some requirements are not met yet', { unmet });
         if (target === 'due_diligence') await ensureDiligenceItems(tx, deal, actor);
-        const updated = await bumpDeal(tx, deal.id, actor.userId, { stage: target });
+        // Reaching the offer moves Miko's status forward to the financial agreement, never back.
+        const status = (target === 'offer' || target === 'final_agreement') && (WORKING_STATUSES as readonly string[]).includes(deal.status) ? laterStatus(deal.status as DealStatus, 'financial_review') : deal.status;
+        const updated = await bumpDeal(tx, deal.id, actor.userId, status === deal.status ? { stage: target } : { stage: target, status, statusChangedAt: new Date() });
         await logActivity(tx, deal.id, actor, 'stage_change', `Moved from ${deal.stage} to ${target}`, { from: deal.stage, to: target, msg: 'moved', params: { from: deal.stage, to: target } });
         await audit(tx, actor, { action: 'deal.stage_changed', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.stage, to: target } });
         return { status: 200, body: updated };
@@ -393,18 +528,7 @@ export function registerDealRoutes(app: App, ctx: AppContext) {
         const deal = await loadDealFor(tx, actor, req.params.id, { forUpdate: true });
         requireOnDeal(actor, deal, 'deal.hold');
         assertLockVersion(deal.lockVersion, req.body.lockVersion);
-        if (!PAUSABLE_STAGES.includes(deal.stage as Stage)) throw blocked('This deal cannot be put on hold');
-        const updated = await bumpDeal(tx, deal.id, actor.userId, {
-          stage: 'on_hold',
-          priorStage: deal.stage,
-          holdReason: req.body.reason,
-          holdReviewOwnerId: req.body.reviewOwnerId,
-          holdReviewOn: req.body.reviewOn,
-        });
-        await logActivity(tx, deal.id, actor, 'stage_change', `Put on hold: ${req.body.reason}`, { from: deal.stage, to: 'on_hold', reviewOn: req.body.reviewOn, msg: 'held', params: { reason: req.body.reason } });
-        await audit(tx, actor, { action: 'deal.held', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.stage } });
-        await notify(tx, req.body.reviewOwnerId, { kind: 'hold_review', title: `Review held deal ${deal.name} by ${req.body.reviewOn}`, link: `/hq/deals/${deal.id}`, eventKey: `hold:${deal.id}:${updated.lockVersion}`, params: { deal: deal.name, date: req.body.reviewOn } });
-        return updated;
+        return holdDeal(tx, actor, deal, req.body);
       });
     },
   );
@@ -418,19 +542,7 @@ export function registerDealRoutes(app: App, ctx: AppContext) {
         const deal = await loadDealFor(tx, actor, req.params.id, { forUpdate: true });
         requireOnDeal(actor, deal, 'deal.hold');
         assertLockVersion(deal.lockVersion, req.body.lockVersion);
-        if (![...PAUSABLE_STAGES, 'on_hold'].includes(deal.stage as Stage)) throw blocked('This deal cannot be closed as lost');
-        const prior = deal.stage === 'on_hold' ? deal.priorStage : deal.stage;
-        const updated = await bumpDeal(tx, deal.id, actor.userId, {
-          stage: 'closed_lost',
-          priorStage: prior,
-          lostReason: req.body.reason,
-          lostDecidedOn: req.body.decidedOn,
-          closedAt: new Date(),
-        });
-        await cancelPendingApprovals(tx, deal.id);
-        await logActivity(tx, deal.id, actor, 'stage_change', `Closed as lost: ${req.body.reason}`, { from: deal.stage, to: 'closed_lost', msg: 'lost', params: { reason: req.body.reason } });
-        await audit(tx, actor, { action: 'deal.lost', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.stage } });
-        return updated;
+        return loseDeal(tx, actor, deal, req.body);
       });
     },
   );
@@ -443,27 +555,72 @@ export function registerDealRoutes(app: App, ctx: AppContext) {
       return db.transaction(async (tx) => {
         const deal = await loadDealFor(tx, actor, req.params.id, { forUpdate: true });
         assertLockVersion(deal.lockVersion, req.body.lockVersion);
-        if (deal.stage === 'on_hold') {
-          // Resuming a held deal is part of normal deal management.
-          if (!canOnDeal(actor, deal, 'deal.hold')) requireOnDeal(actor, deal, 'deal.reopen');
-        } else if (deal.stage === 'closed_lost') {
-          requireOnDeal(actor, deal, 'deal.reopen');
+        requireReopen(actor, deal);
+        return reopenDeal(tx, actor, deal, req.body.note);
+      });
+    },
+  );
+
+  /**
+   * Miko's negotiation status. Within the working statuses the team moves a deal freely; suspending, closing and
+   * completing ask for their reasons and move the formal stage too; leaving them reopens the deal.
+   */
+  r.post(
+    '/api/deals/:id/status',
+    {
+      schema: {
+        params: z.object({ id: uuid }),
+        body: z.object({
+          lockVersion: z.number().int(),
+          status: z.enum(DEAL_STATUSES),
+          note: z.string().trim().min(3).max(1000).optional(),
+          reason: z.string().trim().min(3).max(1000).optional(),
+          reviewOwnerId: uuid.optional(),
+          reviewOn: isoDate.optional(),
+          decidedOn: isoDate.optional(),
+        }),
+      },
+    },
+    async (req) => {
+      const actor = actorOf(req);
+      const b = req.body;
+      return db.transaction(async (tx) => {
+        const deal = await loadDealFor(tx, actor, req.params.id, { forUpdate: true });
+        assertLockVersion(deal.lockVersion, b.lockVersion);
+        if (deal.status === b.status) return deal;
+        const target = b.status;
+        let updated: DealRow;
+        if (target === 'suspended') {
+          requireOnDeal(actor, deal, 'deal.hold');
+          if (!b.reason || !b.reviewOwnerId || !b.reviewOn) throw badRequest('Give the reason, who reviews it and when', { reason: b.reason ? undefined : 'required', reviewOwnerId: b.reviewOwnerId ? undefined : 'required', reviewOn: b.reviewOn ? undefined : 'required' } as Record<string, string>);
+          updated = await holdDeal(tx, actor, deal, { reason: b.reason, reviewOwnerId: b.reviewOwnerId, reviewOn: b.reviewOn });
+        } else if (target === 'closed') {
+          requireOnDeal(actor, deal, 'deal.hold');
+          if (!b.reason || !b.decidedOn) throw badRequest('Give the reason and the date', { reason: b.reason ? undefined : 'required', decidedOn: b.decidedOn ? undefined : 'required' } as Record<string, string>);
+          updated = await loseDeal(tx, actor, deal, { reason: b.reason, decidedOn: b.decidedOn });
+        } else if ((COMPLETED_STATUSES as readonly string[]).includes(target)) {
+          requireOnDeal(actor, deal, 'deal.close');
+          if (!b.decidedOn) throw badRequest('Give the completion date', { decidedOn: 'required' });
+          if (deal.duplicateReview === 'pending') throw blocked('Review the possible duplicate first');
+          updated = await completeDeal(tx, actor, deal, { status: target, decidedOn: b.decidedOn, note: b.note });
+        } else if (!isOpenStage(deal.stage)) {
+          // From suspended, closed or completed back to a working status: this reopens the deal.
+          requireReopen(actor, deal);
+          if (!b.note) throw badRequest('Write why the deal reopens', { note: 'required' });
+          updated = await reopenDeal(tx, actor, deal, b.note, target);
         } else {
-          throw blocked('Only held or lost deals can be reopened');
+          if (!canOnDeal(actor, deal, 'deal.edit') && !canOnDeal(actor, deal, 'deal.advance')) throw forbidden('You cannot change the status of this deal');
+          updated = await bumpDeal(tx, deal.id, actor.userId, { status: target, statusChangedAt: new Date() });
+          await logActivity(tx, deal.id, actor, 'stage_change', `Status: ${deal.status} → ${target}${b.note ? ` (${b.note})` : ''}`, {
+            msg: b.note ? 'statusChangedNote' : 'statusChanged',
+            params: { prev: deal.status, next: target, ...(b.note ? { note: b.note } : {}) },
+          });
+          await audit(tx, actor, { action: 'deal.status_changed', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.status, to: target } });
         }
-        const restored = (deal.priorStage ?? 'prospect') as Stage;
-        const updated = await bumpDeal(tx, deal.id, actor.userId, {
-          stage: restored,
-          priorStage: null,
-          holdReason: null,
-          holdReviewOwnerId: null,
-          holdReviewOn: null,
-          lostReason: null,
-          lostDecidedOn: null,
-          closedAt: null,
-        });
-        await logActivity(tx, deal.id, actor, 'stage_change', `Reopened to ${restored}: ${req.body.note}`, { from: deal.stage, to: restored, msg: 'reopened', params: { to: restored, note: req.body.note } });
-        await audit(tx, actor, { action: 'deal.reopened', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { from: deal.stage, to: restored } });
+        // The person the deal belongs to hears about changes made by someone else.
+        if (deal.ownerId && deal.ownerId !== actor.userId) {
+          await notify(tx, deal.ownerId, { kind: 'status_changed', title: `${deal.name}: ${target}`, link: `/hq/deals/${deal.id}`, eventKey: `status:${deal.id}:${updated.lockVersion}`, params: { deal: deal.name, dealStatus: target } });
+        }
         return updated;
       });
     },
@@ -486,7 +643,16 @@ export function registerDealRoutes(app: App, ctx: AppContext) {
         if (deal.duplicateReview !== 'pending') throw blocked('There is no duplicate waiting for review');
         const extra: Partial<DealRow> = { duplicateReview: req.body.decision, duplicateNote: req.body.note };
         if (req.body.decision === 'confirmed') {
-          Object.assign(extra, { stage: 'closed_lost', priorStage: deal.stage, lostReason: `Duplicate: ${req.body.note}`, lostDecidedOn: todayIn(config.TIME_ZONE), closedAt: new Date() });
+          Object.assign(extra, {
+            stage: 'closed_lost',
+            priorStage: deal.stage,
+            status: 'closed',
+            priorStatus: deal.status,
+            statusChangedAt: new Date(),
+            lostReason: `Duplicate: ${req.body.note}`,
+            lostDecidedOn: todayIn(config.TIME_ZONE),
+            closedAt: new Date(),
+          });
         }
         const updated = await bumpDeal(tx, deal.id, actor.userId, extra);
         await logActivity(tx, deal.id, actor, 'decision', req.body.decision === 'cleared' ? `Not a duplicate: ${req.body.note}` : `Confirmed duplicate: ${req.body.note}`, { msg: req.body.decision === 'cleared' ? 'notDuplicate' : 'confirmedDuplicate', params: { note: req.body.note } });
@@ -757,7 +923,9 @@ export async function dealDetail(db: AppContext['db'], actor: Actor, dealId: str
       edit: open && can('deal.edit'),
       advance: open && can('deal.advance'),
       hold: open && can('deal.hold'),
-      reopen: (deal.stage === 'closed_lost' && can('deal.reopen')) || (deal.stage === 'on_hold' && (can('deal.hold') || can('deal.reopen'))),
+      reopen: (['closed_lost', 'closed_won'].includes(deal.stage) && can('deal.reopen')) || (deal.stage === 'on_hold' && (can('deal.hold') || can('deal.reopen'))),
+      changeStatus: open && deal.stage !== 'on_hold' && (can('deal.edit') || can('deal.advance')),
+      complete: open && deal.stage !== 'on_hold' && can('deal.close'),
       duplicateReview: deal.duplicateReview === 'pending' && can('deal.duplicate_review'),
       assignOwner: open && can('deal.assign_owner'),
       upload: open && can('deal.document_upload'),

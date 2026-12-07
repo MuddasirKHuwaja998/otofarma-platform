@@ -89,6 +89,76 @@ export const STAGES = [
 ] as const;
 export type Stage = (typeof STAGES)[number];
 
+/**
+ * The negotiation status Miko's team follows (Otofarma Holding brief, section 11): the columns of the deals board.
+ * The formal steps (diligence, offers, approvals, signing) keep their own stage; the two stay in step on their own.
+ */
+export const DEAL_STATUSES = [
+  'new',
+  'evaluation',
+  'contacted',
+  'negotiation',
+  'mandate_sent',
+  'mandate_completed',
+  'financial_review',
+  'agreement_approved',
+  'affiliation_completed',
+  'acquisition_completed',
+  'suspended',
+  'closed',
+] as const;
+export type DealStatus = (typeof DEAL_STATUSES)[number];
+/** Statuses of a negotiation still under way: moved freely by the team. */
+export const WORKING_STATUSES: readonly DealStatus[] = DEAL_STATUSES.slice(0, 8);
+/** Affiliation or acquisition completed: the deal is won (confirmed by an authorised closer). */
+export const COMPLETED_STATUSES: readonly DealStatus[] = ['affiliation_completed', 'acquisition_completed'];
+/** Statuses that end or pause the negotiation; leaving them reopens the deal. */
+export const TERMINAL_STATUSES: readonly DealStatus[] = ['affiliation_completed', 'acquisition_completed', 'suspended', 'closed'];
+
+/** Miko's workflow phases (01–06 and the welcome), used to group the board. */
+export const STATUS_PHASES = [
+  { id: 'registration', statuses: ['new'] },
+  { id: 'evaluation', statuses: ['evaluation', 'contacted', 'negotiation'] },
+  { id: 'mandate', statuses: ['mandate_sent', 'mandate_completed'] },
+  { id: 'financial', statuses: ['financial_review'] },
+  { id: 'agreement', statuses: ['agreement_approved'] },
+  { id: 'welcome', statuses: ['affiliation_completed', 'acquisition_completed'] },
+  { id: 'outside', statuses: ['suspended', 'closed'] },
+] as const satisfies readonly { id: string; statuses: readonly DealStatus[] }[];
+
+/** Where a deal stands in Miko's statuses when only its formal stage is known (used for older deals and reopening). */
+export function statusForStage(stage: Stage, dealModel?: string | null): DealStatus {
+  switch (stage) {
+    case 'prospect':
+      return 'new';
+    case 'qualified':
+      return 'contacted';
+    case 'due_diligence':
+      return 'negotiation';
+    case 'offer':
+    case 'final_agreement':
+      return 'financial_review';
+    case 'signed':
+      return 'agreement_approved';
+    case 'closed_won':
+      return completedStatusFor(dealModel);
+    case 'on_hold':
+      return 'suspended';
+    case 'closed_lost':
+      return 'closed';
+  }
+}
+
+/** Buying the business or a branch is an acquisition; franchising or hosting a point is an affiliation. */
+export function completedStatusFor(dealModel?: string | null): DealStatus {
+  return dealModel === 'share_purchase' || dealModel === 'asset_purchase' ? 'acquisition_completed' : 'affiliation_completed';
+}
+
+/** The later of two working statuses (formal steps move the status forward, never back). */
+export function laterStatus(a: DealStatus, b: DealStatus): DealStatus {
+  return DEAL_STATUSES.indexOf(b) > DEAL_STATUSES.indexOf(a) ? b : a;
+}
+
 /** Stages that count as "open" in reports (brief 8: held deals are shown separately). */
 export const ACTIVE_STAGES: readonly Stage[] = [
   'prospect',

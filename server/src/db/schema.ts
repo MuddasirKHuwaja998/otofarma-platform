@@ -254,6 +254,11 @@ export const deals = pgTable(
     dealModel: text('deal_model'),
     stage: text('stage').notNull().default('prospect'),
     priorStage: text('prior_stage'),
+    /** Miko's negotiation status (the board columns); the stage above keeps the formal steps. */
+    status: text('status').notNull().default('new'),
+    /** The status before suspending or closing, restored when the deal reopens. */
+    priorStatus: text('prior_status'),
+    statusChangedAt: ts('status_changed_at').notNull().defaultNow(),
     ownerId: uuid('owner_id').references(() => users.id),
     brandId: uuid('brand_id').references(() => brands.id),
     regionId: uuid('region_id').references(() => regions.id),
@@ -291,7 +296,7 @@ export const deals = pgTable(
     updatedBy: uuid('updated_by'),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
-  (t) => [index('deals_stage_idx').on(t.stage), index('deals_owner_idx').on(t.ownerId), index('deals_region_idx').on(t.regionId)],
+  (t) => [index('deals_stage_idx').on(t.stage), index('deals_status_idx').on(t.status), index('deals_owner_idx').on(t.ownerId), index('deals_region_idx').on(t.regionId)],
 );
 
 export const dealParties = pgTable(

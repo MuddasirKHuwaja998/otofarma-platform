@@ -1,10 +1,11 @@
+import { COMPLETED_STATUSES, WORKING_STATUSES } from '@oto/shared';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, FileSearch, Inbox, PauseCircle, Settings, ShieldCheck, Store, Tags, Truck, Users } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { STAGE_HUE } from '@/components/deals/chips';
+import { STATUS_HUE } from '@/components/deals/status';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CountUp, EmptyState, Skeleton } from '@/components/ui/misc';
@@ -14,20 +15,22 @@ import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
 interface Home {
-  myActions: { id: string; number: string; name: string; stage: string; nextActionText: string | null; nextActionDue: string | null }[];
-  overdue: { id: string; number: string; name: string; stage: string; nextActionText: string | null; nextActionDue: string | null; ownerName: string | null }[];
+  myActions: { id: string; number: string; name: string; stage: string; status: string; nextActionText: string | null; nextActionDue: string | null }[];
+  overdue: { id: string; number: string; name: string; stage: string; status: string; nextActionText: string | null; nextActionDue: string | null; ownerName: string | null }[];
   expiring: { id: string; number: string; name: string; versionNo: number; validUntil: string; status: string }[];
   awaiting: { id: string; dealId: string; number: string; name: string; versionId: string; versionNo: number; amountCents: number | null; createdAt: string }[];
   duplicates: { id: string; number: string; name: string; town: string }[];
   myReviews: { id: string; title: string; status: string; dueOn: string | null; dealId: string; dealName: string; number: string }[];
   counts: Record<string, number>;
-  totals: { open: number; onHold: number; signed: number; won: number };
+  statusCounts: Record<string, number>;
+  totals: { open: number; onHold: number; signed: number; won: number; working: number; newRegistrations: number; suspended: number; completed: number };
   isAdmin: boolean;
   supplies: { toDecide: number; toShip: number; issues: number } | null;
   shops: Record<string, number> | null;
 }
 
-const PIPE = ['prospect', 'qualified', 'due_diligence', 'offer', 'final_agreement', 'signed'];
+/** Miko's statuses from the first registration to the welcome, for the pipeline bar. */
+const PIPE = [...WORKING_STATUSES, ...COMPLETED_STATUSES];
 
 function Stat({ label, value, icon, tone, to, delay = 0 }: { label: string; value: number; icon: ReactNode; tone: string; to?: string; delay?: number }) {
   const body = (
@@ -102,7 +105,7 @@ export function HqHome() {
   }
 
   const decisions = data.awaiting.length + data.duplicates.length + data.myReviews.length;
-  const pipeTotal = PIPE.reduce((sum, k) => sum + (data.counts[k] ?? 0), 0) || 1;
+  const pipeTotal = PIPE.reduce((sum, k) => sum + (data.statusCounts[k] ?? 0), 0) || 1;
 
   if (!can('deal.view')) {
     return (
@@ -155,10 +158,10 @@ export function HqHome() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Stat label={t('home.openDeals')} value={data.totals.open} icon={<Briefcase className="size-4" />} tone="var(--accent)" to="/hq/deals" />
+        <Stat label={t('home.working')} value={data.totals.working} icon={<Briefcase className="size-4" />} tone="var(--accent)" to="/hq/deals" />
         <Stat label={t('home.waitingForYou')} value={data.awaiting.length} icon={<ShieldCheck className="size-4" />} tone="oklch(0.66 0.15 70)" to="/hq/approvals" delay={0.05} />
-        <Stat label={t('home.signedToClose')} value={data.totals.signed} icon={<CheckCircle2 className="size-4" />} tone="oklch(0.62 0.14 152)" to="/hq/deals?stage=signed" delay={0.1} />
-        <Stat label={t('home.onHold')} value={data.totals.onHold} icon={<PauseCircle className="size-4" />} tone="oklch(0.6 0.02 262)" to="/hq/deals?stage=on_hold" delay={0.15} />
+        <Stat label={t('home.newRegistrations')} value={data.totals.newRegistrations} icon={<Inbox className="size-4" />} tone={STATUS_HUE.new!} to="/hq/deals?status=new" delay={0.1} />
+        <Stat label={t('home.suspended')} value={data.totals.suspended} icon={<PauseCircle className="size-4" />} tone={STATUS_HUE.suspended!} to="/hq/deals?status=suspended" delay={0.15} />
       </div>
 
       {(data.supplies || data.shops) && <SupplyStrip data={data} />}
@@ -172,19 +175,19 @@ export function HqHome() {
         </div>
         <div className="flex h-3 overflow-hidden rounded-full bg-surface-3">
           {PIPE.map((k, i) =>
-            data.counts[k] ? (
-              <motion.div key={k} initial={{ width: 0 }} animate={{ width: `${((data.counts[k] ?? 0) / pipeTotal) * 100}%` }} transition={{ delay: 0.1 + i * 0.05, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }} style={{ background: STAGE_HUE[k] }} title={`${t(`stage.${k}`)}: ${data.counts[k]}`} />
+            data.statusCounts[k] ? (
+              <motion.div key={k} initial={{ width: 0 }} animate={{ width: `${((data.statusCounts[k] ?? 0) / pipeTotal) * 100}%` }} transition={{ delay: 0.1 + i * 0.05, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }} style={{ background: STATUS_HUE[k] }} title={`${t(`dealStatusShort.${k}`)}: ${data.statusCounts[k]}`} />
             ) : null,
           )}
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3 lg:grid-cols-5">
           {PIPE.map((k) => (
-            <Link key={k} to={`/hq/deals?stage=${k}`} className="rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2">
+            <Link key={k} to={`/hq/deals?status=${k}`} className="rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2">
               <span className="flex items-center gap-2 text-xs text-muted">
-                <span className="size-2 rounded-full" style={{ background: STAGE_HUE[k] }} />
-                {t(`stage.${k}`)}
+                <span className="size-2 shrink-0 rounded-full" style={{ background: STATUS_HUE[k] }} />
+                <span className="truncate">{t(`dealStatusShort.${k}`)}</span>
               </span>
-              <span className="mt-0.5 block text-lg font-semibold tabular">{data.counts[k] ?? 0}</span>
+              <span className="mt-0.5 block text-lg font-semibold tabular">{data.statusCounts[k] ?? 0}</span>
             </Link>
           ))}
         </div>
@@ -207,7 +210,7 @@ export function HqHome() {
         <Panel title={t('home.myActions')} icon={<CalendarClock />} count={data.myActions.length} action={<Link to="/hq/deals?mine=1" className="text-xs font-medium text-accent-text hover:underline">{t('common.viewAll')}</Link>}>
           {!data.myActions.length && <EmptyState className="m-2 border-0 py-8" title={t('home.noActions')} />}
           {data.myActions.map((d) => (
-            <Row key={d.id} to={`/hq/deals/${d.id}`} title={d.nextActionText ?? '—'} meta={`${d.name} · ${t(`stage.${d.stage}`)}`} right={<span className={cn(isPast(d.nextActionDue) && 'font-semibold text-danger')}>{due(d.nextActionDue)}</span>} alert={isPast(d.nextActionDue)} />
+            <Row key={d.id} to={`/hq/deals/${d.id}`} title={d.nextActionText ?? '—'} meta={`${d.name} · ${t(`dealStatusShort.${d.status}`)}`} right={<span className={cn(isPast(d.nextActionDue) && 'font-semibold text-danger')}>{due(d.nextActionDue)}</span>} alert={isPast(d.nextActionDue)} />
           ))}
         </Panel>
 

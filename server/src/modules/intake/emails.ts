@@ -1,40 +1,6 @@
 import { brandedEmail, button, factBox, para } from '../../lib/email-layout.js';
+import { BUSINESS_LABELS, SPACE_TYPE_LABELS, label } from '../../lib/labels.js';
 import { escapeHtml as e } from '../../lib/mailer.js';
-
-/** Italian names of the business categories and space answers, for emails (the web app has its own copies). */
-export const BUSINESS_LABEL_IT: Record<string, string> = {
-  pharmacy: 'Farmacia',
-  parapharmacy: 'Parafarmacia',
-  orthopedic_store: 'Ortopedia e sanitaria',
-  optical: 'Ottica',
-  hearing_care: 'Centro acustico',
-  nursing_clinic: 'Ambulatorio infermieristico',
-  medical_clinic: 'Ambulatorio medico',
-  specialist_practice: 'Studio medico specialistico',
-  multispecialty_center: 'Poliambulatorio',
-  healthcare_facility: 'Struttura sanitaria',
-  diagnostic_center: 'Centro diagnostico',
-  clinical_lab: 'Laboratorio di analisi cliniche',
-  rehab_center: 'Centro di riabilitazione e fisioterapia',
-  private_hospital: 'Casa di cura privata',
-  nursing_home: 'Casa di riposo',
-  rsa: 'RSA – Residenza sanitaria assistenziale',
-  dental_clinic: 'Studio dentistico',
-  wellness_center: 'Centro benessere',
-  caf: 'CAF – Centro di assistenza fiscale',
-  patronato: 'Patronato',
-  other_healthcare: 'Altra attività sanitaria',
-  other_retail: 'Altra attività commerciale',
-  pharmacy_point: 'Punto in farmacia',
-};
-const SPACE_TYPE_IT: Record<string, string> = {
-  booth: 'cabina dedicata',
-  private_room: 'stanza riservata',
-  exam_room: 'ambulatorio medico',
-  commercial_area: 'area commerciale dedicata',
-  multiple_rooms: 'più locali',
-  other: 'altro tipo di spazio',
-};
 
 export interface SpaceAnswer {
   availability?: string;
@@ -48,7 +14,7 @@ export interface SpaceAnswer {
 export function spaceSummaryIt(s: SpaceAnswer | undefined): string | null {
   if (!s?.availability) return null;
   if (s.availability === 'dedicated') {
-    const kind = s.type === 'other' && s.typeOther ? s.typeOther : s.type ? SPACE_TYPE_IT[s.type] : null;
+    const kind = s.type === 'other' && s.typeOther ? s.typeOther : (label(SPACE_TYPE_LABELS, s.type, 'it')?.toLowerCase() ?? null);
     const extra = [kind, s.areaM2 ? `${s.areaM2} m²` : null].filter(Boolean).join(', ');
     return `Sì, uno spazio dedicato${extra ? ` (${extra})` : ''}`;
   }
@@ -162,7 +128,8 @@ export function registrationTeamEmail(i: {
 }) {
   const subject = `Nuova registrazione: ${i.name} (${i.reference})`;
   const first = i.recipientName.split(' ')[0] || i.recipientName;
-  const type = i.businessType ? (i.businessTypeOther ? `${BUSINESS_LABEL_IT[i.businessType] ?? i.businessType}: ${i.businessTypeOther}` : BUSINESS_LABEL_IT[i.businessType]) : null;
+  const typeName = label(BUSINESS_LABELS, i.businessType, 'it');
+  const type = typeName && i.businessTypeOther ? `${typeName}: ${i.businessTypeOther}` : typeName;
   const where = [i.town, i.province ? `(${i.province})` : null].filter(Boolean).join(' ') || null;
   const rows: [string, string | null | undefined][] = [
     ['Azienda', i.name],

@@ -109,3 +109,16 @@ describe('registration form categories', () => {
     expect(LOCATION_TYPES).toBe(BUSINESS_TYPES);
   });
 });
+
+describe('negotiation statuses', () => {
+  it('has Miko’s twelve statuses, each in exactly one phase, and maps every stage to one', async () => {
+    const { DEAL_STATUSES, STAGES, STATUS_PHASES, statusForStage, laterStatus, completedStatusFor } = await import('./index.js');
+    expect(DEAL_STATUSES).toHaveLength(12);
+    expect(STATUS_PHASES.flatMap((p) => p.statuses).sort()).toEqual([...DEAL_STATUSES].sort());
+    for (const s of STAGES) expect(DEAL_STATUSES).toContain(statusForStage(s));
+    expect(statusForStage('closed_won', 'share_purchase')).toBe('acquisition_completed');
+    expect(completedStatusFor('franchise')).toBe('affiliation_completed');
+    expect(laterStatus('negotiation', 'financial_review')).toBe('financial_review');
+    expect(laterStatus('agreement_approved', 'financial_review')).toBe('agreement_approved');
+  });
+});

@@ -1,6 +1,6 @@
 import { aliasedTable, and, asc, desc, eq, gt, ilike, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { ACTIVE_STAGES, EXPIRY_WARNING_DAYS, HQ_ROLES, STAGES } from '@oto/shared';
+import { ACTIVE_STAGES, DEAL_STATUSES, EXPIRY_WARNING_DAYS, HQ_ROLES, STAGES, WORKING_STATUSES } from '@oto/shared';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import {
   approvals,
@@ -73,7 +73,7 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
     const [myActions, overdue, expiring, awaiting, stageCounts, duplicates, myReviews] = await Promise.all([
       canDeals
         ? db
-            .select({ id: deals.id, number: deals.number, name: deals.name, stage: deals.stage, nextActionText: deals.nextActionText, nextActionDue: deals.nextActionDue })
+            .select({ id: deals.id, number: deals.number, name: deals.name, stage: deals.stage, status: deals.status, nextActionText: deals.nextActionText, nextActionDue: deals.nextActionDue })
             .from(deals)
             .where(and(scope, or(eq(deals.nextActionOwnerId, actor.userId), and(isNull(deals.nextActionOwnerId), eq(deals.ownerId, actor.userId))), inArray(deals.stage, [...ACTIVE_STAGES, 'on_hold'])))
             .orderBy(asc(deals.nextActionDue))
@@ -81,7 +81,7 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
         : empty,
       canDeals
         ? db
-            .select({ id: deals.id, number: deals.number, name: deals.name, stage: deals.stage, nextActionText: deals.nextActionText, nextActionDue: deals.nextActionDue, ownerName: owner.name })
+            .select({ id: deals.id, number: deals.number, name: deals.name, stage: deals.stage, status: deals.status, nextActionText: deals.nextActionText, nextActionDue: deals.nextActionDue, ownerName: owner.name })
             .from(deals)
             .leftJoin(owner, eq(owner.id, deals.ownerId))
             .where(and(scope, lt(deals.nextActionDue, now), inArray(deals.stage, [...ACTIVE_STAGES])))
@@ -113,7 +113,7 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
         .orderBy(asc(approvals.createdAt))
         .limit(8),
       canDeals
-        ? db.select({ stage: deals.stage, n: sql<number>`count(*)::int` }).from(deals).where(scope).groupBy(deals.stage)
+        ? db.select({ stage: deals.stage, status: deals.status, n: sql<number>`count(*)::int` }).from(deals).where(scope).groupBy(deals.stage, deals.status)
         : empty,
       hasPermission(actor, 'deal.duplicate_review')
         ? db
@@ -164,7 +164,11 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
     const supplies = canApprove || canShip ? { toDecide: supToDecide, toShip: supToShip, issues: supIssues } : null;
     const shops = hasPermission(actor, 'location.view') ? Object.fromEntries(shopCounts.map((c) => [c.status, c.n])) : null;
     const counts = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<string, number>;
-    for (const row of stageCounts as { stage: string; n: number }[]) counts[row.stage] = row.n;
+    const statusCounts = Object.fromEntries(DEAL_STATUSES.map((s) => [s, 0])) as Record<string, number>;
+    for (const row of stageCounts as { stage: string; status: string; n: number }[]) {
+      counts[row.stage] = (counts[row.stage] ?? 0) + row.n;
+      statusCounts[row.status] = (statusCounts[row.status] ?? 0) + row.n;
+    }
     return {
       myActions,
       overdue,
@@ -173,11 +177,17 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
       duplicates,
       myReviews,
       counts,
+      statusCounts,
       totals: {
         open: ACTIVE_STAGES.reduce((s, k) => s + (counts[k] ?? 0), 0),
         onHold: counts.on_hold ?? 0,
         signed: counts.signed ?? 0,
         won: counts.closed_won ?? 0,
+        // Miko's view: negotiations under way, registrations nobody has looked at yet, and completed ones.
+        working: WORKING_STATUSES.reduce((s, k) => s + (statusCounts[k] ?? 0), 0),
+        newRegistrations: statusCounts.new ?? 0,
+        suspended: statusCounts.suspended ?? 0,
+        completed: (statusCounts.affiliation_completed ?? 0) + (statusCounts.acquisition_completed ?? 0),
       },
       isAdmin: hasGlobalPermission(actor, 'users.manage'),
       supplies,
@@ -189,16 +199,16 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
   r.get('/api/search', { schema: { querystring: z.object({ q: z.string().trim().min(2).max(100) }) } }, async (req) => {
     const actor = actorOf(req);
     const like = `%${req.query.q}%`;
-    const results: { type: string; id: string; title: string; subtitle: string; link: string; stage?: string; role?: string }[] = [];
+    const results: { type: string; id: string; title: string; subtitle: string; link: string; stage?: string; dealStatus?: string; role?: string }[] = [];
     if (hasPermission(actor, 'deal.view')) {
       const scope = dealScopeCondition(actor, 'deal.view');
       const dealRows = await db
-        .select({ id: deals.id, number: deals.number, name: deals.name, town: deals.town, stage: deals.stage })
+        .select({ id: deals.id, number: deals.number, name: deals.name, town: deals.town, stage: deals.stage, status: deals.status })
         .from(deals)
         .where(and(scope, or(ilike(deals.name, like), ilike(deals.number, like), ilike(deals.town, like), ilike(deals.vatNumber, like))))
         .orderBy(desc(deals.updatedAt))
         .limit(8);
-      dealRows.forEach((d) => results.push({ type: 'deal', id: d.id, title: d.name, subtitle: `${d.number} · ${d.town}`, stage: d.stage, link: `/hq/deals/${d.id}` }));
+      dealRows.forEach((d) => results.push({ type: 'deal', id: d.id, title: d.name, subtitle: d.town ? `${d.number} · ${d.town}` : d.number, stage: d.stage, dealStatus: d.status, link: `/hq/deals/${d.id}` }));
       const partyRows = await db
         .select({ id: dealParties.id, name: dealParties.name, role: dealParties.role, dealId: deals.id, dealName: deals.name, number: deals.number })
         .from(dealParties)

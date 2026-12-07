@@ -158,6 +158,11 @@ const DYNAMIC = {
   businessType: ENUMS.BUSINESS_TYPES,
   'centre.items': ['staff', 'hours', 'launch', 'stock'].flatMap((k) => [`${k}.title`, `${k}.body`]),
   dealModel: ENUMS.DEAL_MODELS,
+  // Miko's negotiation statuses and the phases that group them (shared/src/enums.ts).
+  dealStatus: ENUMS.DEAL_STATUSES,
+  dealStatusShort: ENUMS.DEAL_STATUSES,
+  statusPhase: ['registration', 'evaluation', 'mandate', 'financial', 'agreement', 'welcome', 'outside'],
+  spaceShort: ENUMS.INTAKE_SPACE,
   'deals.view': ['board', 'list'],
   diffField: ['kind', 'title', 'validUntil', 'acquisitionType', 'percentAcquired', 'agreedPrice', 'fixedConsideration', 'payableToSellers', 'debt', 'terms', 'sites', 'obligations', 'payments', 'payFigures'],
   'diligence.filter': ['all', 'offer', 'closing'],

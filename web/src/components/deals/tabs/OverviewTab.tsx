@@ -1,4 +1,4 @@
-import { BUSINESS_TYPES } from '@oto/shared';
+import { BUSINESS_TYPES, INTAKE_SPACE, INTAKE_SPACE_TYPES } from '@oto/shared';
 import { CalendarCheck, ListChecks, Save } from 'lucide-react';
 import { IntakeCard } from '../IntakeCard';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -37,6 +37,9 @@ export function OverviewTab({ data }: { data: DealDetail }) {
       nextActionText: d.nextActionText ?? '',
       nextActionDue: toDateTimeInput(d.nextActionDue),
       nextActionOwnerId: d.nextActionOwnerId ?? d.ownerId ?? '',
+      spaceAvailability: d.spaceAvailability ?? '',
+      spaceType: d.spaceType ?? '',
+      spaceAreaM2: d.spaceAreaM2 ? String(d.spaceAreaM2) : '',
     }),
     [d],
   );
@@ -85,6 +88,9 @@ export function OverviewTab({ data }: { data: DealDetail }) {
         nextActionText: v.nextActionText,
         nextActionDue: fromDateTimeInput(v.nextActionDue),
         nextActionOwnerId: v.nextActionOwnerId || null,
+        spaceAvailability: v.spaceAvailability || null,
+        spaceType: v.spaceAvailability === 'dedicated' ? v.spaceType || null : null,
+        spaceAreaM2: (v.spaceAvailability === 'dedicated' || v.spaceAvailability === 'entire') && Number(v.spaceAreaM2) > 0 ? Number(v.spaceAreaM2) : null,
       });
       // Send only what changed, so a save never overwrites someone else's edit to another field.
       const now = toBody(f);
@@ -110,7 +116,7 @@ export function OverviewTab({ data }: { data: DealDetail }) {
 
   return (
     <div className="grid gap-5">
-      {d.leadSource === 'Modulo clienti' && <IntakeCard dealId={d.id} />}
+      <IntakeCard dealId={d.id} />
       <Section
         title={t('deal.qualification')}
         description={t('deal.qualificationBody')}
@@ -160,6 +166,43 @@ export function OverviewTab({ data }: { data: DealDetail }) {
               </Select>
             )}
           </Field>
+          <Field label={t('deal.spaceAvailability')} error={errors.spaceAvailability}>
+            {(id) => (
+              <Select id={id} value={f.spaceAvailability} onChange={set('spaceAvailability')}>
+                <option value="">{t('common.notSet')}</option>
+                {INTAKE_SPACE.map((x) => (
+                  <option key={x} value={x}>
+                    {t(`spaceShort.${x}`)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          {f.spaceAvailability === 'dedicated' || f.spaceAvailability === 'entire' ? (
+            <div className="grid grid-cols-[1fr_120px] gap-3">
+              {f.spaceAvailability === 'dedicated' ? (
+                <Field label={t('form.f.spaceType')}>
+                  {(id) => (
+                    <Select id={id} value={f.spaceType} onChange={set('spaceType')}>
+                      <option value="">{t('common.notSet')}</option>
+                      {INTAKE_SPACE_TYPES.map((x) => (
+                        <option key={x} value={x}>
+                          {t(`form.spaceType.${x}`)}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              ) : (
+                <span />
+              )}
+              <Field label="m²" error={errors.spaceAreaM2}>
+                {(id) => <Input id={id} inputMode="numeric" value={f.spaceAreaM2} onChange={(e) => setF((p) => ({ ...p, spaceAreaM2: e.target.value.replace(/\D/g, '').slice(0, 6) }))} />}
+              </Field>
+            </div>
+          ) : (
+            <span className="hidden sm:block" />
+          )}
           <Field label={t('deals.leadSource')}>{(id) => <Input id={id} value={f.leadSource} onChange={set('leadSource')} />}</Field>
           <Field label={t('deals.referrer')}>{(id) => <Input id={id} value={f.referrer} onChange={set('referrer')} />}</Field>
           <Field label={t('deal.rationale')} className="sm:col-span-2">{(id) => <Textarea id={id} rows={4} value={f.rationale} onChange={set('rationale')} placeholder={t('deal.rationalePlaceholder')} />}</Field>

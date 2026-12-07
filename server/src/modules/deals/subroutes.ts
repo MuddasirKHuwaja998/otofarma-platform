@@ -9,6 +9,9 @@ import {
   PARTY_KINDS,
   PARTY_ROLES,
   USE_RIGHTS,
+  WORKING_STATUSES,
+  laterStatus,
+  type DealStatus,
 } from '@oto/shared';
 import { actorOf, idempotencyKey, typed, type App, type AppContext } from '../../context.js';
 import {
@@ -501,7 +504,9 @@ export function registerDealSubRoutes(app: App, ctx: AppContext) {
           await tx.insert(dealConditions).values(req.body.conditions.map((c) => ({ ...c, dueOn: c.dueOn ?? null, dealId: deal.id })));
         }
         await tx.update(offerVersions).set({ status: 'issued', issuedAt: new Date(), issuedBy: actor.userId, updatedAt: new Date() }).where(eq(offerVersions.id, req.body.offerVersionId));
-        const updated = await bumpDeal(tx, deal.id, actor.userId, { stage: 'signed', signedOn: req.body.signedOn });
+        // Signing moves Miko's status forward to "agreement approved" (never back).
+        const status = (WORKING_STATUSES as readonly string[]).includes(deal.status) ? laterStatus(deal.status as DealStatus, 'agreement_approved') : deal.status;
+        const updated = await bumpDeal(tx, deal.id, actor.userId, { stage: 'signed', signedOn: req.body.signedOn, ...(status !== deal.status ? { status, statusChangedAt: new Date() } : {}) });
         await logActivity(tx, deal.id, actor, 'stage_change', `Agreement signed on ${req.body.signedOn}`, { from: 'final_agreement', to: 'signed', conditions: req.body.conditions.length, msg: 'signed', params: { date: req.body.signedOn } });
         await audit(tx, actor, { action: 'deal.signed', entityType: 'deal', entityId: deal.id, dealId: deal.id, data: { offerVersionId: req.body.offerVersionId, signatories: req.body.signatories.length } });
         for (const c of req.body.conditions) {

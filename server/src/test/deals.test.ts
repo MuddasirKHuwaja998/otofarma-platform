@@ -68,6 +68,8 @@ async function dealAtOfferStage(name: string) {
   r = await marco.post(`/api/deals/${id}/advance`, { lockVersion: d.deal.lockVersion });
   expect(r.status).toBe(200);
   expect(r.body.stage).toBe('offer');
+  // Reaching the offer moves Miko's status forward to "financial agreement under evaluation".
+  expect(r.body.status).toBe('financial_review');
   return { id, siteIds: (await detail(marco, id)).sites.map((s: any) => s.id) as string[] };
 }
 
@@ -354,6 +356,7 @@ describe('recording the signing', () => {
     );
     expect(ok.status).toBe(200);
     expect(ok.body.stage).toBe('signed');
+    expect(ok.body.status).toBe('agreement_approved');
     view = await detail(marco, d.id);
     expect(view.conditions.length).toBe(1);
     expect(view.gates.unmet.map((u: any) => u.code)).toContain('conditions');

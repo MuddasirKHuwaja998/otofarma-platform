@@ -24,6 +24,7 @@ import { needsMfaEnrolment, registerAuthRoutes } from './auth/routes.js';
 import { resolveActor, SESSION_COOKIE } from './auth/session.js';
 import { AppError } from './lib/errors.js';
 import { registerAdminRoutes } from './modules/admin/routes.js';
+import { registerDealExport } from './modules/deals/export.js';
 import { registerDealRoutes } from './modules/deals/routes.js';
 import { registerOfferRoutes } from './modules/offers/routes.js';
 import { registerAvatarRoutes } from './modules/people/avatars.js';
@@ -152,6 +153,7 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
   registerAuthRoutes(app, ctx);
   registerAdminRoutes(app, ctx);
   registerDealRoutes(app, ctx);
+  registerDealExport(app, ctx);
   registerOfferRoutes(app, ctx);
   registerWorkspaceRoutes(app, ctx);
   registerAvatarRoutes(app, ctx);

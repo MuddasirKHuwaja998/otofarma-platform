@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { sql } from 'drizzle-orm';
-import { agreedPriceCents, type DealModel } from '@oto/shared';
+import { agreedPriceCents, statusForStage, type DealModel, type Stage } from '@oto/shared';
 import { DEMO_PASSWORD } from '../auth/routes.js';
 import { addDays, todayIn } from '../lib/platform.js';
 import { IntakeBody, createDealFromIntake, ensureDefaultIntakeLink } from '../modules/intake/routes.js';
@@ -263,6 +263,9 @@ export async function seedDemo(db: Db, timeZone: string) {
           number: `D-${today.slice(0, 4)}-${String(seq).padStart(4, '0')}`,
           createdBy: U.marco,
           updatedBy: U.marco,
+          // Miko's status follows the demo deal's stage, as it would for a real deal.
+          status: statusForStage((v.stage ?? 'prospect') as Stage, v.dealModel),
+          priorStatus: v.priorStage ? statusForStage(v.priorStage as Stage, v.dealModel) : null,
           ...v,
         })
         .returning();

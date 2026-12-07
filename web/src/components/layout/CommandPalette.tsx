@@ -16,6 +16,7 @@ interface SearchResult {
   title: string;
   subtitle: string;
   stage?: string;
+  dealStatus?: string;
   role?: string;
   link: string;
 }
@@ -72,7 +73,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                         <Icon />
                         <span className="grid min-w-0">
                           <span className="truncate font-medium">{r.title}</span>
-                          <span className="truncate text-xs text-muted">{[r.role ? t(`partyRole.${r.role}`) : null, r.type === 'supply' ? t(`supply.status.${r.subtitle}`) : r.subtitle, r.stage ? t(`stage.${r.stage}`) : null].filter(Boolean).join(' · ')}</span>
+                          <span className="truncate text-xs text-muted">{[r.role ? t(`partyRole.${r.role}`) : null, r.type === 'supply' ? t(`supply.status.${r.subtitle}`) : r.subtitle, r.dealStatus ? t(`dealStatusShort.${r.dealStatus}`) : r.stage ? t(`stage.${r.stage}`) : null].filter(Boolean).join(' · ')}</span>
                         </span>
                         <span className="ml-auto text-[11px] text-subtle">{t(`search.type.${r.type}`)}</span>
                       </Command.Item>

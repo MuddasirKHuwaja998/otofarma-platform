@@ -9,6 +9,11 @@ export interface Deal {
   dealModel: string | null;
   stage: string;
   priorStage: string | null;
+  /** Miko's negotiation status (the board column). */
+  status: string;
+  priorStatus: string | null;
+  statusChangedAt: string;
+  closedAt: string | null;
   ownerId: string | null;
   ownerName: string | null;
   brandId: string | null;
@@ -174,7 +179,9 @@ export interface DealDetail {
     | 'approveOffer'
     | 'issueOffer'
     | 'sign'
-    | 'close',
+    | 'close'
+    | 'changeStatus'
+    | 'complete',
     boolean
   >;
   roles: string[];

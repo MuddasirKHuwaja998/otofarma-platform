@@ -174,7 +174,7 @@ export const MenuTrigger = DropdownPrimitive.Trigger;
 export function MenuContent({ children, align = 'end', className }: { children: ReactNode; align?: 'start' | 'end' | 'center'; className?: string }) {
   return (
     <DropdownPrimitive.Portal>
-      <DropdownPrimitive.Content align={align} sideOffset={6} className={cn('z-50 min-w-[200px] rounded-xl border border-line bg-surface p-1.5 shadow-lg animate-pop', className)}>
+      <DropdownPrimitive.Content align={align} sideOffset={6} collisionPadding={12} className={cn('z-50 min-w-[200px] rounded-xl border border-line bg-surface p-1.5 shadow-lg animate-pop', className)}>
         {children}
       </DropdownPrimitive.Content>
     </DropdownPrimitive.Portal>
@@ -212,7 +212,7 @@ export const PopoverTrigger = PopoverPrimitive.Trigger;
 export function PopoverContent({ children, className, align = 'end' }: { children: ReactNode; className?: string; align?: 'start' | 'end' | 'center' }) {
   return (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content align={align} sideOffset={8} className={cn('z-50 rounded-2xl border border-line bg-surface shadow-lg outline-none animate-pop', className)}>
+      <PopoverPrimitive.Content align={align} sideOffset={8} collisionPadding={12} className={cn('z-50 rounded-2xl border border-line bg-surface shadow-lg outline-none animate-pop', className)}>
         {children}
       </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
