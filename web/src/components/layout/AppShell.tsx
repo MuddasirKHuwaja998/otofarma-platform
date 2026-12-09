@@ -3,6 +3,7 @@ import {
   Bell,
   Boxes,
   Ear,
+  Eye,
   SlidersHorizontal,
   UsersRound,
   Video,
@@ -93,6 +94,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
   const clinical = ([
     { to: '/hq/tele', label: t('nav.teleDesk'), icon: Video, permission: 'tele.manage', badge: home?.care?.teleWaiting, badgeTone: 'accent' },
     { to: '/hq/screenings', label: t('nav.screenings'), icon: Ear, permission: 'clinical.view' },
+    { to: '/hq/vision', label: t('nav.vision'), icon: Eye, permission: 'clinical.view' },
     { to: '/hq/clinical', label: t('nav.clinicalSettings'), icon: SlidersHorizontal, permission: 'clinical.manage' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   if (clinical.length) sections.push({ label: t('nav.clinicalArea'), items: clinical });
@@ -110,6 +112,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
         ...([
           { to: '/centre', label: t('centre.nav.home'), icon: Home, end: true },
           { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
+          { to: '/centre/vista', label: t('centre.nav.vision'), icon: Eye, permission: 'screening.run' },
           { to: '/centre/patients', label: t('centre.nav.patients'), icon: UsersRound, permission: 'patient.manage' },
           { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
           { to: '/centre/reservations', label: t('centre.nav.reservations'), icon: FilePenLine, permission: 'reservation.manage' },

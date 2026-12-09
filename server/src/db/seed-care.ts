@@ -17,6 +17,7 @@ import {
 import type { Tx } from './client.js';
 import { assignments, locations, patients, screeningProtocols, screenings, teleConsults, users } from './schema.js';
 import { seedReservationDemo } from './seed-reservations.js';
+import { seedVisionDemo } from './seed-vision.js';
 
 type Truth = Record<Ear, Record<AudioFrequency, number>>;
 
@@ -161,5 +162,7 @@ export async function seedFacilityDemo(
       await tx.update(patients).set({ teleConsentAt: at(-daysAgo - 1, 10) }).where(eq(patients.id, p.id));
     },
   });
+  // VISTATEST: vision screenings in trial mode.
+  await seedVisionDemo(tx, { shopId: shop!.id, anna, year, at });
   return { shopId: shop!.id, anna, valeria, federica };
 }

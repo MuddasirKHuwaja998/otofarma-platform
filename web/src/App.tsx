@@ -55,6 +55,14 @@ const TelePage = named(
   () => import("./pages/centre/CarePages"),
   "TelePage",
 );
+const VisionPage = named(
+  () => import("./pages/centre/VisionPages"),
+  "VisionPage",
+);
+const VisionHqPage = named(
+  () => import("./pages/hq/VisionHqPages"),
+  "VisionHqPage",
+);
 const ReservationsPage = named(
   () => import("./pages/centre/ReservationPages"),
   "ReservationsPage",
@@ -303,6 +311,8 @@ export function App() {
             <Route path="screenings" element={<ScreeningsMonitorPage />} />
             <Route path="screenings/:id" element={<ScreeningsMonitorPage />} />
             <Route path="clinical" element={<ClinicalSettingsPage />} />
+            <Route path="vision" element={<VisionHqPage />} />
+            <Route path="vision/:id" element={<VisionHqPage />} />
             <Route path="reservations" element={<ContractsPage />} />
             <Route path="reservations/:id" element={<ContractsPage />} />
             <Route path="*" element={<NotFound />} />
@@ -323,6 +333,8 @@ export function App() {
             <Route path="patients/:id" element={<PatientsPage />} />
             <Route path="tele" element={<TelePage />} />
             <Route path="tele/:id" element={<TelePage />} />
+            <Route path="vista" element={<VisionPage />} />
+            <Route path="vista/:id" element={<VisionPage />} />
             <Route path="reservations" element={<ReservationsPage />} />
             <Route path="reservations/:id" element={<ReservationsPage />} />
             <Route path="requests" element={<CentreRequestsPage />} />

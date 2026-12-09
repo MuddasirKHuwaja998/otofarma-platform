@@ -6,6 +6,7 @@ import {
   Banknote,
   CalendarClock,
   Ear,
+  Eye,
   Factory,
   FilePenLine,
   FileWarning,
@@ -149,10 +150,18 @@ export function FacilityHome() {
             </p>
           </div>
           {data.can.audiotest && !blocked && (
-            <Button variant="primary" size="lg" onClick={() => setStartOpen(true)} className="w-full sm:w-auto">
-              <Ear />
-              {t('audiotest.start')}
-            </Button>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <Button variant="secondary" size="lg" asChild className="w-full sm:w-auto">
+                <Link to="/centre/vista?new=1">
+                  <Eye />
+                  {t('vision.newShort')}
+                </Link>
+              </Button>
+              <Button variant="primary" size="lg" onClick={() => setStartOpen(true)} className="w-full sm:w-auto">
+                <Ear />
+                {t('audiotest.start')}
+              </Button>
+            </div>
           )}
         </div>
       </section>

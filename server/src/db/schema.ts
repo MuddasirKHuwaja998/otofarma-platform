@@ -1006,6 +1006,38 @@ export const screenings = pgTable(
   (t) => [index('screenings_location_idx').on(t.locationId, t.createdAt), index('screenings_patient_idx').on(t.patientId)],
 );
 
+/** VISTATEST: an indicative vision screening at a facility; every score is recomputed from the stored answers. */
+export const visionScreenings = pgTable(
+  'vision_screenings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    operatorId: uuid('operator_id').references(() => users.id),
+    /** Run before the clinical team approved VISTATEST for patient use. */
+    trial: boolean('trial').notNull(),
+    status: text('status').notNull().default('in_progress'),
+    /** Screen calibration, distance, correction worn and the conditions confirmed by the operator. */
+    setup: jsonb('setup').$type<Record<string, unknown>>(),
+    /** The answers of every test, as recorded. */
+    trials: jsonb('trials').$type<Record<string, unknown>>().notNull().default({}),
+    /** Scores recomputed from the answers. */
+    results: jsonb('results').$type<Record<string, unknown>>().notNull().default({}),
+    findings: jsonb('findings').$type<unknown[]>(),
+    outcome: text('outcome'),
+    startedAt: ts('started_at').notNull().defaultNow(),
+    completedAt: ts('completed_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('vision_screenings_location_idx').on(t.locationId, t.createdAt), index('vision_screenings_patient_idx').on(t.patientId)],
+);
+
 /** A teleaudiology consultation asked for by a facility and handled by the HQ desk. */
 export const teleConsults = pgTable(
   'tele_consults',

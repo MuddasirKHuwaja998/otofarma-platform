@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   Ear,
+  Eye,
   ExternalLink,
   FilePenLine,
   FileText,
@@ -25,12 +26,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { ReservationStatus } from '@oto/shared';
+import type { ReservationStatus, VisionOutcome } from '@oto/shared';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { fullName, PatientDialog, PatientInitials, RegisterPatient } from '@/components/care/patients';
 import { ReservationStatusBadge, ReserveCta, useStartReservation } from '@/components/care/reservations';
+import { VisionOutcomeBadge } from '@/components/vision/vision';
+import { useStartVision } from './VisionPages';
 import { OutcomeBadge, ScreeningResult, TeleStatusBadge } from '@/components/care/result';
 import { StartScreeningDialog, type AudiotestSetup } from '@/components/care/start';
 import { TeleCta, TeleRequestDialog } from '@/components/care/tele';
@@ -343,6 +346,7 @@ function PatientList() {
 }
 
 interface PatientFileData {
+  vision: { id: string; number: string; status: 'in_progress' | 'completed' | 'abandoned'; outcome: VisionOutcome | null; trial: boolean; startedAt: string; completedAt: string | null }[] | null;
   reservations: { id: string; number: string | null; status: ReservationStatus; totalCents: number; statusChangedAt: string }[] | null;
   patient: Patient;
   screenings: { id: string; number: string; status: string; outcome: Screening['outcome']; trial: boolean; mode: string; startedAt: string; completedAt: string | null; operatorName: string | null }[];
@@ -355,6 +359,7 @@ function PatientFile({ id }: { id: string }) {
   const [tele, setTele] = useState(false);
   const [edit, setEdit] = useState(false);
   const startRes = useStartReservation();
+  const startVision = useStartVision();
   const { data, isLoading } = useQuery({ queryKey: ['patient', id], queryFn: () => get<PatientFileData>(`/api/centre/patients/${id}`) });
   if (isLoading || !data) return <Skeleton className="h-[60vh] rounded-[var(--radius)]" />;
   const p = data.patient;
@@ -433,6 +438,37 @@ function PatientFile({ id }: { id: string }) {
               )}
             </div>
           </section>
+          {data.vision && (
+            <section className="card">
+              <header className="flex items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">
+                <Eye className="size-4 text-accent-text" />
+                <h2 className="flex-1 text-[15px] font-semibold">VISTATEST</h2>
+                <Button variant="ghost" size="sm" onClick={() => startVision.mutate(p.id)} loading={startVision.isPending}>
+                  <Plus />
+                  {data.vision.some((x) => x.status === 'in_progress') ? t('vision.resume') : t('vision.new')}
+                </Button>
+              </header>
+              <div className="grid gap-0.5 p-2">
+                {!data.vision.length ? (
+                  <p className="px-3 py-8 text-center text-sm text-muted">{t('vision.noneForPatient')}</p>
+                ) : (
+                  data.vision.map((x) => (
+                    <Link key={x.id} to={`/centre/vista/${x.id}`} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-3 text-muted">
+                        <Eye className="size-4" />
+                      </span>
+                      <span className="grid min-w-0 flex-1">
+                        <span className="truncate text-sm font-medium">{x.number}</span>
+                        <span className="truncate text-xs text-muted">{dateTime(x.completedAt ?? x.startedAt)}</span>
+                      </span>
+                      <VisionOutcomeBadge outcome={x.outcome} status={x.status} />
+                      <ChevronRight className="size-4 shrink-0 text-subtle" />
+                    </Link>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
           {data.reservations && (
             <section className="card">
               <header className="flex items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">

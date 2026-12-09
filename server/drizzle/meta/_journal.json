@@ -85,6 +85,13 @@
       "when": 1796655547963,
       "tag": "0011_reservations",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796806436714,
+      "tag": "0012_vision",
+      "breakpoints": true
     }
   ]
 }

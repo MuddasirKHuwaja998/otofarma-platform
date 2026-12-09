@@ -8,3 +8,4 @@ export * from './intake.js';
 export * from './supplies.js';
 export * from './audiotest.js';
 export * from './care.js';
+export * from './vision.js';

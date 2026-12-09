@@ -15,7 +15,7 @@ import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 export const uuid = z.string().uuid();
 
 /** Next value of a numbering sequence. */
-export async function nextSeq(tx: Tx, seq: 'patient_number_seq' | 'screening_number_seq' | 'tele_number_seq'): Promise<number> {
+export async function nextSeq(tx: Tx, seq: 'patient_number_seq' | 'screening_number_seq' | 'tele_number_seq' | 'vision_number_seq'): Promise<number> {
   const res = await tx.execute(sql`select nextval(${seq}) as n`);
   return Number((res.rows[0] as { n: string | number }).n);
 }
@@ -23,6 +23,7 @@ export async function nextSeq(tx: Tx, seq: 'patient_number_seq' | 'screening_num
 export const patientCode = (n: number) => `PZ-${String(n).padStart(6, '0')}`;
 export const screeningNumber = (n: number, year: string) => `AT-${year}-${String(n).padStart(5, '0')}`;
 export const teleNumber = (n: number, year: string) => `TA-${year}-${String(n).padStart(5, '0')}`;
+export const visionNumber = (n: number, year: string) => `VS-${year}-${String(n).padStart(5, '0')}`;
 
 /** A facility user must hold the permission in the shop they are working in. */
 export function requireCentre(actor: Actor, loc: { id: string; regionId: string | null }, permission: 'patient.manage' | 'screening.run' | 'tele.request' | 'reservation.manage') {

@@ -94,7 +94,7 @@ for (const m of enumsSrc.matchAll(/export const (\w+)\s*(?::[^=]+)?=\s*\[([^\]]*
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/supplies.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\] as const/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/intake.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 // Phase 2: AUDIOTEST and teleaudiology (shared/src/audiotest.ts, shared/src/care.ts).
-for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts', 'shared/src/vision.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 const gatesSrc = fs.readFileSync(path.join(ROOT, 'server/src/modules/deals/gates.ts'), 'utf8');
 
 // Activity and notification messages: codes the server writes (msg: 'code' / kind: 'code' with params).
@@ -221,6 +221,32 @@ const DYNAMIC = {
   'contracts.done': ['start_review', 'request_docs', 'approve', 'advance', 'cancel', 'payment'],
   'contracts.advance': ['payment_pending', 'in_production', 'ready_to_ship', 'shipped', 'ready_for_delivery', 'delivered'],
   'contracts.reason': ['blurry', 'cut', 'expired', 'wrong', 'unsigned'],
+  // VISTATEST (shared/src/vision.ts).
+  'vision.status': ENUMS.VISION_STATUSES,
+  'vision.outcome': ENUMS.VISION_OUTCOMES,
+  'vision.level': ['g', 'b', 'w'],
+  'vision.levelShort': ['g', 'b', 'w'],
+  'vision.duo': ENUMS.DUO_ANSWERS,
+  'vision.amslerIssue': ENUMS.AMSLER_ISSUES,
+  'vision.zone': ENUMS.AMSLER_ZONES,
+  'vision.ref': ['acuityDiff', 'near', 'astig', 'duo', 'amsler', 'color'],
+  'vision.kind': ['acuity', 'acuityDiff', 'near', 'astig', 'duo', 'amsler', 'contrast', 'color'],
+  'vision.eye': ['R', 'L', 'B'],
+  'vision.eyeLong': ['R', 'L'],
+  'vision.eyeOther': ['R', 'L'],
+  'vision.rel': ENUMS.RELIABILITY,
+  'vision.advice': ENUMS.FINDING_ADVICE,
+  'vision.who': ENUMS.FINDING_WHO,
+  'vision.check': ENUMS.VISION_CHECKS,
+  'vision.receipt.check': ENUMS.VISION_CHECKS,
+  'vision.receipt.section': ENUMS.VISION_TESTS,
+  'vision.method': ENUMS.VISION_TESTS,
+  'vision.correction': ENUMS.VISION_CORRECTIONS,
+  'vision.test': ENUMS.VISION_TESTS.flatMap((x) => [`${x}.short`, `${x}.title`, `${x}.body`]),
+  'vision.run.dir': ENUMS.OPTO_DIRS,
+  'vision.run.duoAnswer': ENUMS.DUO_ANSWERS,
+  'vision.run.amslerQ': ['1', '2', '3'],
+  'vision.colorAxis': ENUMS.COLOR_AXES,
   'tele.empty': ['open', 'done', 'all'],
   'tele.kind': ENUMS.TELE_KINDS,
   'tele.kindBody': ENUMS.TELE_KINDS,

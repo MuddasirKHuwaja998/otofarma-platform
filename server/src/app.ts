@@ -35,6 +35,7 @@ import { registerCatalogueRoutes } from './modules/supplies/catalogue.js';
 import { registerCentreRoutes } from './modules/supplies/centre.js';
 import { registerClinicalRoutes } from './modules/care/clinical.js';
 import { registerReservationRoutes } from './modules/reservations/routes.js';
+import { registerVisionRoutes } from './modules/care/vision.js';
 import { registerFacilityDashboard } from './modules/care/dashboard.js';
 import { registerPatientRoutes } from './modules/care/patients.js';
 import { registerScreeningRoutes } from './modules/care/screenings.js';
@@ -174,6 +175,7 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
   registerTeleRoutes(app, ctx);
   registerClinicalRoutes(app, ctx);
   registerReservationRoutes(app, ctx);
+  registerVisionRoutes(app, ctx);
   registerFacilityDashboard(app, ctx);
 
   // Serve the built web app with a single-page fallback.
