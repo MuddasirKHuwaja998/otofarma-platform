@@ -17,6 +17,8 @@ const LABEL = {
   warehouse: 'Warehouse',
   centre_manager: 'Centre manager',
   centre_staff: 'Centre staff',
+  hq_clinical: 'Clinical lead',
+  hq_contracts: 'Contracts office',
 };
 const LATER = new Set(['location.activate', 'reports.view', 'centre.team']);
 

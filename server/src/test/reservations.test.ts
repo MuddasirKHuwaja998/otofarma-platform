@@ -248,19 +248,43 @@ describe('hearing-aid reservations and the contracts office', () => {
     const paid = await federica.post(`/api/hq/reservations/${resId}/action`, { lockVersion: r.lockVersion, action: 'payment', financingStatus: 'approved', depositReceivedCents: 20000, paymentStatus: 'deposit' });
     expect(paid.body.reservation.payment).toMatchObject({ financingStatus: 'approved', depositReceivedCents: 20000, balanceCents: 150000, status: 'deposit' });
 
-    // The facility hands the hearing aids over.
+    // Head office cannot mark it delivered: handing it over is the facility's step.
+    expect(r.can.advance).toEqual([]);
+    expect((await federica.post(`/api/hq/reservations/${resId}/action`, { lockVersion: paid.body.reservation.lockVersion, action: 'advance', to: 'delivered' })).status).toBe(422);
+
+    // The facility hands the hearing aids over: the signed receipt comes first (head office's default).
     mine = (await anna.get(`/api/centre/reservations/${resId}`)).body.reservation;
-    expect(mine.can.confirmDelivery).toBe(true);
-    const done = await anna.post(`/api/centre/reservations/${resId}/delivered`, { lockVersion: mine.lockVersion });
-    expect(done.body.reservation).toMatchObject({ status: 'delivered', can: { cancel: false } });
+    expect(mine.can).toMatchObject({ confirmDelivery: true, deliveryDocs: true, receipt: true });
+    expect(mine.delivery).toMatchObject({ stage: 'ready', receiptRequired: true, documents: [] });
+    const noReceipt = await anna.post(`/api/centre/reservations/${resId}/delivered`, { lockVersion: mine.lockVersion });
+    expect(noReceipt.status).toBe(422);
+    expect(noReceipt.body.error.details[0].code).toBe('delivery_receipt');
+    const receipt = await anna.get(`/api/reservations/${resId}/delivery-receipt`);
+    expect(receipt.status).toBe(200);
+    expect(receipt.headers['content-type']).toBe('application/pdf');
+    expect(receipt.raw.subarray(0, 4).toString()).toBe('%PDF');
+    expect((await bruno.get(`/api/reservations/${resId}/delivery-receipt`)).status).toBe(404);
+    expect((await anna.upload(`/api/centre/reservations/${resId}/delivery-documents`, { name: 'r.jpg', content: JPG }, { width: '1500', height: '2000' })).status).toBe(201);
+    mine = (await anna.get(`/api/centre/reservations/${resId}`)).body.reservation;
+    expect(mine.delivery.documents).toHaveLength(1);
+    // The receipt is not mixed with the contract documents.
+    expect(mine.documents.some((d: { kind: string }) => d.kind === 'delivery')).toBe(false);
+    expect((await anna.post(`/api/centre/reservations/${resId}/delivered`, { lockVersion: mine.lockVersion, deliveredOn: '2099-01-01' })).status).toBe(400);
+    expect((await anna.post(`/api/centre/reservations/${resId}/delivered`, { lockVersion: mine.lockVersion, deliveredOn: '2000-01-01' })).status).toBe(400);
+    const done = await anna.post(`/api/centre/reservations/${resId}/delivered`, { lockVersion: mine.lockVersion, note: 'Consegnati con la custodia' });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body.reservation).toMatchObject({ status: 'delivered', can: { cancel: false, deleteDeliveryDocs: false }, delivery: { stage: 'delivered', confirmedByName: 'Anna Russo' } });
     expect(done.body.reservation.deliveredAt).toBeTruthy();
+    expect(done.body.reservation.delivery.deliveredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // The kept receipt cannot be removed after the delivery.
+    expect((await anna.del(`/api/centre/reservations/${resId}/delivery-documents/${mine.delivery.documents[0].id}`)).status).toBe(422);
     expect(done.body.reservation.events.map((e: { toStatus: string | null }) => e.toStatus).filter(Boolean)).toEqual(
       expect.arrayContaining(['draft', 'submitted', 'under_review', 'docs_required', 'approved', 'in_production', 'shipped', 'ready_for_delivery', 'delivered']),
     );
 
     const dash = (await anna.get('/api/centre/dashboard')).body;
     expect(dash.can.reservations).toBe(true);
-    expect(dash.stats).toMatchObject({ reservations: 1, delivered: 1 });
+    expect(dash.stats).toMatchObject({ reservations: 1, delivered: 1, sold: 2, deliveredDevices: 2, awaitingDevices: 0 });
   });
 
   it('deletes drafts never sent, cancels with a reason and lets head office choose the required documents', async () => {
@@ -277,7 +301,7 @@ describe('hearing-aid reservations and the contracts office', () => {
     // Required documents: only head office changes them; "other" is never required.
     expect((await anna.put('/api/reservations/settings', { requiredDocs: ['contract'] })).status).toBe(403);
     const s = await federica.put('/api/reservations/settings', { requiredDocs: ['contract', 'id_front', 'ear_right', 'other'] });
-    expect(s.body.requiredDocs).toEqual(['contract', 'id_front', 'ear_right']);
+    expect(s.body).toEqual({ requiredDocs: ['contract', 'id_front', 'ear_right'], deliveryReceiptRequired: true });
     const fresh = (await anna.post('/api/centre/reservations', { patientId })).body.reservation;
     expect(fresh.requiredDocs).toEqual(['contract', 'id_front', 'ear_right']);
     await federica.put('/api/reservations/settings', { requiredDocs: ['contract', 'id_front', 'id_back', 'tax_front', 'tax_back', 'consent'] });
@@ -287,10 +311,11 @@ describe('hearing-aid reservations and the contracts office', () => {
     const demoAnna = await login(t.app, 'anna');
     const demoFederica = await login(t.app, 'federica');
     const mine = (await demoAnna.get('/api/centre/reservations')).body;
-    expect(mine.items.map((x: { status: string }) => x.status).sort()).toEqual(['delivered', 'docs_required', 'draft', 'ready_for_delivery', 'submitted']);
-    expect(mine.counts).toMatchObject({ action: 2, review: 1, progress: 1, done: 1, all: 5 });
+    // Today's work at every stage, plus a year of past sales for the register and the charts.
+    expect(new Set(mine.items.map((x: { status: string }) => x.status))).toEqual(new Set(['delivered', 'docs_required', 'draft', 'ready_for_delivery', 'submitted', 'in_production', 'shipped', 'payment_pending', 'cancelled']));
+    expect(mine.counts).toMatchObject({ action: 2, review: 1, progress: 4, done: 14, all: 21 });
     const desk = (await demoFederica.get('/api/hq/reservations?status=all')).body.items.filter((x: { location: { name: string } }) => x.location.name === 'Farmacia San Gennaro');
-    expect(desk).toHaveLength(4); // drafts stay with the facility
+    expect(desk).toHaveLength(20); // drafts stay with the facility
     const one = (await demoFederica.get(`/api/hq/reservations/${desk.find((x: { status: string }) => x.status === 'submitted').id}`)).body.reservation;
     expect(one.checks).toEqual([]);
     const png = await demoFederica.get(one.documents.find((d: { kind: string }) => d.kind === 'id_front').url);

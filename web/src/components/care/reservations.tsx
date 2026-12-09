@@ -24,7 +24,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import type { ReservationDoc, ReservationStatus } from '@oto/shared';
+import type { DeliveryStage, ReservationDoc, ReservationStatus } from '@oto/shared';
 import { Badge, type Tone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/overlay';
@@ -55,12 +55,14 @@ export interface ReservationLine {
   vatIncluded: boolean | null;
   vatRate: number | null;
   unitCents: number;
+  serialRight: string | null;
+  serialLeft: string | null;
   imageUrl: string | null;
 }
 
 export interface ReservationDocument {
   id: string;
-  kind: ReservationDoc;
+  kind: ReservationDoc | 'delivery';
   page: number;
   filename: string;
   mime: string;
@@ -144,7 +146,16 @@ export interface Reservation {
   requirements: string | null;
   notes: string | null;
   requestMessage: string | null;
-  shipping: { carrier: string | null; tracking: string | null; expectedDeliveryOn: string | null };
+  shipping: { carrier: string | null; tracking: string | null; expectedDeliveryOn: string | null; shippedAt: string | null };
+  delivery: {
+    stage: DeliveryStage | null;
+    productionStartedAt: string | null;
+    deliveredOn: string | null;
+    confirmedByName: string | null;
+    delayed: boolean;
+    receiptRequired: boolean;
+    documents: ReservationDocument[];
+  };
   cancelReason: string | null;
   createdByName: string | null;
   submittedByName: string | null;
@@ -165,6 +176,10 @@ export interface Reservation {
     cancel: boolean;
     deleteDraft: boolean;
     confirmDelivery: boolean;
+    deliveryDocs: boolean;
+    deleteDeliveryDocs: boolean;
+    receipt: boolean;
+    deliveryDetails: boolean;
     review: boolean;
     advance: ReservationStatus[];
     hqCancel: boolean;
@@ -229,7 +244,8 @@ export function StatusTracker({ r }: { r: Pick<Reservation, 'status' | 'events'>
   const { t } = useTranslation();
   if (r.status === 'cancelled' || r.status === 'draft') return null;
   const current = TRACK.findIndex((s) => s.covers.includes(r.status));
-  const reachedAt = (s: (typeof TRACK)[number]) => [...r.events].reverse().find((e) => e.toStatus && s.covers.includes(e.toStatus as ReservationStatus))?.createdAt;
+  // When the order first reached each step (as the delivery card shows it).
+  const reachedAt = (s: (typeof TRACK)[number]) => r.events.find((e) => e.toStatus && s.covers.includes(e.toStatus as ReservationStatus))?.createdAt;
   return (
     <ol className="scroll-thin -mx-1 flex gap-1 overflow-x-auto px-1 pb-1" aria-label={t('res.trackerLabel')}>
       {TRACK.map((s, i) => {
@@ -451,7 +467,7 @@ export function DocViewer({ d, onClose, actions }: { d: ReservationDocument | nu
       open={!!d}
       onOpenChange={(o) => !o && onClose()}
       size="xl"
-      title={d ? `${t(`res.docKind.${d.kind}`)}${d.page > 1 || ['contract', 'consent', 'other'].includes(d.kind) ? ` · ${t('res.doc.page', { n: d.page })}` : ''}` : ''}
+      title={d ? `${t(`res.docKind.${d.kind}`)}${d.page > 1 || ['contract', 'consent', 'other', 'delivery'].includes(d.kind) ? ` · ${t('res.doc.page', { n: d.page })}` : ''}` : ''}
       description={d ? `${d.uploadedByName ?? ''} · ${dateTime(d.createdAt)}${d.width ? ` · ${d.width}×${d.height}` : ''} · ${bytes(d.sizeBytes)}` : undefined}
       footer={
         d && (
@@ -553,7 +569,7 @@ export function DocumentGrid({ docs, required, actions, extra }: { docs: Reserva
 // ---------------------------------------------------------------------------
 // History
 
-const EVENT_ICON: Record<string, LucideIcon> = { created: FileText, submitted: Send, resubmitted: Send, cancelled: Ban, docs_required: FileWarning, discount: CheckCircle2, payment: CheckCircle2, status: ChevronRight };
+const EVENT_ICON: Record<string, LucideIcon> = { created: FileText, submitted: Send, resubmitted: Send, cancelled: Ban, docs_required: FileWarning, discount: CheckCircle2, payment: CheckCircle2, status: ChevronRight, details: Truck };
 
 export function EventTimeline({ events }: { events: ReservationEvent[] }) {
   const { t } = useTranslation();
@@ -568,6 +584,18 @@ export function EventTimeline({ events }: { events: ReservationEvent[] }) {
               ? t('res.event.discount', { amount: money(Number(e.data?.cents ?? 0)) })
               : t(`res.event.${e.kind}`, { defaultValue: e.kind });
         const shipped = e.toStatus === 'shipped' && e.data?.carrier ? `${String(e.data.carrier)}${e.data.tracking ? ` · ${String(e.data.tracking)}` : ''}` : null;
+        const detail =
+          e.kind === 'details'
+            ? [
+                e.data?.expectedDeliveryOn ? t('res.event.detailsDate', { date: date(String(e.data.expectedDeliveryOn)) }) : null,
+                e.data?.serials ? t('res.event.detailsSerials', { count: Number(e.data.serials) }) : null,
+                e.data?.carrier || e.data?.tracking ? [e.data?.carrier, e.data?.tracking].filter(Boolean).map(String).join(' · ') : null,
+              ]
+                .filter(Boolean)
+                .join(' · ') || null
+            : e.toStatus === 'delivered' && e.data?.deliveredOn
+              ? t('res.event.deliveredOn', { date: date(String(e.data.deliveredOn)) })
+              : null;
         return (
           <li key={e.id} className="relative flex gap-3">
             <span className="z-[1] grid size-7 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted">
@@ -575,7 +603,7 @@ export function EventTimeline({ events }: { events: ReservationEvent[] }) {
             </span>
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 pt-0.5">
               <p className="text-[13.5px] font-medium leading-snug">{label}</p>
-              {(e.body || shipped) && <p className="whitespace-pre-line break-words text-[13px] text-muted">{e.body ?? shipped}</p>}
+              {(e.body || shipped || detail) && <p className="whitespace-pre-line break-words text-[13px] text-muted">{[e.body ?? shipped, detail].filter(Boolean).join('\n')}</p>}
               <p className="text-xs text-subtle">
                 {e.actorName ?? '—'} · {dateTime(e.createdAt)}
               </p>
@@ -707,5 +735,106 @@ export function ReserveCta({ patientId, screeningId, open }: { patientId: string
       </span>
       <ChevronRight className="size-5 shrink-0 transition-transform group-hover:translate-x-0.5" />
     </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Delivery (module 05)
+
+/** The hearing aids one by one, with the ear and the serial number (a binaural kit is two devices). */
+export function SerialList({ lines }: { lines: ReservationLine[] }) {
+  const { t } = useTranslation();
+  const devices = lines
+    .filter((l) => l.kind === 'hearing_aid')
+    .flatMap((l) => (l.side === 'both' ? (['right', 'left'] as const) : [l.side]).map((ear) => ({ key: `${l.id}-${ear}`, ear, name: l.model ?? l.name, serial: ear === 'right' ? l.serialRight : ear === 'left' ? l.serialLeft : null })));
+  if (!devices.length) return null;
+  return (
+    <ul className="grid gap-1.5">
+      {devices.map((d) => (
+        <li key={d.key} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
+          {d.ear && <SideTag side={d.ear} />}
+          <span className="min-w-0 truncate">{d.name}</span>
+          <span className={cn('ml-auto font-mono text-[12.5px]', d.serial ? '' : 'font-sans text-subtle')}>{d.serial ?? t('delivery.serialLater')}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Where the order is: carrier, dates and serial numbers, as head office records them. */
+export function DeliveryFacts({ r }: { r: Reservation }) {
+  const { t } = useTranslation();
+  const rows: [string, ReactNode][] = [];
+  if (r.delivery.productionStartedAt) rows.push([t('delivery.step.production'), date(r.delivery.productionStartedAt)]);
+  if (r.shipping.shippedAt) rows.push([t('delivery.step.shipped'), date(r.shipping.shippedAt)]);
+  if (r.shipping.carrier) rows.push([t('res.carrier'), r.shipping.carrier]);
+  if (r.shipping.tracking) rows.push([t('res.tracking'), <span key="tr" className="font-mono text-[13px]">{r.shipping.tracking}</span>]);
+  if (r.delivery.deliveredOn)
+    rows.push([
+      t('delivery.step.delivered'),
+      <span key="dl">
+        {date(r.delivery.deliveredOn)}
+        {r.delivery.confirmedByName && <span className="text-muted"> · {r.delivery.confirmedByName}</span>}
+      </span>,
+    ]);
+  else if (r.shipping.expectedDeliveryOn)
+    rows.push([
+      t('res.expected'),
+      <span key="ex" className={cn('inline-flex flex-wrap items-center gap-1.5', r.delivery.delayed && 'font-semibold text-danger')}>
+        {date(r.shipping.expectedDeliveryOn)}
+        {r.delivery.delayed && (
+          <Badge tone="danger" className="gap-1">
+            <AlertTriangle className="size-3" />
+            {t('delivery.late')}
+          </Badge>
+        )}
+      </span>,
+    ]);
+  return (
+    <div className="grid gap-3">
+      {rows.length > 0 ? (
+        <dl className="grid gap-2 text-sm">
+          {rows.map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[112px_minmax(0,1fr)] gap-3">
+              <dt className="text-muted">{k}</dt>
+              <dd className="min-w-0 break-words">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-sm text-muted">{t('delivery.noDetails')}</p>
+      )}
+      <div className="grid gap-1.5 border-t border-line pt-3">
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-subtle">{t('delivery.serials')}</p>
+        <SerialList lines={r.lines} />
+      </div>
+    </div>
+  );
+}
+
+/** The receipt the patient signs, as a PDF in the reader's language. */
+export function receiptUrl(id: string, lang: string, download = false) {
+  return `/api/reservations/${id}/delivery-receipt?lang=${lang.startsWith('en') ? 'en' : 'it'}${download ? '&download=1' : ''}`;
+}
+
+/** The signed delivery receipt, read-only (head office). */
+export function ReceiptDocs({ docs }: { docs: ReservationDocument[] }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState<ReservationDocument | null>(null);
+  if (!docs.length) return <p className="text-sm text-muted">{t('delivery.receipt.none')}</p>;
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        {docs.map((d) => (
+          <div key={d.id} className="grid gap-1">
+            <DocThumb d={d} onOpen={() => setOpen(d)} />
+            <span className="text-[12px] text-muted">
+              {t('res.doc.page', { n: d.page })} · {d.uploadedByName ?? '—'}
+            </span>
+          </div>
+        ))}
+      </div>
+      <DocViewer d={open} onClose={() => setOpen(null)} />
+    </>
   );
 }

@@ -72,8 +72,10 @@ export function registerFacilityDashboard(app: App, ctx: AppContext) {
         readyForDelivery: rc?.readyForDelivery ?? null,
         awaitingDelivery: rc?.awaitingDelivery ?? null,
         delivered: rc?.delivered ?? null,
-        // Later steps: sales and commissions.
-        sold: null,
+        sold: rc?.soldDevices ?? null,
+        awaitingDevices: rc?.awaitingDevices ?? null,
+        deliveredDevices: rc?.deliveredDevices ?? null,
+        // Step 4: commissions.
         commissionsAccrued: null,
         commissionsAwaiting: null,
         commissionsPaid: null,

@@ -71,6 +71,22 @@ const ContractsPage = named(
   () => import("./pages/hq/ContractsPages"),
   "ContractsPage",
 );
+const SalesPage = named(
+  () => import("./pages/centre/SalesPages"),
+  "SalesPage",
+);
+const DeliveriesPage = named(
+  () => import("./pages/centre/SalesPages"),
+  "DeliveriesPage",
+);
+const SalesHqPage = named(
+  () => import("./pages/hq/SalesHqPages"),
+  "SalesHqPage",
+);
+const DeliveriesHqPage = named(
+  () => import("./pages/hq/SalesHqPages"),
+  "DeliveriesHqPage",
+);
 const AudiotestRun = named(
   () => import("./pages/centre/AudiotestRun"),
   "AudiotestRun",
@@ -315,6 +331,8 @@ export function App() {
             <Route path="vision/:id" element={<VisionHqPage />} />
             <Route path="reservations" element={<ContractsPage />} />
             <Route path="reservations/:id" element={<ContractsPage />} />
+            <Route path="sales" element={<SalesHqPage />} />
+            <Route path="deliveries" element={<DeliveriesHqPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route
@@ -337,6 +355,8 @@ export function App() {
             <Route path="vista/:id" element={<VisionPage />} />
             <Route path="reservations" element={<ReservationsPage />} />
             <Route path="reservations/:id" element={<ReservationsPage />} />
+            <Route path="sales" element={<SalesPage />} />
+            <Route path="deliveries" element={<DeliveriesPage />} />
             <Route path="requests" element={<CentreRequestsPage />} />
             <Route path="requests/:id" element={<CentreRequestsPage />} />
             <Route path="stock" element={<CentreStockPage />} />

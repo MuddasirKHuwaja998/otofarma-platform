@@ -188,7 +188,7 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
       care = { teleWaiting: tc?.waiting ?? 0, teleScheduled: tc?.scheduled ?? 0, teleInProgress: tc?.inProgress ?? 0, screeningsMonth: sc?.n ?? 0, referMonth: sc?.refer ?? 0 };
     }
     // Head-office contracts office: reservations to verify and orders on their way.
-    let contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number } | null = null;
+    let contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number; delayed: number } | null = null;
     if (hasPermission(actor, 'reservation.review')) {
       const [row] = await db
         .select({
@@ -196,11 +196,13 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
           docsRequired: sql<number>`count(*) filter (where ${reservations.status} = 'docs_required')::int`,
           inProgress: sql<number>`count(*) filter (where ${reservations.status} in ('approved','payment_pending','in_production','ready_to_ship','shipped','ready_for_delivery'))::int`,
           readyToShip: sql<number>`count(*) filter (where ${reservations.status} = 'ready_to_ship')::int`,
+          // Still on the way after the expected date (module 05).
+          delayed: sql<number>`count(*) filter (where ${reservations.status} in ('approved','payment_pending','in_production','ready_to_ship','shipped') and ${reservations.expectedDeliveryOn} < ${todayIn(config.TIME_ZONE)})::int`,
         })
         .from(reservations)
         .innerJoin(locations, eq(locations.id, reservations.locationId))
         .where(locationScopeCondition(actor, 'reservation.review', locations));
-      contracts = row ?? { toReview: 0, docsRequired: 0, inProgress: 0, readyToShip: 0 };
+      contracts = row ?? { toReview: 0, docsRequired: 0, inProgress: 0, readyToShip: 0, delayed: 0 };
     }
     const shops = hasPermission(actor, 'location.view') ? Object.fromEntries(shopCounts.map((c) => [c.status, c.n])) : null;
     const counts = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<string, number>;

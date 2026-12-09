@@ -2,8 +2,8 @@
  * Human names for the codes the server writes into emails and exports. The web app has its own translations;
  * these copies exist because a spreadsheet or an email is read outside the app.
  */
-type Lang = 'it' | 'en';
-type Labels = Record<string, { it: string; en: string }>;
+export type Lang = 'it' | 'en';
+export type Labels = Record<string, { it: string; en: string }>;
 
 export const STATUS_LABELS: Labels = {
   new: { it: 'Nuova registrazione ricevuta', en: 'New registration received' },

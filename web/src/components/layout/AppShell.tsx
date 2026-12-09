@@ -16,12 +16,14 @@ import {
   Home,
   Inbox,
   LayoutGrid,
+  PackageCheck,
   LogOut,
   Menu as MenuIcon,
   Monitor,
   Moon,
   Search,
   Settings,
+  ShoppingBag,
   Store,
   Sun,
   Tags,
@@ -62,7 +64,7 @@ interface HomeSummary {
   awaiting: unknown[];
   supplies: { toDecide: number; toShip: number; issues: number } | null;
   care?: { teleWaiting: number } | null;
-  contracts?: { toReview: number } | null;
+  contracts?: { toReview: number; delayed?: number } | null;
 }
 
 interface NavSection {
@@ -98,9 +100,11 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
     { to: '/hq/clinical', label: t('nav.clinicalSettings'), icon: SlidersHorizontal, permission: 'clinical.manage' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   if (clinical.length) sections.push({ label: t('nav.clinicalArea'), items: clinical });
-  const contracts = ([{ to: '/hq/reservations', label: t('nav.contracts'), icon: FilePenLine, permission: 'reservation.review', badge: home?.contracts?.toReview, badgeTone: 'accent' }] satisfies NavItem[] as NavItem[]).filter((i) =>
-    can(i.permission),
-  );
+  const contracts = ([
+    { to: '/hq/reservations', label: t('nav.contracts'), icon: FilePenLine, permission: 'reservation.review', badge: home?.contracts?.toReview, badgeTone: 'accent' },
+    { to: '/hq/sales', label: t('nav.sales'), icon: ShoppingBag, permission: 'reservation.review' },
+    { to: '/hq/deliveries', label: t('nav.deliveries'), icon: PackageCheck, permission: 'reservation.review', badge: home?.contracts?.delayed, badgeTone: 'danger' },
+  ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   if (contracts.length) sections.push({ label: t('nav.contractsArea'), items: contracts });
   // Facility staff: their patient work first, then materials for their own shop (navigation by role).
   if (!s?.panels?.hq) {
@@ -116,6 +120,8 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
           { to: '/centre/patients', label: t('centre.nav.patients'), icon: UsersRound, permission: 'patient.manage' },
           { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
           { to: '/centre/reservations', label: t('centre.nav.reservations'), icon: FilePenLine, permission: 'reservation.manage' },
+          { to: '/centre/sales', label: t('centre.nav.sales'), icon: ShoppingBag, permission: 'reservation.manage' },
+          { to: '/centre/deliveries', label: t('centre.nav.deliveries'), icon: PackageCheck, permission: 'reservation.manage' },
         ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
       );
       sections.push({

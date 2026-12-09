@@ -1,9 +1,12 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   DEFAULT_REQUIRED_DOCS,
+  DELIVERY_DOC,
   RESERVATION_DOCS,
   RESERVATION_NEXT,
+  deliveryStage,
   grossCents,
+  isDeliveryDelayed,
   isValidCodiceFiscale,
   type ReservationDoc,
   type ReservationStatus,
@@ -12,6 +15,7 @@ import type { Tx } from '../../db/client.js';
 import { appSettings, items, locations, patients, reservationDocuments, reservationEvents, reservationLines, reservations, screenings } from '../../db/schema.js';
 import { canOnLocation, type Actor } from '../../lib/access.js';
 import { badRequest } from '../../lib/errors.js';
+import { todayIn } from '../../lib/platform.js';
 import { userNames } from '../care/common.js';
 import { itemImageUrls } from '../supplies/service.js';
 
@@ -39,6 +43,29 @@ export async function setRequiredDocs(tx: Tx, list: ReservationDoc[], userId: st
   return value;
 }
 
+const DELIVERY_KEY = 'reservations.delivery';
+
+/** Whether the facility must upload the signed delivery receipt before confirming a delivery (on unless head office turns it off). */
+export async function deliveryReceiptRequired(tx: Tx): Promise<boolean> {
+  const [row] = await tx.select().from(appSettings).where(eq(appSettings.key, DELIVERY_KEY));
+  const v = row?.value as { receiptRequired?: unknown } | undefined;
+  return typeof v?.receiptRequired === 'boolean' ? v.receiptRequired : true;
+}
+
+export async function setDeliveryReceiptRequired(tx: Tx, receiptRequired: boolean, userId: string) {
+  const value = { receiptRequired };
+  await tx
+    .insert(appSettings)
+    .values({ key: DELIVERY_KEY, value, updatedBy: userId })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedBy: userId, updatedAt: new Date() } });
+  return receiptRequired;
+}
+
+/** Statuses in which head office keeps the delivery details (serial numbers, carrier, expected date). */
+export const DELIVERY_DETAIL_STATUSES: readonly ReservationStatus[] = ['approved', 'payment_pending', 'in_production', 'ready_to_ship', 'shipped', 'ready_for_delivery', 'delivered'];
+/** Statuses in which the delivery receipt can be printed. */
+export const RECEIPT_STATUSES: readonly ReservationStatus[] = ['shipped', 'ready_for_delivery', 'delivered'];
+
 /** Patient details a contract needs (email is optional). */
 export const CONTRACT_PATIENT_FIELDS = ['firstName', 'lastName', 'birthDate', 'birthPlace', 'taxCode', 'addressLine', 'streetNumber', 'town', 'province', 'postcode', 'phone'] as const;
 
@@ -64,10 +91,11 @@ export function reservationChecks(r: Reservation, p: PatientRow, lines: Line[], 
     if (!r.installmentCents) out.push({ code: 'payment', field: 'installmentCents' });
   }
   if (r.depositReceivedCents > r.totalCents) out.push({ code: 'payment_invalid', field: 'deposit' });
+  const contractDocs = docs.filter((d) => d.kind !== DELIVERY_DOC);
   for (const kind of required) {
-    if (!docs.some((d) => d.kind === kind && d.reviewStatus !== 'rejected')) out.push({ code: 'doc', field: kind });
+    if (!contractDocs.some((d) => d.kind === kind && d.reviewStatus !== 'rejected')) out.push({ code: 'doc', field: kind });
   }
-  for (const d of docs) if (d.reviewStatus === 'rejected') out.push({ code: 'doc_rejected', field: d.kind });
+  for (const d of contractDocs) if (d.reviewStatus === 'rejected') out.push({ code: 'doc_rejected', field: d.kind });
   return out;
 }
 
@@ -158,8 +186,8 @@ export function canReview(actor: Actor, loc: { id: string; regionId: string | nu
 }
 
 /** The full reservation as the facility and head office see it. */
-export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts: { hq: boolean }) {
-  const [[p], [loc], lines, docs, events, required, sc] = await Promise.all([
+export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts: { hq: boolean; timeZone: string }) {
+  const [[p], [loc], lines, allDocs, events, required, sc, receiptRequired] = await Promise.all([
     tx.select().from(patients).where(eq(patients.id, r.patientId)),
     tx.select({ id: locations.id, code: locations.code, name: locations.name, town: locations.town, province: locations.province, phone: locations.phone, email: locations.email, regionId: locations.regionId }).from(locations).where(eq(locations.id, r.locationId)),
     tx.select().from(reservationLines).where(eq(reservationLines.reservationId, r.id)).orderBy(asc(reservationLines.sort)),
@@ -167,15 +195,36 @@ export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts
     tx.select().from(reservationEvents).where(eq(reservationEvents.reservationId, r.id)).orderBy(asc(reservationEvents.createdAt)),
     requiredDocs(tx),
     r.screeningId ? tx.select({ id: screenings.id, number: screenings.number, outcome: screenings.outcome, completedAt: screenings.completedAt }).from(screenings).where(eq(screenings.id, r.screeningId)) : Promise.resolve([]),
+    deliveryReceiptRequired(tx),
   ]);
+  const docs = allDocs.filter((d) => d.kind !== DELIVERY_DOC);
+  const receiptDocs = allDocs.filter((d) => d.kind === DELIVERY_DOC);
   const itemIds = [...new Set(lines.map((l) => l.itemId).filter((x): x is string => !!x))];
   const images = itemIds.length ? await itemImageUrls(tx, await tx.select({ id: items.id, imagePath: items.imagePath }).from(items).where(inArray(items.id, itemIds))) : new Map<string, string>();
-  const names = await userNames(tx, [r.createdBy, r.submittedBy, r.discountBy, r.approvedBy, ...docs.flatMap((d) => [d.uploadedBy, d.reviewedBy]), ...events.map((e) => e.actorId)]);
+  const names = await userNames(tx, [r.createdBy, r.submittedBy, r.discountBy, r.approvedBy, r.deliveryConfirmedBy, ...allDocs.flatMap((d) => [d.uploadedBy, d.reviewedBy]), ...events.map((e) => e.actorId)]);
   const editable = r.status === 'draft' || r.status === 'docs_required';
   const checks = p ? reservationChecks(r, p, lines, docs, required) : [];
   const facility = loc ? canOnLocation(actor, loc, 'reservation.manage') : false;
   const review = loc ? canReview(actor, loc) : false;
   const s = r.status as ReservationStatus;
+  const docView = (d: Doc) => ({
+    id: d.id,
+    kind: d.kind,
+    page: d.page,
+    filename: d.filename,
+    mime: d.mime,
+    sizeBytes: d.sizeBytes,
+    width: d.width,
+    height: d.height,
+    qualityFlags: d.qualityFlags ?? [],
+    reviewStatus: d.reviewStatus,
+    reviewNote: d.reviewNote,
+    reviewedByName: names.get(d.reviewedBy ?? '') ?? null,
+    reviewedAt: d.reviewedAt,
+    uploadedByName: names.get(d.uploadedBy ?? '') ?? null,
+    createdAt: d.createdAt,
+    url: `/api/reservation-documents/${d.id}`,
+  });
   return {
     id: r.id,
     number: r.number,
@@ -208,7 +257,16 @@ export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts
     requirements: r.requirements,
     notes: r.notes,
     requestMessage: r.requestMessage,
-    shipping: { carrier: r.shippingCarrier, tracking: r.shippingTracking, expectedDeliveryOn: r.expectedDeliveryOn },
+    shipping: { carrier: r.shippingCarrier, tracking: r.shippingTracking, expectedDeliveryOn: r.expectedDeliveryOn, shippedAt: r.shippedAt },
+    delivery: {
+      stage: deliveryStage(s),
+      productionStartedAt: r.productionStartedAt,
+      deliveredOn: r.deliveredOn,
+      confirmedByName: names.get(r.deliveryConfirmedBy ?? '') ?? null,
+      delayed: isDeliveryDelayed(s, r.expectedDeliveryOn, todayIn(opts.timeZone)),
+      receiptRequired,
+      documents: receiptDocs.map(docView),
+    },
     cancelReason: r.cancelReason,
     createdByName: names.get(r.createdBy ?? '') ?? null,
     submittedByName: names.get(r.submittedBy ?? '') ?? null,
@@ -236,25 +294,26 @@ export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts
     patientSnapshot: r.patientSnapshot,
     location: loc ? { id: loc.id, code: loc.code, name: loc.name, town: loc.town, province: loc.province, phone: loc.phone, email: loc.email } : null,
     screening: sc[0] ?? null,
-    lines: lines.map((l) => ({ id: l.id, itemId: l.itemId, kind: l.kind, side: l.side, quantity: l.quantity, code: l.code, name: l.name, brand: l.brand, model: l.model, technologyLevel: l.technologyLevel, listPriceCents: l.listPriceCents, vatIncluded: l.vatIncluded, vatRate: l.vatRate, unitCents: l.unitCents, imageUrl: (l.itemId && images.get(l.itemId)) || null })),
-    documents: docs.map((d) => ({
-      id: d.id,
-      kind: d.kind,
-      page: d.page,
-      filename: d.filename,
-      mime: d.mime,
-      sizeBytes: d.sizeBytes,
-      width: d.width,
-      height: d.height,
-      qualityFlags: d.qualityFlags ?? [],
-      reviewStatus: d.reviewStatus,
-      reviewNote: d.reviewNote,
-      reviewedByName: names.get(d.reviewedBy ?? '') ?? null,
-      reviewedAt: d.reviewedAt,
-      uploadedByName: names.get(d.uploadedBy ?? '') ?? null,
-      createdAt: d.createdAt,
-      url: `/api/reservation-documents/${d.id}`,
+    lines: lines.map((l) => ({
+      id: l.id,
+      itemId: l.itemId,
+      kind: l.kind,
+      side: l.side,
+      quantity: l.quantity,
+      code: l.code,
+      name: l.name,
+      brand: l.brand,
+      model: l.model,
+      technologyLevel: l.technologyLevel,
+      listPriceCents: l.listPriceCents,
+      vatIncluded: l.vatIncluded,
+      vatRate: l.vatRate,
+      unitCents: l.unitCents,
+      serialRight: l.serialRight,
+      serialLeft: l.serialLeft,
+      imageUrl: (l.itemId && images.get(l.itemId)) || null,
     })),
+    documents: docs.map(docView),
     events: events.map((e) => ({ id: e.id, kind: e.kind, fromStatus: e.fromStatus, toStatus: e.toStatus, body: e.body, data: e.data, actorName: names.get(e.actorId ?? '') ?? null, createdAt: e.createdAt })),
     requiredDocs: required,
     checks,
@@ -265,6 +324,10 @@ export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts
       cancel: facility && !opts.hq && (s === 'draft' || s === 'submitted' || s === 'docs_required'),
       deleteDraft: facility && !opts.hq && s === 'draft' && !r.number,
       confirmDelivery: facility && !opts.hq && s === 'ready_for_delivery',
+      deliveryDocs: facility && !opts.hq && (s === 'ready_for_delivery' || s === 'delivered'),
+      deleteDeliveryDocs: facility && !opts.hq && s === 'ready_for_delivery',
+      receipt: (facility || review) && RECEIPT_STATUSES.includes(s),
+      deliveryDetails: review && opts.hq && DELIVERY_DETAIL_STATUSES.includes(s),
       review: review && opts.hq && (s === 'submitted' || s === 'under_review'),
       advance: review && opts.hq ? (RESERVATION_NEXT[s] ?? []) : [],
       hqCancel: review && opts.hq && ['submitted', 'under_review', 'docs_required', 'approved', 'payment_pending', 'in_production', 'ready_to_ship'].includes(s),

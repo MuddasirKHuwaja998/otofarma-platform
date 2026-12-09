@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import {
+  DELIVERY_DOC,
+  DELIVERY_RECEIPT_MAX_PAGES,
   FINANCING_STATUSES,
   MULTI_PAGE_DOCS,
   PAYMENT_METHODS,
@@ -8,12 +10,14 @@ import {
   RESERVATION_NEXT,
   RESERVATION_SIDES,
   RESERVATION_STATUSES,
+  SERIAL_PATTERN,
   type ReservationStatus,
 } from '@oto/shared';
 import { z } from 'zod';
+import type { FastifyRequest } from 'fastify';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
-import { locations, patients, reservationDocumentBlobs, reservationDocuments, reservationLines, reservations, screenings } from '../../db/schema.js';
+import { locations, patients, reservationDocumentBlobs, reservationDocuments, reservationLines, reservations, screenings, users } from '../../db/schema.js';
 import { canOnLocation, locationScopeCondition, requireGlobalPermission, requirePermission, type Actor } from '../../lib/access.js';
 import { AppError, badRequest, blocked, forbidden, notFound } from '../../lib/errors.js';
 import { assertLockVersion, audit, sha256, todayIn } from '../../lib/platform.js';
@@ -21,16 +25,21 @@ import { patientBrief, requireCentre, uuid } from '../care/common.js';
 import { scanBuffer } from '../deals/subroutes.js';
 import { notifyMany, usersWithPermissionFor } from '../supplies/service.js';
 import { activeLocation } from '../supplies/centre.js';
+import { renderDeliveryReceipt } from '../sales/pdf.js';
 import {
   addEvent,
   canReview,
   contractNumber,
+  DELIVERY_DETAIL_STATUSES,
+  deliveryReceiptRequired,
   loadReservation,
+  RECEIPT_STATUSES,
   patientSnapshot,
   priceLines,
   requiredDocs,
   reservationChecks,
   reservationView,
+  setDeliveryReceiptRequired,
   setRequiredDocs,
   subtotalOf,
   type Reservation,
@@ -42,6 +51,24 @@ const MAGIC: Record<string, (b: Buffer) => boolean> = {
   'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8,
 };
 const MAX_PAGES = 12;
+
+/** Reads one uploaded photo or PDF: the form fields come before the file, the type is checked from its first bytes. */
+async function readUpload(req: FastifyRequest) {
+  const part = await req.file();
+  if (!part) throw badRequest('Choose a file to upload');
+  const buffer = await part.toBuffer();
+  const field = (n: string) => {
+    const f = part.fields[n] as { value?: unknown } | undefined;
+    return typeof f?.value === 'string' && f.value.length ? f.value : undefined;
+  };
+  const mime = Object.keys(MAGIC).find((m) => MAGIC[m]!(buffer));
+  if (!mime || buffer.length === 0) throw badRequest('Upload a photo (JPG or PNG) or a PDF', { file: 'type' });
+  if (scanBuffer(buffer) === 'infected') throw new AppError(422, 'infected', 'This file failed the malware scan and was not stored');
+  const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : 'jpg';
+  return { buffer, mime, ext, field };
+}
+
+const qualityFlags = (q: string | undefined) => (q ?? '').split(',').map((x) => x.trim()).filter((x) => ['blurry', 'dark', 'small', 'bright'].includes(x));
 const money = z.number().int().min(0).max(100_000_000);
 
 const VIEWS: Record<string, readonly ReservationStatus[] | null> = {
@@ -99,6 +126,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
   const r = typed(app);
   const { db, config } = ctx;
 
+  const view = (res: Reservation, actor: Actor, hq: boolean) => reservationView(db, res, actor, { hq, timeZone: config.TIME_ZONE });
   const facility = async (actor: Actor) => {
     const { active } = await activeLocation(db, actor);
     requireCentre(actor, active, 'reservation.manage');
@@ -148,13 +176,13 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       return res!;
     });
     reply.code(201);
-    return { reservation: await reservationView(db, created, actor, { hq: false }) };
+    return { reservation: await view(created, actor, false) };
   });
 
   r.get('/api/centre/reservations/:id', { schema: { params: z.object({ id: uuid }) } }, async (req) => {
     const actor = actorOf(req);
     const { res } = await own(actor, req.params.id);
-    return { reservation: await reservationView(db, res, actor, { hq: false }) };
+    return { reservation: await view(res, actor, false) };
   });
 
   const Update = z.object({
@@ -242,20 +270,14 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       if (!u) assertLockVersion(res.lockVersion + 1, res.lockVersion);
       return u!;
     });
-    return { reservation: await reservationView(db, updated, actor, { hq: false }) };
+    return { reservation: await view(updated, actor, false) };
   });
 
   r.post('/api/centre/reservations/:id/documents', { schema: { params: z.object({ id: uuid }) } }, async (req, reply) => {
     const actor = actorOf(req);
     const { active, res } = await own(actor, req.params.id);
     editable(res);
-    const part = await req.file();
-    if (!part) throw badRequest('Choose a file to upload');
-    const buffer = await part.toBuffer();
-    const field = (n: string) => {
-      const f = part.fields[n] as { value?: unknown } | undefined;
-      return typeof f?.value === 'string' && f.value.length ? f.value : undefined;
-    };
+    const { buffer, mime, ext, field } = await readUpload(req);
     const meta = z
       .object({
         kind: z.enum(RESERVATION_DOCS),
@@ -265,10 +287,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
         replace: z.string().uuid().optional(),
       })
       .parse({ kind: field('kind'), width: field('width'), height: field('height'), quality: field('quality'), replace: field('replace') });
-    const mime = Object.keys(MAGIC).find((m) => MAGIC[m]!(buffer));
-    if (!mime || buffer.length === 0) throw badRequest('Upload a photo (JPG or PNG) or a PDF', { file: 'type' });
-    if (scanBuffer(buffer) === 'infected') throw new AppError(422, 'infected', 'This file failed the malware scan and was not stored');
-    const flags = (meta.quality ?? '').split(',').map((x) => x.trim()).filter((x) => ['blurry', 'dark', 'small', 'bright'].includes(x));
+    const flags = qualityFlags(meta.quality);
     const multi = MULTI_PAGE_DOCS.includes(meta.kind);
     const doc = await db.transaction(async (tx) => {
       const same = await tx.select().from(reservationDocuments).where(and(eq(reservationDocuments.reservationId, res.id), eq(reservationDocuments.kind, meta.kind)));
@@ -284,7 +303,6 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       } else if (same.length) {
         await tx.delete(reservationDocuments).where(and(eq(reservationDocuments.reservationId, res.id), eq(reservationDocuments.kind, meta.kind)));
       }
-      const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : 'jpg';
       const [d] = await tx
         .insert(reservationDocuments)
         .values({
@@ -381,7 +399,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       });
       return u!;
     });
-    return { reservation: await reservationView(db, updated, actor, { hq: false }) };
+    return { reservation: await view(updated, actor, false) };
   });
 
   r.post('/api/centre/reservations/:id/cancel', { schema: { params: z.object({ id: uuid }), body: z.object({ reason: z.string().trim().min(3).max(500) }) } }, async (req) => {
@@ -398,7 +416,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       }
       return u!;
     });
-    return { reservation: await reservationView(db, updated, actor, { hq: false }) };
+    return { reservation: await view(updated, actor, false) };
   });
 
   r.delete('/api/centre/reservations/:id', { schema: { params: z.object({ id: uuid }) } }, async (req) => {
@@ -412,21 +430,94 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     return { ok: true };
   });
 
-  r.post('/api/centre/reservations/:id/delivered', { schema: { params: z.object({ id: uuid }), body: z.object({ lockVersion: z.number().int(), note: z.string().trim().max(500).nullish() }) } }, async (req) => {
+  // -------------------------------------------------------------------------
+  // Facility: the signed delivery receipt and the delivery itself (module 05)
+
+  r.post('/api/centre/reservations/:id/delivery-documents', { schema: { params: z.object({ id: uuid }) } }, async (req, reply) => {
+    const actor = actorOf(req);
+    const { active, res } = await own(actor, req.params.id);
+    if (res.status !== 'ready_for_delivery' && res.status !== 'delivered') throw blocked('The receipt is uploaded when the hearing aids are at the facility', [{ code: 'reservation_status' }]);
+    const { buffer, mime, ext, field } = await readUpload(req);
+    const meta = z
+      .object({ width: z.coerce.number().int().min(1).max(20000).optional(), height: z.coerce.number().int().min(1).max(20000).optional(), quality: z.string().max(100).optional(), replace: z.string().uuid().optional() })
+      .parse({ width: field('width'), height: field('height'), quality: field('quality'), replace: field('replace') });
+    const flags = qualityFlags(meta.quality);
+    const doc = await db.transaction(async (tx) => {
+      const same = await tx.select().from(reservationDocuments).where(and(eq(reservationDocuments.reservationId, res.id), eq(reservationDocuments.kind, DELIVERY_DOC)));
+      let page: number;
+      if (meta.replace) {
+        const old = same.find((d) => d.id === meta.replace);
+        if (!old) throw notFound();
+        if (res.status === 'delivered') throw blocked('After the delivery, pages can be added but not replaced', [{ code: 'reservation_status' }]);
+        page = old.page;
+        await tx.delete(reservationDocuments).where(eq(reservationDocuments.id, old.id));
+      } else {
+        if (same.length >= DELIVERY_RECEIPT_MAX_PAGES) throw badRequest(`Up to ${DELIVERY_RECEIPT_MAX_PAGES} pages`, { file: 'too_many' });
+        page = same.reduce((m, d) => Math.max(m, d.page), 0) + 1;
+      }
+      const [d] = await tx
+        .insert(reservationDocuments)
+        .values({ reservationId: res.id, kind: DELIVERY_DOC, page, filename: `ricevuta-consegna-${page}.${ext}`, mime, sizeBytes: buffer.length, sha256: sha256(buffer), width: meta.width ?? null, height: meta.height ?? null, qualityFlags: flags.length ? flags : null, uploadedBy: actor.userId })
+        .returning();
+      await tx.insert(reservationDocumentBlobs).values({ documentId: d!.id, content: buffer });
+      await tx.update(reservations).set({ updatedAt: new Date(), lockVersion: sql`${reservations.lockVersion} + 1` }).where(eq(reservations.id, res.id));
+      await audit(tx, actor, { action: 'reservation.receipt_uploaded', entityType: 'reservation', entityId: res.id, summary: `Delivery receipt page ${page} uploaded at ${active.name}`, data: { page, bytes: buffer.length } });
+      return d!;
+    });
+    reply.code(201);
+    return { id: doc.id };
+  });
+
+  r.delete('/api/centre/reservations/:id/delivery-documents/:docId', { schema: { params: z.object({ id: uuid, docId: uuid }) } }, async (req) => {
+    const actor = actorOf(req);
+    const { res } = await own(actor, req.params.id);
+    if (res.status !== 'ready_for_delivery') throw blocked('The receipt of a completed delivery is kept', [{ code: 'reservation_status' }]);
+    await db.transaction(async (tx) => {
+      const [d] = await tx.select().from(reservationDocuments).where(and(eq(reservationDocuments.id, req.params.docId), eq(reservationDocuments.reservationId, res.id), eq(reservationDocuments.kind, DELIVERY_DOC)));
+      if (!d) throw notFound();
+      await tx.delete(reservationDocuments).where(eq(reservationDocuments.id, d.id));
+      await tx.update(reservations).set({ updatedAt: new Date(), lockVersion: sql`${reservations.lockVersion} + 1` }).where(eq(reservations.id, res.id));
+      await audit(tx, actor, { action: 'reservation.receipt_deleted', entityType: 'reservation', entityId: res.id, data: { page: d.page } });
+    });
+    return { ok: true };
+  });
+
+  const Delivered = z.object({
+    lockVersion: z.number().int(),
+    deliveredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+    note: z.string().trim().max(500).nullish(),
+  });
+
+  r.post('/api/centre/reservations/:id/delivered', { schema: { params: z.object({ id: uuid }), body: Delivered } }, async (req) => {
     const actor = actorOf(req);
     const { active, res } = await own(actor, req.params.id);
     if (res.status !== 'ready_for_delivery') throw blocked('The hearing aids are not ready for delivery yet', [{ code: 'reservation_status' }]);
     assertLockVersion(res.lockVersion, req.body.lockVersion);
+    const today = todayIn(config.TIME_ZONE);
+    const deliveredOn = req.body.deliveredOn ?? today;
+    const approvedOn = res.approvedAt ? todayIn(config.TIME_ZONE, res.approvedAt) : null;
+    if (deliveredOn > today) throw badRequest('The delivery date cannot be in the future', { deliveredOn: 'future' });
+    if (approvedOn && deliveredOn < approvedOn) throw badRequest('The delivery date is before the contract was approved', { deliveredOn: 'too_early' });
     const updated = await db.transaction(async (tx) => {
+      if (await deliveryReceiptRequired(tx)) {
+        const [receipt] = await tx.select({ id: reservationDocuments.id }).from(reservationDocuments).where(and(eq(reservationDocuments.reservationId, res.id), eq(reservationDocuments.kind, DELIVERY_DOC))).limit(1);
+        if (!receipt) throw blocked('Upload the delivery receipt signed by the patient first', [{ code: 'delivery_receipt' }]);
+      }
       const now = new Date();
-      const [u] = await tx.update(reservations).set({ status: 'delivered', deliveredAt: now, statusChangedAt: now, updatedAt: now, lockVersion: res.lockVersion + 1 }).where(eq(reservations.id, res.id)).returning();
-      await addEvent(tx, res.id, actor.userId, 'status', { from: res.status, to: 'delivered', body: req.body.note ?? null });
-      await audit(tx, actor, { action: 'reservation.delivered', entityType: 'reservation', entityId: res.id, summary: `${res.number} delivered at ${active.name}` });
+      const [u] = await tx
+        .update(reservations)
+        .set({ status: 'delivered', deliveredAt: now, deliveredOn, deliveryConfirmedBy: actor.userId, statusChangedAt: now, updatedAt: now, lockVersion: res.lockVersion + 1 })
+        .where(and(eq(reservations.id, res.id), eq(reservations.lockVersion, res.lockVersion)))
+        .returning();
+      if (!u) assertLockVersion(res.lockVersion + 1, res.lockVersion);
+      await addEvent(tx, res.id, actor.userId, 'status', { from: res.status, to: 'delivered', body: req.body.note ?? null, data: { deliveredOn } });
+      await audit(tx, actor, { action: 'reservation.delivered', entityType: 'reservation', entityId: res.id, summary: `${res.number} delivered at ${active.name} on ${deliveredOn}`, data: { deliveredOn } });
+
       const office = await usersWithPermissionFor(tx, 'reservation.review', active);
       await notifyMany(tx, office, actor.userId, { kind: 'reservation_delivered', title: `${res.number} delivered to the patient`, link: `/hq/reservations/${res.id}`, eventKey: `reservation:${res.id}:delivered`, params: { number: res.number!, shop: active.name } });
       return u!;
     });
-    return { reservation: await reservationView(db, updated, actor, { hq: false }) };
+    return { reservation: await view(updated, actor, false) };
   });
 
   // -------------------------------------------------------------------------
@@ -465,7 +556,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     const actor = actorOf(req);
     const { res } = await hqLoad(actor, req.params.id);
     await audit(db, actor, { action: 'patient.record_viewed', entityType: 'reservation', entityId: res.id, summary: `Reservation ${res.number} opened by head office` });
-    return { reservation: await reservationView(db, res, actor, { hq: true }) };
+    return { reservation: await view(res, actor, true) };
   });
 
   r.post(
@@ -494,13 +585,13 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
         await audit(tx, actor, { action: 'reservation.document_reviewed', entityType: 'reservation', entityId: res.id, data: { kind: d.kind, page: d.page, status: req.body.status } });
         return u!;
       });
-      return { reservation: await reservationView(db, updated, actor, { hq: true }) };
+      return { reservation: await view(updated, actor, true) };
     },
   );
 
   const Action = z.object({
     lockVersion: z.number().int(),
-    action: z.enum(['start_review', 'request_docs', 'approve', 'advance', 'cancel', 'payment']),
+    action: z.enum(['start_review', 'request_docs', 'approve', 'advance', 'cancel', 'payment', 'details']),
     to: z.enum(RESERVATION_STATUSES).optional(),
     message: z.string().trim().max(1000).nullish(),
     carrier: z.string().trim().max(80).nullish(),
@@ -509,6 +600,8 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
     depositReceivedCents: money.optional(),
     financingStatus: z.enum(FINANCING_STATUSES).optional(),
+    /** Serial numbers of the hearing aids, per line and ear (empty clears one). */
+    serials: z.array(z.object({ lineId: uuid, right: z.string().trim().max(40).nullish(), left: z.string().trim().max(40).nullish() })).max(20).optional(),
   });
 
   r.post('/api/hq/reservations/:id/action', { schema: { params: z.object({ id: uuid }), body: Action } }, async (req) => {
@@ -545,12 +638,18 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       case 'advance':
         if (!b.to || !(RESERVATION_NEXT[from] ?? []).includes(b.to)) throw blocked('This step is not possible now', [{ code: 'reservation_status' }]);
         to = b.to;
+        if (to === 'in_production' && !res.productionStartedAt) set.productionStartedAt = new Date();
         if (to === 'shipped') {
           set.shippingCarrier = b.carrier || null;
           set.shippingTracking = b.tracking || null;
+          set.shippedAt = new Date();
         }
-        if (to === 'delivered') set.deliveredAt = new Date();
         notice = 'reservation_status';
+        break;
+      case 'details':
+        if (!DELIVERY_DETAIL_STATUSES.includes(from)) throw blocked('Delivery details are kept once the contract is approved', [{ code: 'reservation_status' }]);
+        if (b.carrier !== undefined && (b.carrier || null) !== res.shippingCarrier) set.shippingCarrier = b.carrier || null;
+        if (b.tracking !== undefined && (b.tracking || null) !== res.shippingTracking) set.shippingTracking = b.tracking || null;
         break;
       case 'cancel':
         if (!['submitted', 'under_review', 'docs_required', 'approved', 'payment_pending', 'in_production', 'ready_to_ship'].includes(from)) throw blocked('It can no longer be cancelled', [{ code: 'reservation_status' }]);
@@ -569,9 +668,27 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
         if (b.financingStatus && res.paymentMethod === 'installments') set.financingStatus = b.financingStatus;
         break;
     }
-    if (b.expectedDeliveryOn !== undefined) set.expectedDeliveryOn = b.expectedDeliveryOn || null;
+    if (b.expectedDeliveryOn !== undefined && (b.expectedDeliveryOn || null) !== res.expectedDeliveryOn) set.expectedDeliveryOn = b.expectedDeliveryOn || null;
+    // Serial numbers can be given while moving the order on, or on their own with "details".
+    const serialChanges: { id: string; serialRight: string | null; serialLeft: string | null }[] = [];
+    if (b.serials?.length) {
+      if (!DELIVERY_DETAIL_STATUSES.includes(from)) throw blocked('Serial numbers are added once the contract is approved', [{ code: 'reservation_status' }]);
+      const lines = await db.select().from(reservationLines).where(eq(reservationLines.reservationId, res.id));
+      for (const sv of b.serials) {
+        const line = lines.find((l) => l.id === sv.lineId && l.kind === 'hearing_aid');
+        if (!line) throw badRequest('Unknown hearing aid', { serials: 'line' });
+        const right = sv.right === undefined ? line.serialRight : sv.right || null;
+        const left = sv.left === undefined ? line.serialLeft : sv.left || null;
+        if ((right && line.side === 'left') || (left && line.side === 'right')) throw badRequest('That hearing aid is for the other ear', { serials: 'side' });
+        for (const v of [right, left]) if (v && !SERIAL_PATTERN.test(v)) throw badRequest(`"${v}" is not a valid serial number`, { serials: 'format' });
+        if (right !== line.serialRight || left !== line.serialLeft) serialChanges.push({ id: line.id, serialRight: right, serialLeft: left });
+      }
+    }
+    if (b.action === 'details' && !serialChanges.length && Object.keys(set).length === 0) throw blocked('Nothing to change', [{ code: 'nothing_changed' }]);
     const updated = await db.transaction(async (tx) => {
       const now = new Date();
+      for (const c of serialChanges) await tx.update(reservationLines).set({ serialRight: c.serialRight, serialLeft: c.serialLeft }).where(eq(reservationLines.id, c.id));
+
       const [u] = await tx
         .update(reservations)
         .set({ ...set, status: to, ...(to !== from ? { statusChangedAt: now } : {}), updatedAt: now, lockVersion: res.lockVersion + 1 })
@@ -581,13 +698,30 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       if (b.action === 'approve') {
         await tx.update(reservationDocuments).set({ reviewStatus: 'accepted', reviewedBy: actor.userId, reviewedAt: now }).where(and(eq(reservationDocuments.reservationId, res.id), eq(reservationDocuments.reviewStatus, 'pending')));
       }
-      await addEvent(tx, res.id, actor.userId, b.action === 'payment' ? 'payment' : b.action === 'request_docs' ? 'docs_required' : 'status', {
-        from,
-        to,
+      const details = { expectedDeliveryOn: set.expectedDeliveryOn, carrier: set.shippingCarrier, tracking: set.shippingTracking, serials: serialChanges.length || undefined };
+      await addEvent(tx, res.id, actor.userId, b.action === 'payment' ? 'payment' : b.action === 'request_docs' ? 'docs_required' : b.action === 'details' ? 'details' : 'status', {
+        from: b.action === 'details' ? null : from,
+        to: b.action === 'details' ? null : to,
         body: b.message ?? null,
-        data: b.action === 'payment' ? { paymentStatus: b.paymentStatus, depositReceivedCents: b.depositReceivedCents, financingStatus: b.financingStatus } : to === 'shipped' ? { carrier: b.carrier, tracking: b.tracking } : undefined,
+        data:
+          b.action === 'payment'
+            ? { paymentStatus: b.paymentStatus, depositReceivedCents: b.depositReceivedCents, financingStatus: b.financingStatus }
+            : b.action === 'details'
+              ? details
+              : to === 'shipped'
+                ? { carrier: b.carrier, tracking: b.tracking }
+                : undefined,
       });
       await audit(tx, actor, { action: `reservation.${b.action}`, entityType: 'reservation', entityId: res.id, summary: `Reservation ${res.number}: ${b.action}${to !== from ? ` → ${to}` : ''}`, data: { from, to } });
+      if (b.action === 'details' && set.expectedDeliveryOn && set.expectedDeliveryOn !== res.expectedDeliveryOn) {
+        await notifyMany(tx, await facilityAudience(tx, res), actor.userId, {
+          kind: 'reservation_delivery_date',
+          title: `${res.number}: delivery expected ${set.expectedDeliveryOn}`,
+          link: `/centre/reservations/${res.id}`,
+          eventKey: `reservation:${res.id}:eta:${set.expectedDeliveryOn}`,
+          params: { number: res.number!, shop: loc.name, date: set.expectedDeliveryOn },
+        });
+      }
       if (notice) {
         await notifyMany(tx, await facilityAudience(tx, res), actor.userId, {
           kind: notice,
@@ -599,7 +733,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       }
       return u!;
     });
-    return { reservation: await reservationView(db, updated, actor, { hq: true }) };
+    return { reservation: await view(updated, actor, true) };
   });
 
   // -------------------------------------------------------------------------
@@ -607,25 +741,82 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
 
   r.get('/api/reservations/settings', async (req) => {
     actorOf(req);
-    return { requiredDocs: await requiredDocs(db) };
+    const [docs, receipt] = await Promise.all([requiredDocs(db), deliveryReceiptRequired(db)]);
+    return { requiredDocs: docs, deliveryReceiptRequired: receipt };
   });
 
-  r.put('/api/reservations/settings', { schema: { body: z.object({ requiredDocs: z.array(z.enum(RESERVATION_DOCS)).max(9) }) } }, async (req) => {
+  r.put('/api/reservations/settings', { schema: { body: z.object({ requiredDocs: z.array(z.enum(RESERVATION_DOCS)).max(9), deliveryReceiptRequired: z.boolean().optional() }) } }, async (req) => {
     const actor = actorOf(req);
     requireGlobalPermission(actor, 'reservation.review');
-    const value = await db.transaction(async (tx) => {
-      const v = await setRequiredDocs(tx, req.body.requiredDocs, actor.userId);
-      await audit(tx, actor, { action: 'settings.reservation_docs', entityType: 'settings', summary: 'Required reservation documents changed', data: { requiredDocs: v } });
-      return v;
+    return db.transaction(async (tx) => {
+      const docs = await setRequiredDocs(tx, req.body.requiredDocs, actor.userId);
+      const receipt = req.body.deliveryReceiptRequired === undefined ? await deliveryReceiptRequired(tx) : await setDeliveryReceiptRequired(tx, req.body.deliveryReceiptRequired, actor.userId);
+      await audit(tx, actor, { action: 'settings.reservation_docs', entityType: 'settings', summary: 'Required reservation documents changed', data: { requiredDocs: docs, deliveryReceiptRequired: receipt } });
+      return { requiredDocs: docs, deliveryReceiptRequired: receipt };
     });
-    return { requiredDocs: value };
   });
+
+  // -------------------------------------------------------------------------
+  // The delivery receipt the patient signs (printed by the facility, also open to head office)
+
+  r.get(
+    '/api/reservations/:id/delivery-receipt',
+    { schema: { params: z.object({ id: uuid }), querystring: z.object({ lang: z.enum(['it', 'en']).default('it'), download: z.enum(['1']).optional() }) } },
+    async (req, reply) => {
+      const actor = actorOf(req);
+      const [res] = await db.select().from(reservations).where(eq(reservations.id, req.params.id));
+      const [loc] = res ? await db.select().from(locations).where(eq(locations.id, res.locationId)) : [];
+      if (!res || !loc || (!canOnLocation(actor, loc, 'reservation.manage') && !canReview(actor, loc))) throw notFound();
+      if (!RECEIPT_STATUSES.includes(res.status as ReservationStatus)) throw blocked('The receipt is printed once the hearing aids have been shipped', [{ code: 'reservation_status' }]);
+      const [p] = await db.select().from(patients).where(eq(patients.id, res.patientId));
+      const lines = await db.select().from(reservationLines).where(eq(reservationLines.reservationId, res.id)).orderBy(asc(reservationLines.sort));
+      const [confirmer] = res.deliveryConfirmedBy ? await db.select({ name: users.name }).from(users).where(eq(users.id, res.deliveryConfirmedBy)) : [];
+      // The contract's patient details as they were when it was sent.
+      const snap = (res.patientSnapshot ?? {}) as Record<string, string | null | undefined>;
+      const pick = (k: keyof NonNullable<typeof p>) => snap[k as string] ?? (p ? (p[k] as string | null) : null) ?? null;
+      const province = pick('province');
+      const pdf = await renderDeliveryReceipt({
+        lang: req.query.lang,
+        number: res.number ?? '—',
+        contractDate: todayIn(config.TIME_ZONE, res.firstSubmittedAt ?? res.createdAt),
+        deliveredOn: res.deliveredOn,
+        confirmedBy: confirmer?.name ?? null,
+        facility: {
+          name: loc.name,
+          code: loc.code,
+          address: [loc.addressLine, [loc.postcode, loc.town, loc.province ? `(${loc.province})` : null].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+          phone: loc.phone,
+        },
+        patient: {
+          name: `${pick('firstName') ?? ''} ${pick('lastName') ?? ''}`.trim(),
+          code: pick('code'),
+          birthDate: pick('birthDate'),
+          birthPlace: pick('birthPlace'),
+          taxCode: pick('taxCode'),
+          address: [[pick('addressLine'), pick('streetNumber')].filter(Boolean).join(' '), [pick('postcode'), pick('town'), province ? `(${province})` : null].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+        },
+        lines: lines.map((l) => ({ kind: l.kind === 'hearing_aid' ? 'hearing_aid' : 'accessory', side: l.side, name: l.name, code: l.code, quantity: l.quantity, serialRight: l.serialRight, serialLeft: l.serialLeft })),
+      });
+      await audit(db, actor, { action: 'reservation.receipt_printed', entityType: 'reservation', entityId: res.id, summary: `Delivery receipt of ${res.number}` });
+      const name = `${res.number ?? 'ricevuta'}-${req.query.lang === 'en' ? 'delivery-receipt' : 'ricevuta-consegna'}.pdf`;
+      reply
+        .header('content-type', 'application/pdf')
+        .header('content-disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${name}"`)
+        .header('cache-control', 'private, no-store')
+        .header('x-content-type-options', 'nosniff');
+      return reply.send(pdf);
+    },
+  );
 }
 
-/** Counts for the facility dashboard. */
+/** Counts for the facility dashboard (contracts, and hearing aids where the brief counts devices). */
 export async function reservationCounts(tx: Tx, locationId: string) {
+  const devices = sql`(select coalesce(sum(case when ${reservationLines.side} = 'both' then 2 when ${reservationLines.side} in ('right','left') then 1 else 0 end), 0) from ${reservationLines} where ${reservationLines.reservationId} = ${reservations.id} and ${reservationLines.kind} = 'hearing_aid')`;
   const [row] = await tx
     .select({
+      soldDevices: sql<number>`coalesce(sum(${devices}) filter (where ${reservations.status} in ('approved','payment_pending','in_production','ready_to_ship','shipped','ready_for_delivery','delivered')), 0)::int`,
+      awaitingDevices: sql<number>`coalesce(sum(${devices}) filter (where ${reservations.status} in ('approved','payment_pending','in_production','ready_to_ship','shipped','ready_for_delivery')), 0)::int`,
+      deliveredDevices: sql<number>`coalesce(sum(${devices}) filter (where ${reservations.status} = 'delivered'), 0)::int`,
       submitted: sql<number>`count(*) filter (where ${reservations.number} is not null and ${reservations.status} <> 'cancelled')::int`,
       open: sql<number>`count(*) filter (where ${reservations.status} in ('draft','submitted','under_review','docs_required','approved','payment_pending','in_production','ready_to_ship','shipped','ready_for_delivery'))::int`,
       action: sql<number>`count(*) filter (where ${reservations.status} in ('draft','docs_required'))::int`,
@@ -636,6 +827,6 @@ export async function reservationCounts(tx: Tx, locationId: string) {
     })
     .from(reservations)
     .where(eq(reservations.locationId, locationId));
-  return row ?? { submitted: 0, open: 0, action: 0, docsRequired: 0, readyForDelivery: 0, awaitingDelivery: 0, delivered: 0 };
+  return row ?? { soldDevices: 0, awaitingDevices: 0, deliveredDevices: 0, submitted: 0, open: 0, action: 0, docsRequired: 0, readyForDelivery: 0, awaitingDelivery: 0, delivered: 0 };
 }
 

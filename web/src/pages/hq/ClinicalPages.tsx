@@ -748,7 +748,7 @@ export function ClinicalHomeCard({ care }: { care: { teleWaiting: number; teleSc
 }
 
 /** Head-office home: the contracts office's queue at a glance. */
-export function ContractsHomeCard({ contracts }: { contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number } }): ReactNode {
+export function ContractsHomeCard({ contracts }: { contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number; delayed?: number } }): ReactNode {
   const { t } = useTranslation();
   return (
     <section className="card">
@@ -756,21 +756,22 @@ export function ContractsHomeCard({ contracts }: { contracts: { toReview: number
         <FilePenLine className="size-4 text-accent-text" />
         <h2 className="text-[15px] font-semibold">{t('nav.contractsArea')}</h2>
       </header>
-      <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-5">
         <HomeCell to="/hq/reservations" label={t('contracts.stat.toReview')} value={contracts.toReview} accent={contracts.toReview > 0} />
         <HomeCell to="/hq/reservations?status=docs_required" label={t('contracts.stat.docs')} value={contracts.docsRequired} />
-        <HomeCell to="/hq/reservations?status=progress" label={t('contracts.tab.progress')} value={contracts.inProgress} />
+        <HomeCell to="/hq/deliveries?view=transit" label={t('contracts.tab.progress')} value={contracts.inProgress} />
         <HomeCell to="/hq/reservations?status=progress" label={t('res.status.ready_to_ship')} value={contracts.readyToShip} />
+        <HomeCell to="/hq/deliveries?view=delayed" label={t('delivery.kpi.delayed')} value={contracts.delayed ?? 0} danger={!!contracts.delayed} className="col-span-2 sm:col-span-1" />
       </div>
     </section>
   );
 }
 
-function HomeCell({ to, label, value, accent }: { to: string; label: string; value: number; accent?: boolean }) {
+function HomeCell({ to, label, value, accent, danger, className }: { to: string; label: string; value: number; accent?: boolean; danger?: boolean; className?: string }) {
   return (
-    <Link to={to} className="grid gap-1 bg-surface px-[var(--pad-card)] py-4 transition-colors hover:bg-surface-2">
+    <Link to={to} className={cn('grid gap-1 bg-surface px-[var(--pad-card)] py-4 transition-colors hover:bg-surface-2', className)}>
       <span className="text-[12.5px] text-muted">{label}</span>
-      <span className={cn('text-[26px] font-semibold leading-none tracking-tight', accent && 'text-[color-mix(in_oklch,var(--warning)_85%,var(--fg))]')}>{value}</span>
+      <span className={cn('text-[26px] font-semibold leading-none tracking-tight', accent && 'text-[color-mix(in_oklch,var(--warning)_85%,var(--fg))]', danger && 'text-danger')}>{value}</span>
     </Link>
   );
 }

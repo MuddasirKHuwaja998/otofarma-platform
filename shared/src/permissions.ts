@@ -59,6 +59,8 @@ export const PERMISSIONS = [
   'reservation.discount',
   /** Head office: verify reservations and documents, ask for what is missing, move the statuses. */
   'reservation.review',
+  /** Download the sales register as Excel or PDF (one's own facility, or the network for head office). */
+  'sales.export',
   // Later milestones (declared now so the matrix is complete)
   'reports.view',
   'centre.workspace',
@@ -117,10 +119,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   hq_reviewer: ['deal.view', 'deal.restricted_view', 'diligence.review', 'deal.document_upload'],
   network_ops: ['location.view', 'location.manage', 'request.queue', 'fulfilment.manage', 'reports.view'],
   warehouse: ['location.view', 'fulfilment.manage'],
-  centre_manager: ['centre.workspace', 'centre.team', 'patient.manage', 'screening.run', 'tele.request', 'reservation.manage', 'reservation.discount'],
+  centre_manager: ['centre.workspace', 'centre.team', 'patient.manage', 'screening.run', 'tele.request', 'reservation.manage', 'reservation.discount', 'sales.export'],
   centre_staff: ['centre.workspace', 'patient.manage', 'screening.run', 'tele.request', 'reservation.manage'],
   hq_clinical: ['clinical.view', 'clinical.manage', 'tele.manage'],
-  hq_contracts: ['reservation.review', 'reservation.discount'],
+  hq_contracts: ['reservation.review', 'reservation.discount', 'sales.export'],
 };
 
 export function roleHas(role: Role, permission: Permission): boolean {

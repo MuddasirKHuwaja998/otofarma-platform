@@ -21,6 +21,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  Receipt,
   RotateCcw,
   RotateCw,
   Search,
@@ -43,6 +44,7 @@ import { prepareFile, uploadDocument, type PreparedFile } from '@/components/car
 import { fullName, PatientDialog, PatientInitials } from '@/components/care/patients';
 import {
   ContractPatientCard,
+  DeliveryFacts,
   DOC_ORDER,
   DocReviewBadge,
   DocThumb,
@@ -54,6 +56,7 @@ import {
   LineThumb,
   PaymentBadge,
   PaymentSummary,
+  receiptUrl,
   ReservationLineItem,
   ReservationStatusBadge,
   SideTag,
@@ -1107,6 +1110,55 @@ function DocumentsStep({ r }: { r: Reservation }) {
 
 function DocSlot({ r, kind, required }: { r: Reservation; kind: ReservationDoc; required: boolean }) {
   const { t } = useTranslation();
+  return (
+    <UploadSlot
+      docs={r.documents.filter((d) => d.kind === kind)}
+      title={t(`res.docKind.${kind}`)}
+      hint={t(`res.docHint.${kind}`)}
+      required={required}
+      multi={(MULTI_PAGE_DOCS as readonly string[]).includes(kind)}
+      uploadUrl={`/api/centre/reservations/${r.id}/documents`}
+      fields={{ kind }}
+      deleteUrl={(id) => `/api/centre/reservations/${r.id}/documents/${id}`}
+      canReplace
+      queryKey={['reservation', r.id]}
+    />
+  );
+}
+
+/**
+ * One document to photograph or upload: camera or file, preview with rotation and a quality check, progress,
+ * replace and delete. Used for the contract documents and for the signed delivery receipt.
+ */
+export function UploadSlot({
+  docs,
+  title,
+  hint,
+  required,
+  multi,
+  uploadUrl,
+  fields = {},
+  deleteUrl,
+  canReplace,
+  queryKey,
+  icon,
+  reviewed = true,
+}: {
+  docs: ReservationDocument[];
+  title: string;
+  hint: string;
+  required: boolean;
+  multi: boolean;
+  uploadUrl: string;
+  fields?: Record<string, string>;
+  deleteUrl?: (docId: string) => string;
+  canReplace: boolean;
+  queryKey: unknown[];
+  icon?: ReactNode;
+  /** Whether head office checks these documents (the delivery receipt is kept, not checked). */
+  reviewed?: boolean;
+}) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const confirm = useConfirm();
   const camera = useRef<HTMLInputElement>(null);
@@ -1116,8 +1168,6 @@ function DocSlot({ r, kind, required }: { r: Reservation; kind: ReservationDoc; 
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [viewing, setViewing] = useState<ReservationDocument | null>(null);
-  const docs = r.documents.filter((d) => d.kind === kind);
-  const multi = (MULTI_PAGE_DOCS as readonly string[]).includes(kind);
   const rejected = docs.find((d) => d.reviewStatus === 'rejected');
   const done = docs.length > 0 && !rejected;
 
@@ -1158,10 +1208,10 @@ function DocSlot({ r, kind, required }: { r: Reservation; kind: ReservationDoc; 
     setBusy(true);
     setProgress(0);
     try {
-      await uploadDocument(`/api/centre/reservations/${r.id}/documents`, pending.prepared, { kind, ...(pending.replace ? { replace: pending.replace } : {}) }, setProgress);
-      toast.success(t('res.doc.uploaded', { name: t(`res.docKind.${kind}`) }));
+      await uploadDocument(uploadUrl, pending.prepared, { ...fields, ...(pending.replace ? { replace: pending.replace } : {}) }, setProgress);
+      toast.success(t('res.doc.uploaded', { name: title }));
       setPending(null);
-      await qc.invalidateQueries({ queryKey: ['reservation', r.id] });
+      await qc.invalidateQueries({ queryKey });
     } catch (e) {
       toast.error(e instanceof Error && e.message !== 'network' ? e.message : t('errors.network'));
     } finally {
@@ -1169,11 +1219,12 @@ function DocSlot({ r, kind, required }: { r: Reservation; kind: ReservationDoc; 
     }
   };
   const remove = async (d: ReservationDocument) => {
+    if (!deleteUrl) return;
     if (!(await confirm({ title: t('res.doc.deleteQ'), confirmLabel: t('common.delete'), danger: true }))) return;
     try {
-      await del(`/api/centre/reservations/${r.id}/documents/${d.id}`);
+      await del(deleteUrl(d.id));
       setViewing(null);
-      await qc.invalidateQueries({ queryKey: ['reservation', r.id] });
+      await qc.invalidateQueries({ queryKey });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     }
@@ -1183,14 +1234,14 @@ function DocSlot({ r, kind, required }: { r: Reservation; kind: ReservationDoc; 
     <section className={cn('card overflow-hidden', rejected && 'ring-2 ring-danger/40')}>
       <div className="flex flex-wrap items-center gap-3 px-[var(--pad-card)] py-3.5">
         <span className={cn('grid size-9 shrink-0 place-items-center rounded-full', done ? 'bg-success-soft text-success' : rejected ? 'bg-danger-soft text-danger' : 'bg-surface-3 text-subtle')}>
-          {done ? <Check className="size-4" strokeWidth={3} /> : rejected ? <AlertTriangle className="size-4" /> : <FileUp className="size-4" />}
+          {done ? <Check className="size-4" strokeWidth={3} /> : rejected ? <AlertTriangle className="size-4" /> : (icon ?? <FileUp className="size-4" />)}
         </span>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] flex-1 gap-0.5">
           <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-semibold">
-            <span>{t(`res.docKind.${kind}`)}</span>
+            <span>{title}</span>
             {required ? <Badge tone={done ? 'success' : 'warning'}>{t('res.doc.required')}</Badge> : <Badge tone="outline">{t('common.optional')}</Badge>}
           </p>
-          <p className="text-[12.5px] text-muted">{t(`res.docHint.${kind}`)}</p>
+          <p className="text-[12.5px] text-muted">{hint}</p>
         </div>
         {!pending && (docs.length === 0 || multi) && (
           <div className="flex w-full gap-2 sm:w-auto">
@@ -1213,18 +1264,24 @@ function DocSlot({ r, kind, required }: { r: Reservation; kind: ReservationDoc; 
               <DocThumb d={d} onOpen={() => setViewing(d)} className={d.reviewStatus === 'rejected' ? 'ring-2 ring-danger' : undefined} />
               <div className="flex items-center justify-between gap-1">
                 <span className="truncate text-[12px] text-muted">{multi ? t('res.doc.page', { n: d.page }) : dateTime(d.createdAt)}</span>
-                <DocReviewBadge d={d} />
+                {reviewed ? <DocReviewBadge d={d} /> : <span className="truncate text-[11.5px] text-subtle">{date(d.createdAt)}</span>}
               </div>
               {d.reviewNote && <p className="text-[12px] font-medium text-danger">{d.reviewNote}</p>}
-              <div className="flex gap-1">
-                <Button variant={d.reviewStatus === 'rejected' ? 'primary' : 'ghost'} size="sm" className="flex-1" onClick={() => pick(d.id, true)} disabled={busy}>
-                  <RotateCcw />
-                  {t('res.doc.replace')}
-                </Button>
-                <Button variant="ghost" size="icon-sm" onClick={() => remove(d)} disabled={busy} aria-label={t('common.delete')}>
-                  <Trash2 />
-                </Button>
-              </div>
+              {(canReplace || deleteUrl) && (
+                <div className="flex gap-1">
+                  {canReplace && (
+                    <Button variant={d.reviewStatus === 'rejected' ? 'primary' : 'ghost'} size="sm" className="flex-1" onClick={() => pick(d.id, true)} disabled={busy}>
+                      <RotateCcw />
+                      {t('res.doc.replace')}
+                    </Button>
+                  )}
+                  {deleteUrl && (
+                    <Button variant="ghost" size="icon-sm" onClick={() => remove(d)} disabled={busy} aria-label={t('common.delete')}>
+                      <Trash2 />
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -1300,12 +1357,16 @@ function DocSlot({ r, kind, required }: { r: Reservation; kind: ReservationDoc; 
       <DocViewer
         d={viewing}
         onClose={() => setViewing(null)}
-        actions={(d) => (
-          <Button variant="danger" onClick={() => remove(d)}>
-            <Trash2 />
-            {t('common.delete')}
-          </Button>
-        )}
+        actions={
+          deleteUrl
+            ? (d) => (
+                <Button variant="danger" onClick={() => remove(d)}>
+                  <Trash2 />
+                  {t('common.delete')}
+                </Button>
+              )
+            : undefined
+        }
       />
     </section>
   );
@@ -1398,7 +1459,7 @@ function SummaryStep({ r, go }: { r: Reservation; go: (s: Step) => void }) {
 // After sending: where the order is
 
 function ReservationDetail({ r }: { r: Reservation }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [deliver, setDeliver] = useState(false);
@@ -1416,15 +1477,17 @@ function ReservationDetail({ r }: { r: Reservation }) {
         r={r}
         actions={
           <>
-            {r.can.confirmDelivery && (
-              <Button variant="primary" onClick={() => setDeliver(true)} className="flex-1 sm:flex-none">
-                <PackageCheck />
-                {t('res.confirmDelivery')}
+            {r.can.receipt && (
+              <Button variant="secondary" asChild className="print:hidden">
+                <a href={receiptUrl(r.id, i18n.language)} target="_blank" rel="noopener">
+                  <Receipt />
+                  {t('delivery.receipt.print')}
+                </a>
               </Button>
             )}
-            <Button variant="secondary" size={r.can.confirmDelivery ? 'icon' : 'md'} onClick={() => window.print()} aria-label={t('res.print')} className="print:hidden">
+            <Button variant="secondary" size={r.can.receipt ? 'icon' : 'md'} onClick={() => window.print()} aria-label={t('res.print')} className="print:hidden">
               <Printer />
-              {!r.can.confirmDelivery && t('res.print')}
+              {!r.can.receipt && t('res.print')}
             </Button>
             {r.can.cancel && (
               <Button
@@ -1458,14 +1521,21 @@ function ReservationDetail({ r }: { r: Reservation }) {
         </section>
       )}
 
-      {r.status === 'ready_for_delivery' && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-success/40 bg-success-soft px-4 py-3.5 text-success">
-          <PackageCheck className="size-5 shrink-0" />
-          <p className="min-w-0 flex-1 text-sm font-medium">{t('res.readyBanner')}</p>
-          <Button variant="primary" size="sm" onClick={() => setDeliver(true)}>
-            {t('res.confirmDelivery')}
-          </Button>
-        </div>
+      {r.status === 'ready_for_delivery' && <HandOver r={r} onConfirm={() => setDeliver(true)} />}
+      {(r.status === 'ready_for_delivery' || (r.status === 'delivered' && (r.delivery.documents.length > 0 || r.can.deliveryDocs))) && (
+        <UploadSlot
+          docs={r.delivery.documents}
+          title={t('res.docKind.delivery')}
+          hint={r.status === 'delivered' ? t('delivery.receipt.hintAfter') : t('delivery.receipt.hint')}
+          required={r.delivery.receiptRequired}
+          multi
+          uploadUrl={`/api/centre/reservations/${r.id}/delivery-documents`}
+          deleteUrl={r.can.deleteDeliveryDocs ? (id) => `/api/centre/reservations/${r.id}/delivery-documents/${id}` : undefined}
+          canReplace={r.status === 'ready_for_delivery'}
+          queryKey={['reservation', r.id]}
+          icon={<Receipt className="size-4" />}
+          reviewed={false}
+        />
       )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -1500,17 +1570,13 @@ function ReservationDetail({ r }: { r: Reservation }) {
           </section>
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
-          {(r.shipping.carrier || r.shipping.expectedDeliveryOn) && (
+          {r.delivery.stage && (
             <section className="card p-[var(--pad-card)]">
               <h2 className="mb-3 flex items-center gap-2 text-[15px] font-semibold">
                 <Truck className="size-4 text-accent-text" />
-                {t('res.shipping')}
+                {t('delivery.card')}
               </h2>
-              <dl className="grid gap-2 text-sm">
-                {r.shipping.carrier && <Row k={t('res.carrier')} v={r.shipping.carrier} />}
-                {r.shipping.tracking && <Row k={t('res.tracking')} v={<span className="font-mono text-[13px]">{r.shipping.tracking}</span>} />}
-                {r.shipping.expectedDeliveryOn && <Row k={t('res.expected')} v={date(r.shipping.expectedDeliveryOn)} />}
-              </dl>
+              <DeliveryFacts r={r} />
             </section>
           )}
           <section className="card p-[var(--pad-card)]">
@@ -1546,25 +1612,84 @@ function ReservationDetail({ r }: { r: Reservation }) {
   );
 }
 
-function Row({ k, v }: { k: string; v: ReactNode }) {
+/** The three steps of handing the hearing aids over: print the receipt, have it signed and uploaded, confirm. */
+function HandOver({ r, onConfirm }: { r: Reservation; onConfirm: () => void }) {
+  const { t, i18n } = useTranslation();
+  const receiptIn = r.delivery.documents.length > 0;
+  const canConfirm = !r.delivery.receiptRequired || receiptIn;
+  const steps: { n: number; title: string; body: string; done: boolean; action?: ReactNode }[] = [
+    {
+      n: 1,
+      title: t('delivery.hand.print'),
+      body: t('delivery.hand.printBody'),
+      done: false,
+      action: (
+        <Button variant="secondary" size="sm" asChild>
+          <a href={receiptUrl(r.id, i18n.language)} target="_blank" rel="noopener">
+            <Printer />
+            {t('delivery.receipt.print')}
+          </a>
+        </Button>
+      ),
+    },
+    { n: 2, title: t('delivery.hand.sign'), body: r.delivery.receiptRequired ? t('delivery.hand.signBody') : t('delivery.hand.signOptional'), done: receiptIn },
+    {
+      n: 3,
+      title: t('delivery.hand.confirm'),
+      body: canConfirm ? t('delivery.hand.confirmBody') : t('delivery.hand.confirmWait'),
+      done: false,
+      action: (
+        <Button variant="primary" size="sm" onClick={onConfirm} disabled={!canConfirm}>
+          <PackageCheck />
+          {t('res.confirmDelivery')}
+        </Button>
+      ),
+    },
+  ];
   return (
-    <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3">
-      <dt className="text-muted">{k}</dt>
-      <dd className="min-w-0 break-words">{v}</dd>
-    </div>
+    <section className="card overflow-hidden border-success/40 ring-1 ring-success/20">
+      <header className="flex items-start gap-3 bg-success-soft px-[var(--pad-card)] py-3.5 text-success">
+        <PackageCheck className="mt-0.5 size-5 shrink-0" />
+        <div className="grid min-w-0 gap-0.5">
+          <p className="font-semibold">{t('delivery.hand.title')}</p>
+          <p className="text-[13px] opacity-90">{r.patient ? t('delivery.hand.body', { name: fullName(r.patient) }) : t('res.readyBanner')}</p>
+        </div>
+      </header>
+      <ol className="grid gap-4 p-[var(--pad-card)] md:grid-cols-3">
+        {steps.map((s) => (
+          <li key={s.n} className="flex gap-3">
+            <span className={cn('grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold', s.done ? 'bg-success text-white' : 'bg-surface-3 text-muted')}>{s.done ? <Check className="size-4" strokeWidth={3} /> : s.n}</span>
+            <div className="grid min-w-0 content-start gap-1.5">
+              <p className="text-[14px] font-semibold leading-snug">{s.title}</p>
+              <p className="text-[12.5px] leading-snug text-muted">{s.body}</p>
+              {s.action && <div className="mt-1">{s.action}</div>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
+}
+
+function todayLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function DeliverDialog({ r, open, onOpenChange }: { r: Reservation; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [note, setNote] = useState('');
+  const [when, setWhen] = useState(todayLocal());
   const [checked, setChecked] = useState(false);
+  const receiptMissing = r.delivery.receiptRequired && r.delivery.documents.length === 0;
   const go = useMutation({
-    mutationFn: () => post<{ reservation: Reservation }>(`/api/centre/reservations/${r.id}/delivered`, { lockVersion: r.lockVersion, note: note.trim() || null }),
+    mutationFn: () => post<{ reservation: Reservation }>(`/api/centre/reservations/${r.id}/delivered`, { lockVersion: r.lockVersion, deliveredOn: when || null, note: note.trim() || null }),
     onSuccess: (x) => {
       qc.setQueryData(['reservation', r.id], x.reservation);
       void qc.invalidateQueries({ queryKey: ['reservations'] });
+      void qc.invalidateQueries({ queryKey: ['deliveries'] });
+      void qc.invalidateQueries({ queryKey: ['sales'] });
       void qc.invalidateQueries({ queryKey: ['centre-dashboard'] });
       toast.success(t('res.deliveredToast'));
       onOpenChange(false);
@@ -1576,6 +1701,7 @@ function DeliverDialog({ r, open, onOpenChange }: { r: Reservation; open: boolea
       onOpenChange={(o) => {
         if (o) {
           setNote('');
+          setWhen(todayLocal());
           setChecked(false);
         }
         onOpenChange(o);
@@ -1587,7 +1713,7 @@ function DeliverDialog({ r, open, onOpenChange }: { r: Reservation; open: boolea
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" disabled={!checked} loading={go.isPending} onClick={() => go.mutate()}>
+          <Button variant="primary" disabled={!checked || receiptMissing || !when} loading={go.isPending} onClick={() => go.mutate()}>
             <PackageCheck />
             {t('res.confirmDelivery')}
           </Button>
@@ -1599,11 +1725,20 @@ function DeliverDialog({ r, open, onOpenChange }: { r: Reservation; open: boolea
           {r.lines.map((l) => (
             <li key={l.id} className="flex items-center gap-2.5 text-sm">
               <LineThumb src={l.imageUrl} size={32} />
-              <span className="min-w-0 flex-1 truncate">{l.name}</span>
+              <span className="grid min-w-0 flex-1">
+                <span className="truncate">{l.name}</span>
+                {l.kind === 'hearing_aid' && (l.serialRight || l.serialLeft) && <span className="truncate font-mono text-[11.5px] text-muted">S/N {[l.serialRight, l.serialLeft].filter(Boolean).join(' · ')}</span>}
+              </span>
               {l.kind === 'hearing_aid' ? <SideTag side={l.side} /> : <span className="text-xs text-muted">×{l.quantity}</span>}
             </li>
           ))}
         </ul>
+        {receiptMissing && (
+          <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3 py-2.5 text-[13px] text-[oklch(0.42_0.1_70)] dark:text-warning">
+            <Receipt className="mt-0.5 size-4 shrink-0" />
+            {t('delivery.receipt.needed')}
+          </p>
+        )}
         {r.payment.balanceCents > 0 && (
           <p className="flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2.5 text-[13px] text-[oklch(0.42_0.1_70)] dark:text-warning">
             <Wallet className="mt-0.5 size-4 shrink-0" />
@@ -1611,6 +1746,9 @@ function DeliverDialog({ r, open, onOpenChange }: { r: Reservation; open: boolea
             <PaymentBadge status={r.payment.status} />
           </p>
         )}
+        <Field label={t('delivery.dateLabel')} hint={t('delivery.dateHint')}>
+          {(id) => <Input id={id} type="date" value={when} max={todayLocal()} onChange={(e) => setWhen(e.target.value)} className="w-[180px]" />}
+        </Field>
         <Field label={t('res.deliveryNote')}>{(id) => <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />}</Field>
         <label className="flex cursor-pointer items-start gap-3 text-sm">
           <Checkbox checked={checked} onCheckedChange={setChecked} className="mt-0.5" />

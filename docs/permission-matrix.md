@@ -5,40 +5,50 @@ request; the web app only uses them to decide what to show.
 
 ## Roles and permissions
 
-| Permission | Administrator | Deal manager | HQ approver | HQ reviewer | Network operations | Warehouse | Centre manager | Centre staff |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `users.manage` | ● |  |  |  |  |  |  |  |
-| `settings.manage` | ● |  |  |  |  |  |  |  |
-| `audit.view` | ● |  |  |  |  |  |  |  |
-| `deal.view` |  | ● | ● | ● |  |  |  |  |
-| `deal.create` |  | ● |  |  |  |  |  |  |
-| `deal.edit` |  | ● |  |  |  |  |  |  |
-| `deal.advance` |  | ● | ● |  |  |  |  |  |
-| `deal.hold` |  | ● | ● |  |  |  |  |  |
-| `deal.reopen` |  |  | ● |  |  |  |  |  |
-| `deal.duplicate_review` |  |  | ● |  |  |  |  |  |
-| `deal.assign_owner` |  |  | ● |  |  |  |  |  |
-| `deal.restricted_view` |  | ● | ● | ● |  |  |  |  |
-| `deal.document_upload` |  | ● | ● | ● |  |  |  |  |
-| `diligence.manage` |  | ● |  |  |  |  |  |  |
-| `diligence.review` |  |  | ● | ● |  |  |  |  |
-| `diligence.waive` |  |  | ● |  |  |  |  |  |
-| `offer.prepare` |  | ● |  |  |  |  |  |  |
-| `offer.submit` |  | ● |  |  |  |  |  |  |
-| `offer.approve` |  |  | ● |  |  |  |  |  |
-| `offer.issue` |  | ● |  |  |  |  |  |  |
-| `deal.sign` |  | ● | ● |  |  |  |  |  |
-| `deal.close` |  |  | ● |  |  |  |  |  |
-| `approvals.view` |  | ● | ● |  |  |  |  |  |
-| `location.view` | ● |  | ● |  | ● | ● |  |  |
-| `location.manage` | ● |  |  |  | ● |  |  |  |
-| `location.activate` ¹ |  |  | ● |  |  |  |  |  |
-| `catalogue.manage` | ● |  |  |  |  |  |  |  |
-| `request.queue` | ● |  | ● |  | ● |  |  |  |
-| `fulfilment.manage` | ● |  |  |  | ● | ● |  |  |
-| `reports.view` ¹ | ● |  | ● |  | ● |  |  |  |
-| `centre.workspace` |  |  |  |  |  |  | ● | ● |
-| `centre.team` ¹ |  |  |  |  |  |  | ● |  |
+| Permission | Administrator | Deal manager | HQ approver | HQ reviewer | Network operations | Warehouse | Centre manager | Centre staff | Clinical lead | Contracts office |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `users.manage` | ● |  |  |  |  |  |  |  |  |  |
+| `settings.manage` | ● |  |  |  |  |  |  |  |  |  |
+| `audit.view` | ● |  |  |  |  |  |  |  |  |  |
+| `deal.view` |  | ● | ● | ● |  |  |  |  |  |  |
+| `deal.create` |  | ● |  |  |  |  |  |  |  |  |
+| `deal.edit` |  | ● |  |  |  |  |  |  |  |  |
+| `deal.advance` |  | ● | ● |  |  |  |  |  |  |  |
+| `deal.hold` |  | ● | ● |  |  |  |  |  |  |  |
+| `deal.reopen` |  |  | ● |  |  |  |  |  |  |  |
+| `deal.duplicate_review` |  |  | ● |  |  |  |  |  |  |  |
+| `deal.assign_owner` |  |  | ● |  |  |  |  |  |  |  |
+| `deal.restricted_view` |  | ● | ● | ● |  |  |  |  |  |  |
+| `deal.document_upload` |  | ● | ● | ● |  |  |  |  |  |  |
+| `diligence.manage` |  | ● |  |  |  |  |  |  |  |  |
+| `diligence.review` |  |  | ● | ● |  |  |  |  |  |  |
+| `diligence.waive` |  |  | ● |  |  |  |  |  |  |  |
+| `offer.prepare` |  | ● |  |  |  |  |  |  |  |  |
+| `offer.submit` |  | ● |  |  |  |  |  |  |  |  |
+| `offer.approve` |  |  | ● |  |  |  |  |  |  |  |
+| `offer.issue` |  | ● |  |  |  |  |  |  |  |  |
+| `deal.sign` |  | ● | ● |  |  |  |  |  |  |  |
+| `deal.close` |  |  | ● |  |  |  |  |  |  |  |
+| `approvals.view` |  | ● | ● |  |  |  |  |  |  |  |
+| `location.view` | ● |  | ● |  | ● | ● |  |  |  |  |
+| `location.manage` | ● |  |  |  | ● |  |  |  |  |  |
+| `location.activate` ¹ |  |  | ● |  |  |  |  |  |  |  |
+| `catalogue.manage` | ● |  |  |  |  |  |  |  |  |  |
+| `request.queue` | ● |  | ● |  | ● |  |  |  |  |  |
+| `fulfilment.manage` | ● |  |  |  | ● | ● |  |  |  |  |
+| `patient.manage` |  |  |  |  |  |  | ● | ● |  |  |
+| `screening.run` |  |  |  |  |  |  | ● | ● |  |  |
+| `tele.request` |  |  |  |  |  |  | ● | ● |  |  |
+| `clinical.view` |  |  |  |  |  |  |  |  | ● |  |
+| `clinical.manage` |  |  |  |  |  |  |  |  | ● |  |
+| `tele.manage` |  |  |  |  |  |  |  |  | ● |  |
+| `reservation.manage` |  |  |  |  |  |  | ● | ● |  |  |
+| `reservation.discount` |  |  |  |  |  |  | ● |  |  | ● |
+| `reservation.review` |  |  |  |  |  |  |  |  |  | ● |
+| `sales.export` |  |  |  |  |  |  | ● |  |  | ● |
+| `reports.view` ¹ | ● |  | ● |  | ● |  |  |  |  |  |
+| `centre.workspace` |  |  |  |  |  |  | ● | ● |  |  |
+| `centre.team` ¹ |  |  |  |  |  |  | ● |  |  |  |
 
 ¹ Declared now so the matrix is complete; the screens arrive in later milestones (site activation, reports, centre team).
 

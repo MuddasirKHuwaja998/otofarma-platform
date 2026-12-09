@@ -125,7 +125,7 @@ describe('patients, AUDIOTEST and teleaudiology', () => {
     expect(list.map((x: { id: string }) => x.id)).toEqual([screeningId]);
 
     const dash = (await anna.get('/api/centre/dashboard')).body;
-    expect(dash).toMatchObject({ can: { patients: true, audiotest: true, tele: true }, protocol: { approved: false }, stats: { screenings: 1, screeningsMonth: 1, patients: 2, reservations: 0, sold: null } });
+    expect(dash).toMatchObject({ can: { patients: true, audiotest: true, tele: true }, protocol: { approved: false }, stats: { screenings: 1, screeningsMonth: 1, patients: 2, reservations: 0, sold: 0, commissionsAccrued: null } });
     expect(dash.recentScreenings[0].id).toBe(screeningId);
   });
 

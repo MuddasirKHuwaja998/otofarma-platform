@@ -94,7 +94,7 @@ for (const m of enumsSrc.matchAll(/export const (\w+)\s*(?::[^=]+)?=\s*\[([^\]]*
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/supplies.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\] as const/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/intake.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 // Phase 2: AUDIOTEST and teleaudiology (shared/src/audiotest.ts, shared/src/care.ts).
-for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts', 'shared/src/vision.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts', 'shared/src/vision.ts', 'shared/src/sales.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 const gatesSrc = fs.readFileSync(path.join(ROOT, 'server/src/modules/deals/gates.ts'), 'utf8');
 
 // Activity and notification messages: codes the server writes (msg: 'code' / kind: 'code' with params).
@@ -205,7 +205,7 @@ const DYNAMIC = {
   'res.method': ENUMS.PAYMENT_METHODS,
   'res.financing': ENUMS.FINANCING_STATUSES,
   'res.payStatus': ENUMS.PAYMENT_STATUSES,
-  'res.docKind': ENUMS.RESERVATION_DOCS,
+  'res.docKind': [...ENUMS.RESERVATION_DOCS, 'delivery'],
   'res.docHint': ENUMS.RESERVATION_DOCS,
   'res.quality': ['dark', 'bright', 'blurry', 'small', 'darkHint', 'brightHint', 'blurryHint', 'smallHint'],
   'res.check': ['lines_none', 'payment_invalid'],
@@ -214,11 +214,18 @@ const DYNAMIC = {
   'res.step': ['patient', 'products', 'payment', 'documents', 'summary'],
   'res.flow': ['patient', 'products', 'payment', 'documents', 'send'],
   'res.view': ['action', 'review', 'progress', 'done', 'all'],
-  'res.event': ['created', 'submitted', 'resubmitted', 'cancelled', 'docs_required', 'payment'],
+  'res.event': ['created', 'submitted', 'resubmitted', 'cancelled', 'docs_required', 'payment', 'details'],
   'res.availability': ENUMS.ITEM_AVAILABILITY,
   'contracts.tab': ['todo', 'docs_required', 'progress', 'ready_for_delivery', 'delivered', 'cancelled', 'all'],
   'contracts.empty': ['todo', 'other'],
-  'contracts.done': ['start_review', 'request_docs', 'approve', 'advance', 'cancel', 'payment'],
+  'contracts.done': ['start_review', 'request_docs', 'approve', 'advance', 'cancel', 'payment', 'details'],
+  // Phase 2, step 3: the sales register and the deliveries (shared/src/sales.ts).
+  'sales.stage': ENUMS.SALE_STAGES,
+  'sales.ear': ['right', 'left', 'both'],
+  'sales.preset': ['all', 'month', 'lastMonth', 'year', 'lastYear', 'custom'],
+  'delivery.stage': ENUMS.DELIVERY_STAGES,
+  'delivery.view': ['todo', 'transit', 'delayed', 'delivered', 'all'],
+  'delivery.empty': ['todo', 'transit', 'delayed', 'delivered', 'all'],
   'contracts.advance': ['payment_pending', 'in_production', 'ready_to_ship', 'shipped', 'ready_for_delivery', 'delivered'],
   'contracts.reason': ['blurry', 'cut', 'expired', 'wrong', 'unsigned'],
   // VISTATEST (shared/src/vision.ts).

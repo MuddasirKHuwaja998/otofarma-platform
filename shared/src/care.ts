@@ -61,14 +61,16 @@ export const EDITABLE_RESERVATION_STATUSES = ['draft', 'docs_required'] as const
 /** Statuses waiting for head office's check. */
 export const REVIEW_RESERVATION_STATUSES = ['submitted', 'under_review'] as const;
 
-/** Where head office may move an approved reservation next (forward only). */
+/**
+ * Where head office may move an approved reservation next (forward only). The last step, delivered, is the
+ * facility's: it hands the hearing aids to the patient and confirms it with the signed receipt.
+ */
 export const RESERVATION_NEXT: Partial<Record<ReservationStatus, ReservationStatus[]>> = {
   approved: ['payment_pending', 'in_production'],
   payment_pending: ['in_production'],
   in_production: ['ready_to_ship'],
   ready_to_ship: ['shipped'],
   shipped: ['ready_for_delivery'],
-  ready_for_delivery: ['delivered'],
 };
 
 /** Which ear a hearing aid is for; "both" is a binaural kit sold as one item. */

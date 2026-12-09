@@ -57,6 +57,9 @@ interface Dashboard {
     readyForDelivery: number | null;
     awaitingDelivery: number | null;
     delivered: number | null;
+    sold: number | null;
+    awaitingDevices: number | null;
+    deliveredDevices: number | null;
   };
   recentScreenings: ScreeningRow[];
   upcomingTele: ConsultRow[];
@@ -73,8 +76,8 @@ const MODULES: { id: FacilityModule; icon: LucideIcon; hue: string; to?: string 
   { id: 'audiotest', icon: Ear, hue: 'oklch(0.55 0.1 205)', to: '/centre/audiotest' },
   { id: 'reservations', icon: FilePenLine, hue: 'oklch(0.5 0.13 255)', to: '/centre/reservations' },
   { id: 'tele', icon: Video, hue: 'oklch(0.55 0.1 175)', to: '/centre/tele' },
-  { id: 'sales', icon: ShoppingBag, hue: 'oklch(0.56 0.06 265)' },
-  { id: 'deliveries', icon: PackageCheck, hue: 'oklch(0.6 0.1 65)' },
+  { id: 'sales', icon: ShoppingBag, hue: 'oklch(0.56 0.06 265)', to: '/centre/sales' },
+  { id: 'deliveries', icon: PackageCheck, hue: 'oklch(0.6 0.1 65)', to: '/centre/deliveries' },
   { id: 'commissions', icon: Wallet, hue: 'oklch(0.52 0.11 155)' },
 ];
 
@@ -122,11 +125,13 @@ export function FacilityHome() {
   }
   const st = data.stats;
   const blocked = data.location.status === 'suspended' || data.location.status === 'closed';
-  const live = (id: FacilityModule) => (id === 'audiotest' ? data.can.audiotest : id === 'tele' ? data.can.tele : id === 'reservations' ? data.can.reservations : false);
+  const live = (id: FacilityModule) => (id === 'audiotest' ? data.can.audiotest : id === 'tele' ? data.can.tele : id === 'reservations' || id === 'sales' || id === 'deliveries' ? data.can.reservations : false);
   const moduleStat: Partial<Record<FacilityModule, string>> = {
     audiotest: st.screenings !== null ? t('facility.moduleStat.audiotest', { count: st.screenings }) : undefined,
     tele: st.teleOpen !== null ? t('facility.moduleStat.tele', { count: st.teleOpen }) : undefined,
     reservations: st.reservationsOpen !== null ? t('facility.moduleStat.reservations', { count: st.reservationsOpen }) : undefined,
+    sales: st.sold !== null ? t('facility.moduleStat.sales', { count: st.sold }) : undefined,
+    deliveries: st.readyForDelivery ? t('facility.moduleStat.deliveriesReady', { count: st.readyForDelivery }) : st.awaitingDevices !== null ? t('facility.moduleStat.deliveries', { count: st.awaitingDevices }) : undefined,
   };
 
   return (
@@ -182,7 +187,7 @@ export function FacilityHome() {
         </Link>
       )}
       {!!st.readyForDelivery && (
-        <Link to="/centre/reservations?view=progress" className="-mt-3 flex items-center gap-3 rounded-xl border border-success/40 bg-success-soft px-4 py-3 text-[13.5px] font-medium text-success transition-colors hover:brightness-[0.98]">
+        <Link to="/centre/deliveries" className="-mt-3 flex items-center gap-3 rounded-xl border border-success/40 bg-success-soft px-4 py-3 text-[13.5px] font-medium text-success transition-colors hover:brightness-[0.98]">
           <PackageCheck className="size-5 shrink-0" />
           <span className="flex-1">{t('facility.readyBanner', { count: st.readyForDelivery })}</span>
           <ArrowRight className="size-4 shrink-0" />
@@ -192,7 +197,7 @@ export function FacilityHome() {
       {/* Operational overview */}
       <section className="grid gap-3">
         <h2 className="label-caps px-0.5">{t('facility.overview')}</h2>
-        <div className={cn('grid grid-cols-2 gap-3 sm:gap-4', data.can.reservations ? 'lg:grid-cols-3' : 'xl:grid-cols-4')}>
+        <div className={cn('grid grid-cols-2 gap-3 sm:gap-4', data.can.reservations ? 'lg:grid-cols-4' : 'xl:grid-cols-4')}>
           <Stat label={t('facility.stat.screenings')} value={st.screenings} sub={st.screeningsMonth !== null ? t('facility.stat.thisMonth', { count: st.screeningsMonth }) : undefined} icon={Ear} hue="oklch(0.55 0.1 205)" to="/centre/audiotest" />
           <Stat label={t('facility.stat.tele')} value={st.teleCompleted} sub={st.teleOpen ? t('facility.stat.teleOpen', { count: st.teleOpen }) : t('facility.stat.teleNone')} icon={Video} hue="oklch(0.55 0.1 175)" to="/centre/tele" delay={0.05} />
           <Stat label={t('facility.stat.refer')} value={st.screeningsRefer} sub={t('facility.stat.referSub')} icon={CalendarClock} hue="oklch(0.66 0.15 70)" to="/centre/audiotest" delay={0.1} />
@@ -200,7 +205,9 @@ export function FacilityHome() {
           {data.can.reservations && (
             <>
               <Stat label={t('facility.stat.reservations')} value={st.reservationsOpen} sub={st.reservationsAction ? t('facility.stat.toComplete', { count: st.reservationsAction }) : t('facility.stat.sentTotal', { count: st.reservations ?? 0 })} icon={FilePenLine} hue="oklch(0.5 0.13 255)" to="/centre/reservations" delay={0.2} />
-              <Stat label={t('facility.stat.awaitingDelivery')} value={st.awaitingDelivery} sub={t('facility.stat.deliveredTotal', { count: st.delivered ?? 0 })} icon={Truck} hue="oklch(0.6 0.1 65)" to="/centre/reservations?view=progress" delay={0.25} />
+              <Stat label={t('facility.stat.sold')} value={st.sold} sub={t('facility.stat.soldSub')} icon={ShoppingBag} hue="oklch(0.56 0.06 265)" to="/centre/sales" delay={0.25} />
+              <Stat label={t('facility.stat.awaitingDelivery')} value={st.awaitingDevices} sub={st.readyForDelivery ? t('facility.stat.readyNow', { count: st.readyForDelivery }) : t('facility.stat.awaitingSub')} icon={Truck} hue="oklch(0.6 0.1 65)" to="/centre/deliveries?view=transit" delay={0.3} />
+              <Stat label={t('facility.stat.delivered')} value={st.deliveredDevices} sub={t('facility.stat.deliveredSub', { count: st.delivered ?? 0 })} icon={PackageCheck} hue="oklch(0.52 0.11 155)" to="/centre/deliveries?view=delivered" delay={0.35} />
             </>
           )}
         </div>

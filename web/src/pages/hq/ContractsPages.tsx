@@ -11,6 +11,8 @@ import {
   FileWarning,
   Headphones,
   PackageCheck,
+  Pencil,
+  Receipt,
   Search,
   Send,
   Settings2,
@@ -26,17 +28,21 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { RESERVATION_DOCS, type ReservationDoc, type ReservationStatus } from '@oto/shared';
+import { RESERVATION_DOCS, SERIAL_PATTERN, type ReservationDoc, type ReservationStatus } from '@oto/shared';
 import { fullName, PatientInitials } from '@/components/care/patients';
 import {
   ContractPatientCard,
+  DeliveryFacts,
   DocumentGrid,
   EmptyReservations,
   EventTimeline,
   LinesList,
   PaymentSummary,
+  ReceiptDocs,
+  receiptUrl,
   ReservationLineItem,
   ReservationStatusBadge,
+  SideTag,
   StatusTracker,
   Totals,
   type Reservation,
@@ -162,13 +168,17 @@ function Stat({ label, value, icon: Icon, hue, onClick }: { label: string; value
 function RequiredDocsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['reservation-settings'], queryFn: () => get<{ requiredDocs: ReservationDoc[] }>('/api/reservations/settings'), enabled: open });
+  const { data } = useQuery({ queryKey: ['reservation-settings'], queryFn: () => get<{ requiredDocs: ReservationDoc[]; deliveryReceiptRequired: boolean }>('/api/reservations/settings'), enabled: open });
   const [sel, setSel] = useState<ReservationDoc[]>([]);
+  const [receipt, setReceipt] = useState(true);
   useEffect(() => {
-    if (data && open) setSel(data.requiredDocs);
+    if (data && open) {
+      setSel(data.requiredDocs);
+      setReceipt(data.deliveryReceiptRequired);
+    }
   }, [data, open]);
   const save = useMutation({
-    mutationFn: () => put<{ requiredDocs: ReservationDoc[] }>('/api/reservations/settings', { requiredDocs: sel }),
+    mutationFn: () => put<{ requiredDocs: ReservationDoc[]; deliveryReceiptRequired: boolean }>('/api/reservations/settings', { requiredDocs: sel, deliveryReceiptRequired: receipt }),
     onSuccess: (x) => {
       qc.setQueryData(['reservation-settings'], x);
       void qc.invalidateQueries({ queryKey: ['reservation'] });
@@ -204,6 +214,16 @@ function RequiredDocsDialog({ open, onOpenChange }: { open: boolean; onOpenChang
             </label>
           ))}
           <p className="mt-2 text-xs text-subtle">{t('contracts.requiredDocsHint')}</p>
+          <div className="mt-3 grid gap-1 border-t border-line pt-4">
+            <p className="text-[13px] font-semibold">{t('contracts.deliverySection')}</p>
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg px-1 py-1.5 text-sm hover:bg-surface-2">
+              <Checkbox checked={receipt} onCheckedChange={setReceipt} className="mt-0.5" />
+              <span className="grid gap-0.5">
+                <span>{t('contracts.receiptRequired')}</span>
+                <span className="text-xs text-subtle">{t('contracts.receiptRequiredHint')}</span>
+              </span>
+            </label>
+          </div>
         </div>
       )}
     </Dialog>
@@ -214,12 +234,13 @@ function RequiredDocsDialog({ open, onOpenChange }: { open: boolean; onOpenChang
 // One reservation, as the contracts office handles it
 
 function ContractDetail({ id }: { id: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const confirm = useConfirm();
   const { data: r, isLoading, error } = useQuery({ queryKey: ['reservation', 'hq', id], queryFn: () => get<{ reservation: Reservation }>(`/api/hq/reservations/${id}`).then((x) => x.reservation) });
   const [request, setRequest] = useState(false);
   const [ship, setShip] = useState<ReservationStatus | null>(null);
+  const [details, setDetails] = useState(false);
   const [reject, setReject] = useState<ReservationDocument | null>(null);
   const set = (x: { reservation: Reservation }) => {
     qc.setQueryData(['reservation', 'hq', id], x.reservation);
@@ -314,7 +335,7 @@ function ContractDetail({ id }: { id: string }) {
       )}
 
       {/* What to do now */}
-      {(r.can.review || r.can.advance.length > 0 || r.status === 'docs_required') && (
+      {(r.can.review || r.can.advance.length > 0 || r.status === 'docs_required' || r.status === 'ready_for_delivery') && (
         <section className="card grid gap-4 border-accent/40 p-[var(--pad-card)] ring-1 ring-accent/20">
           {r.can.review ? (
             <>
@@ -436,13 +457,30 @@ function ContractDetail({ id }: { id: string }) {
             )}
           </Card>
           <PaymentCard r={r} onSave={(body) => action.mutate({ action: 'payment', ...body })} saving={action.isPending && action.variables?.action === 'payment'} />
-          {(r.shipping.carrier || r.shipping.expectedDeliveryOn) && (
-            <Card icon={Truck} title={t('res.shipping')}>
-              <dl className="grid gap-2 text-sm">
-                {r.shipping.carrier && <Pair k={t('res.carrier')} v={r.shipping.carrier} />}
-                {r.shipping.tracking && <Pair k={t('res.tracking')} v={<span className="font-mono text-[13px]">{r.shipping.tracking}</span>} />}
-                {r.shipping.expectedDeliveryOn && <Pair k={t('res.expected')} v={date(r.shipping.expectedDeliveryOn)} />}
-              </dl>
+          {r.delivery.stage && (
+            <Card icon={Truck} title={t('delivery.card')}>
+              <DeliveryFacts r={r} />
+              <div className="mt-3 flex flex-wrap gap-2">
+                {r.can.deliveryDetails && (
+                  <Button variant="secondary" size="sm" onClick={() => setDetails(true)}>
+                    <Pencil />
+                    {t('contracts.editDetails')}
+                  </Button>
+                )}
+                {r.can.receipt && (
+                  <Button variant="ghost" size="sm" asChild>
+                    <a href={receiptUrl(r.id, i18n.language)} target="_blank" rel="noopener">
+                      <Receipt />
+                      {t('delivery.receipt.open')}
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </Card>
+          )}
+          {(r.status === 'ready_for_delivery' || r.status === 'delivered') && (
+            <Card icon={Receipt} title={t('res.docKind.delivery')} subtitle={r.delivery.receiptRequired ? t('delivery.receipt.requiredHint') : undefined}>
+              <ReceiptDocs docs={r.delivery.documents} />
             </Card>
           )}
           {(r.requirements || r.notes) && (
@@ -478,7 +516,8 @@ function ContractDetail({ id }: { id: string }) {
       </div>
 
       <RequestDocsDialog open={request} onOpenChange={setRequest} r={r} loading={action.isPending} onSend={(message) => action.mutate({ action: 'request_docs', message }, { onSuccess: () => setRequest(false) })} />
-      <ShipDialog open={!!ship} onOpenChange={(o) => !o && setShip(null)} r={r} loading={action.isPending} onSend={(v) => action.mutate({ action: 'advance', to: 'shipped', ...v }, { onSuccess: () => setShip(null) })} />
+      <DeliveryDialog mode="ship" open={!!ship} onOpenChange={(o) => !o && setShip(null)} r={r} loading={action.isPending} onSend={(v) => action.mutate({ action: 'advance', to: 'shipped', ...v }, { onSuccess: () => setShip(null) })} />
+      <DeliveryDialog mode="details" open={details} onOpenChange={setDetails} r={r} loading={action.isPending} onSend={(v) => action.mutate({ action: 'details', ...v }, { onSuccess: () => setDetails(false) })} />
       <RejectDocDialog doc={reject} onClose={() => setReject(null)} loading={review.isPending} onSend={(note) => review.mutate({ docId: reject!.id, status: 'rejected', note }, { onSuccess: () => setReject(null) })} />
     </div>
   );
@@ -665,40 +704,104 @@ function RejectDocDialog({ doc, onClose, onSend, loading }: { doc: ReservationDo
   );
 }
 
-function ShipDialog({ open, onOpenChange, r, onSend, loading }: { open: boolean; onOpenChange: (o: boolean) => void; r: Reservation; onSend: (v: { carrier: string | null; tracking: string | null; expectedDeliveryOn: string | null }) => void; loading: boolean }) {
+interface DeliveryValues {
+  carrier: string | null;
+  tracking: string | null;
+  expectedDeliveryOn: string | null;
+  serials: { lineId: string; right?: string; left?: string }[];
+}
+
+/**
+ * Shipping and delivery details: the serial numbers of each hearing aid, the carrier and the expected date.
+ * "ship" moves the order to shipped; "details" only saves them (at any point after approval).
+ */
+function DeliveryDialog({ mode, open, onOpenChange, r, onSend, loading }: { mode: 'ship' | 'details'; open: boolean; onOpenChange: (o: boolean) => void; r: Reservation; onSend: (v: DeliveryValues) => void; loading: boolean }) {
   const { t } = useTranslation();
   const [carrier, setCarrier] = useState('');
   const [tracking, setTracking] = useState('');
   const [when, setWhen] = useState('');
+  const [serials, setSerials] = useState<Record<string, { right: string; left: string }>>({});
+  const aids = r.lines.filter((l) => l.kind === 'hearing_aid');
   useEffect(() => {
     if (open) {
       setCarrier(r.shipping.carrier ?? '');
       setTracking(r.shipping.tracking ?? '');
       setWhen(toDateInput(r.shipping.expectedDeliveryOn));
+      setSerials(Object.fromEntries(r.lines.map((l) => [l.id, { right: l.serialRight ?? '', left: l.serialLeft ?? '' }])));
     }
-  }, [open, r.shipping]);
+  }, [open, r.shipping, r.lines]);
+  const bad = (v: string) => !!v.trim() && !SERIAL_PATTERN.test(v.trim());
+  const invalid = aids.some((l) => bad(serials[l.id]?.right ?? '') || bad(serials[l.id]?.left ?? ''));
+  const values = (): DeliveryValues => ({
+    carrier: carrier.trim() || null,
+    tracking: tracking.trim() || null,
+    expectedDeliveryOn: when || null,
+    serials: aids.map((l) => ({ lineId: l.id, ...(l.side !== 'left' ? { right: serials[l.id]?.right.trim() ?? '' } : {}), ...(l.side !== 'right' ? { left: serials[l.id]?.left.trim() ?? '' } : {}) })),
+  });
+  const changed = () => {
+    const v = values();
+    return (
+      mode === 'ship' ||
+      v.carrier !== r.shipping.carrier ||
+      v.tracking !== r.shipping.tracking ||
+      v.expectedDeliveryOn !== (r.shipping.expectedDeliveryOn ?? null) ||
+      aids.some((l) => (serials[l.id]?.right.trim() || null) !== l.serialRight || (serials[l.id]?.left.trim() || null) !== l.serialLeft)
+    );
+  };
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t('contracts.shipTitle', { number: r.number })}
-      description={t('contracts.shipBody', { shop: r.location?.name ?? '' })}
+      title={mode === 'ship' ? t('contracts.shipTitle', { number: r.number }) : t('contracts.detailsTitle', { number: r.number })}
+      description={mode === 'ship' ? t('contracts.shipBody', { shop: r.location?.name ?? '' }) : t('contracts.detailsBody', { shop: r.location?.name ?? '' })}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" loading={loading} onClick={() => onSend({ carrier: carrier.trim() || null, tracking: tracking.trim() || null, expectedDeliveryOn: when || null })}>
+          <Button variant="primary" loading={loading} disabled={invalid} onClick={() => (changed() ? onSend(values()) : onOpenChange(false))}>
             <Truck />
-            {t('contracts.advance.shipped')}
+            {mode === 'ship' ? t('contracts.advance.shipped') : t('common.save')}
           </Button>
         </>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t('res.carrier')}>{(id) => <Input id={id} value={carrier} onChange={(e) => setCarrier(e.target.value)} maxLength={80} autoFocus />}</Field>
-        <Field label={t('res.tracking')}>{(id) => <Input id={id} value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={120} className="font-mono" />}</Field>
-        <Field label={t('res.expected')} className="sm:col-span-2">{(id) => <Input id={id} type="date" value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>
+      <div className="grid gap-4">
+        {aids.length > 0 && (
+          <fieldset className="grid gap-2.5">
+            <legend className="mb-1 text-[13px] font-semibold">{t('delivery.serials')}</legend>
+            {aids.flatMap((l) =>
+              (l.side === 'both' ? (['right', 'left'] as const) : l.side === 'left' ? (['left'] as const) : (['right'] as const)).map((ear) => {
+                const v = serials[l.id]?.[ear] ?? '';
+                return (
+                  <div key={`${l.id}-${ear}`} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_200px]">
+                    <span className="flex min-w-0 items-center gap-2 text-sm">
+                      <SideTag side={ear} />
+                      <span className="truncate">{l.model ?? l.name}</span>
+                    </span>
+                    <Input
+                      value={v}
+                      onChange={(e) => setSerials((x) => ({ ...x, [l.id]: { right: x[l.id]?.right ?? '', left: x[l.id]?.left ?? '', [ear]: e.target.value } }))}
+                      maxLength={40}
+                      placeholder={t('delivery.serialPh')}
+                      aria-label={`${t('delivery.serial')} · ${t(`res.side.${ear}`)} · ${l.name}`}
+                      aria-invalid={bad(v) || undefined}
+                      className={cn('font-mono', bad(v) && 'border-danger')}
+                    />
+                  </div>
+                );
+              }),
+            )}
+            <p className="text-xs text-subtle">{invalid ? <span className="text-danger">{t('delivery.serialInvalid')}</span> : t('delivery.serialHint')}</p>
+          </fieldset>
+        )}
+        <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+          <Field label={t('res.carrier')}>{(id) => <Input id={id} value={carrier} onChange={(e) => setCarrier(e.target.value)} maxLength={80} />}</Field>
+          <Field label={t('res.tracking')}>{(id) => <Input id={id} value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={120} className="font-mono" />}</Field>
+          <Field label={t('res.expected')} hint={t('contracts.expectedHint')} className="sm:col-span-2">
+            {(id) => <Input id={id} type="date" value={when} onChange={(e) => setWhen(e.target.value)} className="w-[180px]" />}
+          </Field>
+        </div>
       </div>
     </Dialog>
   );

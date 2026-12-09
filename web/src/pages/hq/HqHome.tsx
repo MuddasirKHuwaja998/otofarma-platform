@@ -1,6 +1,6 @@
 import { COMPLETED_STATUSES, WORKING_STATUSES } from '@oto/shared';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, Ear, FilePenLine, FileSearch, Inbox, PauseCircle, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, Ear, FilePenLine, FileSearch, Inbox, PackageCheck, PauseCircle, Settings, ShieldCheck, ShoppingBag, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +28,7 @@ interface Home {
   isAdmin: boolean;
   supplies: { toDecide: number; toShip: number; issues: number } | null;
   shops: Record<string, number> | null;
-  contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number } | null;
+  contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number; delayed: number } | null;
   care: { teleWaiting: number; teleScheduled: number; teleInProgress: number; screeningsMonth: number; referMonth: number } | null;
 }
 
@@ -124,6 +124,8 @@ export function HqHome() {
         {(data.supplies || data.shops) && <SupplyStrip data={data} />}
         <div className="grid gap-4 sm:grid-cols-3">
           {can('reservation.review') && <QuickLink to="/hq/reservations" icon={<FilePenLine />} title={t('nav.contracts')} body={t('home.contractsBody')} />}
+          {can('reservation.review') && <QuickLink to="/hq/sales" icon={<ShoppingBag />} title={t('nav.sales')} body={t('home.salesBody')} />}
+          {can('reservation.review') && <QuickLink to="/hq/deliveries" icon={<PackageCheck />} title={t('nav.deliveries')} body={t('home.deliveriesBody')} />}
           {can('tele.manage') && <QuickLink to="/hq/tele" icon={<Video />} title={t('nav.teleDesk')} body={t('home.teleBody')} />}
           {can('clinical.view') && <QuickLink to="/hq/screenings" icon={<Ear />} title={t('nav.screenings')} body={t('home.screeningsBody')} />}
           {can('clinical.manage') && <QuickLink to="/hq/clinical" icon={<SlidersHorizontal />} title={t('nav.clinicalSettings')} body={t('home.clinicalSettingsBody')} />}

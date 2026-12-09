@@ -1119,6 +1119,9 @@ export const reservations = pgTable(
     shippingCarrier: text('shipping_carrier'),
     shippingTracking: text('shipping_tracking'),
     expectedDeliveryOn: date('expected_delivery_on'),
+    /** When head office put the hearing aids into production and shipped them (module 05). */
+    productionStartedAt: ts('production_started_at'),
+    shippedAt: ts('shipped_at'),
     cancelReason: text('cancel_reason'),
     createdBy: uuid('created_by').references(() => users.id),
     submittedBy: uuid('submitted_by').references(() => users.id),
@@ -1127,12 +1130,20 @@ export const reservations = pgTable(
     approvedAt: ts('approved_at'),
     approvedBy: uuid('approved_by').references(() => users.id),
     deliveredAt: ts('delivered_at'),
+    /** The day the patient received the hearing aids, as the facility confirmed it (may be before deliveredAt). */
+    deliveredOn: date('delivered_on'),
+    deliveryConfirmedBy: uuid('delivery_confirmed_by').references(() => users.id),
     statusChangedAt: ts('status_changed_at').notNull().defaultNow(),
     lockVersion: integer('lock_version').notNull().default(1),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
-  (t) => [index('reservations_location_idx').on(t.locationId, t.status), index('reservations_status_idx').on(t.status, t.statusChangedAt), index('reservations_patient_idx').on(t.patientId)],
+  (t) => [
+    index('reservations_location_idx').on(t.locationId, t.status),
+    index('reservations_status_idx').on(t.status, t.statusChangedAt),
+    index('reservations_patient_idx').on(t.patientId),
+    index('reservations_sales_idx').on(t.locationId, t.firstSubmittedAt),
+  ],
 );
 
 /** One product on a reservation; the price is copied from the catalogue and never changes after. */
@@ -1158,6 +1169,9 @@ export const reservationLines = pgTable(
     vatRate: integer('vat_rate'),
     /** Price charged per unit, VAT included. */
     unitCents: money('unit_cents').notNull(),
+    /** Serial numbers of the hearing aids, filled in by head office when known (a binaural kit has both). */
+    serialRight: text('serial_right'),
+    serialLeft: text('serial_left'),
     sort: integer('sort').notNull().default(0),
   },
   (t) => [index('reservation_lines_res_idx').on(t.reservationId)],
