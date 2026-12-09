@@ -10,3 +10,4 @@ export * from './audiotest.js';
 export * from './care.js';
 export * from './vision.js';
 export * from './sales.js';
+export * from './commissions.js';

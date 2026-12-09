@@ -15,6 +15,7 @@ export const ROLES = [
   'centre_staff',
   'hq_clinical',
   'hq_contracts',
+  'hq_finance',
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -28,6 +29,7 @@ export const HQ_ROLES: readonly Role[] = [
   'warehouse',
   'hq_clinical',
   'hq_contracts',
+  'hq_finance',
 ];
 export const CENTRE_ROLES: readonly Role[] = ['centre_manager', 'centre_staff'];
 
@@ -40,6 +42,7 @@ export const PRIVILEGED_ROLES: readonly Role[] = [
   'network_ops',
   'hq_clinical',
   'hq_contracts',
+  'hq_finance',
 ];
 
 export const SCOPE_KINDS = ['all', 'region', 'deal', 'location'] as const;

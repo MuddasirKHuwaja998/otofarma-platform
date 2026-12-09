@@ -20,6 +20,7 @@ import { z } from 'zod';
 import type { Tx } from '../../db/client.js';
 import { locations, patients, reservationDocuments, reservationLines, reservations } from '../../db/schema.js';
 import { patientBrief } from '../care/common.js';
+import { commissionByContract } from '../commissions/service.js';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -98,7 +99,7 @@ export interface SaleRow {
   paymentMethod: string | null;
   paymentStatus: string;
   depositReceivedCents: number;
-  /** Commissions come with step 4: null until the rules are set. */
+  /** The facility's commission on the contract (estimated or earned); null when no rule applies. */
   commissionCents: number | null;
 }
 
@@ -124,6 +125,7 @@ export async function saleRows(tx: Tx, where: SQL | undefined, tz: string, today
     : [];
   const byRes = new Map<string, typeof lines>();
   for (const l of lines) byRes.set(l.reservationId, [...(byRes.get(l.reservationId) ?? []), l]);
+  const commission = await commissionByContract(tx, ids);
   return rows.map(({ r, p, l, contractDate }) => {
     const mine = byRes.get(r.id) ?? [];
     const aids = mine.filter((x) => x.kind === 'hearing_aid');
@@ -151,7 +153,7 @@ export async function saleRows(tx: Tx, where: SQL | undefined, tz: string, today
       paymentMethod: r.paymentMethod,
       paymentStatus: r.paymentStatus,
       depositReceivedCents: r.depositReceivedCents,
-      commissionCents: null,
+      commissionCents: commission.get(r.id) ?? null,
     };
   });
 }

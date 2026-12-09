@@ -5,6 +5,7 @@ import {
   BarChart3,
   Banknote,
   CalendarClock,
+  Clock,
   Ear,
   Eye,
   Factory,
@@ -41,7 +42,7 @@ import { cn, firstName } from '@/lib/utils';
 
 interface Dashboard {
   location: { id: string; code: string; name: string; status: string; town: string; province: string | null };
-  can: { patients: boolean; audiotest: boolean; tele: boolean; reservations: boolean };
+  can: { patients: boolean; audiotest: boolean; tele: boolean; reservations: boolean; commissions: boolean };
   protocol: { approved: boolean; version: number } | null;
   stats: {
     screenings: number | null;
@@ -60,6 +61,10 @@ interface Dashboard {
     sold: number | null;
     awaitingDevices: number | null;
     deliveredDevices: number | null;
+    commissionsAccrued: number | null;
+    commissionsAwaiting: number | null;
+    commissionsExpected: number | null;
+    commissionsPaid: number | null;
   };
   recentScreenings: ScreeningRow[];
   upcomingTele: ConsultRow[];
@@ -78,7 +83,7 @@ const MODULES: { id: FacilityModule; icon: LucideIcon; hue: string; to?: string 
   { id: 'tele', icon: Video, hue: 'oklch(0.55 0.1 175)', to: '/centre/tele' },
   { id: 'sales', icon: ShoppingBag, hue: 'oklch(0.56 0.06 265)', to: '/centre/sales' },
   { id: 'deliveries', icon: PackageCheck, hue: 'oklch(0.6 0.1 65)', to: '/centre/deliveries' },
-  { id: 'commissions', icon: Wallet, hue: 'oklch(0.52 0.11 155)' },
+  { id: 'commissions', icon: Wallet, hue: 'oklch(0.52 0.11 155)', to: '/centre/commissions' },
 ];
 
 /** The patient's journey in Miko's ten steps; the first eight work today. */
@@ -91,8 +96,8 @@ const JOURNEY: { id: string; icon: LucideIcon; live: boolean }[] = [
   { id: 'transmit', icon: Send, live: true },
   { id: 'production', icon: Factory, live: true },
   { id: 'delivery', icon: PackageCheck, live: true },
-  { id: 'accrual', icon: Wallet, live: false },
-  { id: 'payout', icon: Banknote, live: false },
+  { id: 'accrual', icon: Wallet, live: true },
+  { id: 'payout', icon: Banknote, live: true },
 ];
 
 /** An affiliated facility's home: its modules, today's figures and what needs attention. */
@@ -125,13 +130,14 @@ export function FacilityHome() {
   }
   const st = data.stats;
   const blocked = data.location.status === 'suspended' || data.location.status === 'closed';
-  const live = (id: FacilityModule) => (id === 'audiotest' ? data.can.audiotest : id === 'tele' ? data.can.tele : id === 'reservations' || id === 'sales' || id === 'deliveries' ? data.can.reservations : false);
+  const live = (id: FacilityModule) => (id === 'audiotest' ? data.can.audiotest : id === 'tele' ? data.can.tele : id === 'reservations' || id === 'sales' || id === 'deliveries' ? data.can.reservations : id === 'commissions' ? data.can.commissions : false);
   const moduleStat: Partial<Record<FacilityModule, string>> = {
     audiotest: st.screenings !== null ? t('facility.moduleStat.audiotest', { count: st.screenings }) : undefined,
     tele: st.teleOpen !== null ? t('facility.moduleStat.tele', { count: st.teleOpen }) : undefined,
     reservations: st.reservationsOpen !== null ? t('facility.moduleStat.reservations', { count: st.reservationsOpen }) : undefined,
     sales: st.sold !== null ? t('facility.moduleStat.sales', { count: st.sold }) : undefined,
     deliveries: st.readyForDelivery ? t('facility.moduleStat.deliveriesReady', { count: st.readyForDelivery }) : st.awaitingDevices !== null ? t('facility.moduleStat.deliveries', { count: st.awaitingDevices }) : undefined,
+    commissions: st.commissionsAccrued !== null ? t('facility.moduleStat.commissions', { amount: money(st.commissionsAccrued) }) : undefined,
   };
 
   return (
@@ -211,6 +217,15 @@ export function FacilityHome() {
             </>
           )}
         </div>
+        {data.can.commissions && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+            <>
+              <Stat label={t('facility.stat.commissionsEarned')} value={st.commissionsAccrued} money sub={st.commissionsExpected ? t('facility.stat.commissionsExpected', { amount: money(st.commissionsExpected) }) : t('facility.stat.commissionsYear')} icon={Wallet} hue="oklch(0.52 0.11 155)" to="/centre/commissions" delay={0.4} />
+              <Stat label={t('facility.stat.commissionsAwaiting')} value={st.commissionsAwaiting} money sub={t('facility.stat.commissionsAwaitingSub')} icon={Clock} hue="oklch(0.5 0.13 255)" to="/centre/commissions?status=approved" delay={0.45} />
+              <Stat label={t('facility.stat.commissionsPaid')} value={st.commissionsPaid} money sub={t('facility.stat.commissionsYear')} icon={Banknote} hue="oklch(0.55 0.1 205)" to="/centre/commissions?tab=payments" delay={0.5} />
+            </>
+          </div>
+        )}
       </section>
 
       {/* Operational modules */}
@@ -341,7 +356,7 @@ export function FacilityHome() {
   );
 }
 
-function Stat({ label, value, sub, icon: Icon, hue, to, delay = 0 }: { label: string; value: number | null; sub?: string; icon: LucideIcon; hue: string; to: string; delay?: number }) {
+function Stat({ label, value, sub, icon: Icon, hue, to, delay = 0, money: isMoney }: { label: string; value: number | null; sub?: string; icon: LucideIcon; hue: string; to: string; delay?: number; money?: boolean }) {
   return (
     <Link to={to}>
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.35 }} className="card hover-lift group relative h-full overflow-hidden p-4 sm:p-5">
@@ -352,7 +367,7 @@ function Stat({ label, value, sub, icon: Icon, hue, to, delay = 0 }: { label: st
             <Icon className="size-4" />
           </span>
         </div>
-        <div className="mt-3 text-[32px] font-semibold leading-none tracking-[-0.03em]">{value === null ? '—' : <CountUp value={value} />}</div>
+        <div className={cn('mt-3 truncate font-semibold leading-none tracking-[-0.03em] tabular-nums', isMoney ? 'text-[22px] sm:text-[26px]' : 'text-[32px]')}>{value === null ? '—' : <CountUp value={value} format={isMoney ? (n) => money(Math.round(n)) : undefined} />}</div>
         {sub && <p className="mt-1.5 truncate text-xs text-subtle">{sub}</p>}
       </motion.div>
     </Link>

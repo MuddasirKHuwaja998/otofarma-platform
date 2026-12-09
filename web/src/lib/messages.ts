@@ -1,5 +1,5 @@
 import i18n from './i18n';
-import { date } from './format';
+import { date, money } from './format';
 
 /**
  * The server records activity entries and notifications with a message code and raw values
@@ -25,6 +25,8 @@ export function message(scope: 'log' | 'notif', code: string | undefined, params
     else if (k === 'date') values[k] = /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? date(String(v)) : v;
     else if (k === 'fields') values[k] = String(v).split(',').map((f) => t(`field.${f}`, { defaultValue: f })).join(', ');
     else if (k === 'count') values[k] = Number(v);
+    // Amounts travel in cents and are written in the reader's format.
+    else if (k === 'cents') values.amount = money(Number(v));
     else values[k] = v;
   }
   return t(`${scope}.${code}`, values);

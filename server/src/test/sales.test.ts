@@ -137,7 +137,13 @@ describe('sales register and deliveries', () => {
     // Confirmed: the DIVA pair (2 × 1000 € + 4 domes at 3 €) and the kit (3500 €, two hearing aids).
     expect(reg.summary).toMatchObject({ confirmed: 2, devices: 4, revenueCents: 200000 + 1200 + 350000, averageCents: Math.round((201200 + 350000) / 2), reserved: 1, reservedCents: 300000, cancelled: 1, total: 4 });
     const row = (n: string) => reg.items.find((x: { number: string }) => x.number === n);
-    expect(row(sale.pair.number)).toMatchObject({ stage: 'confirmed', delivery: 'ready', devices: 2, ear: 'both', accessories: 4, paymentMethod: 'cash', paymentStatus: 'deposit', commissionCents: null, models: ['DIVA RIC'] });
+    expect(row(sale.pair.number)).toMatchObject({ stage: 'confirmed', delivery: 'ready', devices: 2, ear: 'both', accessories: 4, paymentMethod: 'cash', paymentStatus: 'deposit', models: ['DIVA RIC'] });
+    // The demo network agreement applies here too: the manager sees the estimated commission, shop staff do not.
+    expect(row(sale.pair.number).commissionCents).toBeGreaterThan(0);
+    expect(reg.showCommission).toBe(true);
+    const staffView = (await piero.get('/api/centre/sales')).body;
+    expect(staffView.showCommission).toBe(false);
+    expect(staffView.items.every((x: { commissionCents: number | null }) => x.commissionCents === null)).toBe(true);
     expect(row(sale.kit.number)).toMatchObject({ stage: 'confirmed', delivery: 'in_production', devices: 2, ear: 'both', delayed: true });
     expect(row(sale.single.number)).toMatchObject({ stage: 'reserved', delivery: null, devices: 1, ear: 'right' });
     expect(row(sale.gone.number)).toMatchObject({ stage: 'cancelled', delivery: null });

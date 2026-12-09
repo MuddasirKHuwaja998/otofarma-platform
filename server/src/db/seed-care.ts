@@ -17,6 +17,7 @@ import {
 import type { Tx } from './client.js';
 import { assignments, locations, patients, screeningProtocols, screenings, teleConsults, users } from './schema.js';
 import { seedReservationDemo } from './seed-reservations.js';
+import { seedCommissionDemo } from './seed-commissions.js';
 import { seedVisionDemo } from './seed-vision.js';
 
 type Truth = Record<Ear, Record<AudioFrequency, number>>;
@@ -40,7 +41,7 @@ const seqNext = async (tx: Tx, seq: string) => Number(((await tx.execute(sql`sel
  */
 export async function seedFacilityDemo(
   tx: Tx,
-  opts: { passwordHash: string; regionId: string; miko: string; day: (n: number) => string; at: (n: number, hour?: number) => Date },
+  opts: { passwordHash: string; regionId: string; miko: string; tz: string; day: (n: number) => string; at: (n: number, hour?: number) => Date },
 ) {
   const { day, at } = opts;
   const code = locationCode(await seqNext(tx, 'location_code_seq'));
@@ -57,9 +58,11 @@ export async function seedFacilityDemo(
   const anna = await person('anna', 'Anna Ferraro', 'centre_manager', 'location', shop!.id);
   const valeria = await person('valeria', 'Dott.ssa Valeria Conte', 'hq_clinical', 'all', null);
   const federica = await person('federica', 'Federica Leone', 'hq_contracts', 'all', null);
+  const lorenzo = await person('lorenzo', 'Lorenzo Marino', 'hq_finance', 'all', null);
   await tx.insert(assignments).values([
     { userId: opts.miko, role: 'hq_clinical', scopeKind: 'all', validFrom: day(-90) },
     { userId: opts.miko, role: 'hq_contracts', scopeKind: 'all', validFrom: day(-90) },
+    { userId: opts.miko, role: 'hq_finance', scopeKind: 'all', validFrom: day(-90) },
   ]);
 
   const [proto] = await tx.select().from(screeningProtocols).where(eq(screeningProtocols.active, true));
@@ -164,5 +167,7 @@ export async function seedFacilityDemo(
   });
   // VISTATEST: vision screenings in trial mode.
   await seedVisionDemo(tx, { shopId: shop!.id, anna, year, at });
-  return { shopId: shop!.id, anna, valeria, federica };
+  // Module 06: the agreements and a year of commissions, approvals and payments.
+  await seedCommissionDemo(tx, { shopId: shop!.id, anna, finance: lorenzo, tz: opts.tz, day, at });
+  return { shopId: shop!.id, anna, valeria, federica, lorenzo };
 }

@@ -2,33 +2,34 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   Boxes,
-  Ear,
-  Eye,
-  SlidersHorizontal,
-  UsersRound,
-  Video,
   Briefcase,
   CheckCheck,
   ChevronsLeft,
+  CircleDollarSign,
   ClipboardCheck,
+  Ear,
+  Eye,
   FileClock,
   FilePenLine,
   Home,
   Inbox,
   LayoutGrid,
-  PackageCheck,
   LogOut,
   Menu as MenuIcon,
   Monitor,
   Moon,
+  PackageCheck,
   Search,
   Settings,
   ShoppingBag,
+  SlidersHorizontal,
   Store,
   Sun,
   Tags,
   UserRound,
   Users,
+  UsersRound,
+  Video,
 } from 'lucide-react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -65,6 +66,7 @@ interface HomeSummary {
   supplies: { toDecide: number; toShip: number; issues: number } | null;
   care?: { teleWaiting: number } | null;
   contracts?: { toReview: number; delayed?: number } | null;
+  commissions?: { toApprove: number; readyToPay: number } | null;
 }
 
 interface NavSection {
@@ -102,10 +104,15 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
   if (clinical.length) sections.push({ label: t('nav.clinicalArea'), items: clinical });
   const contracts = ([
     { to: '/hq/reservations', label: t('nav.contracts'), icon: FilePenLine, permission: 'reservation.review', badge: home?.contracts?.toReview, badgeTone: 'accent' },
-    { to: '/hq/sales', label: t('nav.sales'), icon: ShoppingBag, permission: 'reservation.review' },
+    { to: '/hq/sales', label: t('nav.sales'), icon: ShoppingBag, permission: ['reservation.review', 'commission.manage'] },
     { to: '/hq/deliveries', label: t('nav.deliveries'), icon: PackageCheck, permission: 'reservation.review', badge: home?.contracts?.delayed, badgeTone: 'danger' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   if (contracts.length) sections.push({ label: t('nav.contractsArea'), items: contracts });
+  // Head office's finance office: module 06.
+  const finance = ([
+    { to: '/hq/commissions', label: t('nav.commissions'), icon: CircleDollarSign, permission: 'commission.manage', badge: home?.commissions?.toApprove, badgeTone: 'accent' },
+  ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
+  if (finance.length) sections.push({ label: t('nav.financeArea'), items: finance });
   // Facility staff: their patient work first, then materials for their own shop (navigation by role).
   if (!s?.panels?.hq) {
     sections.length = 0;
@@ -122,6 +129,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
           { to: '/centre/reservations', label: t('centre.nav.reservations'), icon: FilePenLine, permission: 'reservation.manage' },
           { to: '/centre/sales', label: t('centre.nav.sales'), icon: ShoppingBag, permission: 'reservation.manage' },
           { to: '/centre/deliveries', label: t('centre.nav.deliveries'), icon: PackageCheck, permission: 'reservation.manage' },
+          { to: '/centre/commissions', label: t('centre.nav.commissions'), icon: CircleDollarSign, permission: 'commission.view' },
         ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
       );
       sections.push({

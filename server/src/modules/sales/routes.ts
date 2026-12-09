@@ -1,10 +1,10 @@
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { CONFIRMED_SALE_STATUSES } from '@oto/shared';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import { locations, reservations } from '../../db/schema.js';
-import { canOnLocation, hasPermission, locationScopeCondition, requirePermission, type Actor } from '../../lib/access.js';
+import { canOnLocation, hasPermission, locationScopeCondition, type Actor } from '../../lib/access.js';
 import { forbidden } from '../../lib/errors.js';
 import type { Lang } from '../../lib/labels.js';
 import { audit, todayIn } from '../../lib/platform.js';
@@ -48,10 +48,14 @@ export function registerSalesRoutes(app: App, ctx: AppContext) {
     requireCentre(actor, active, 'reservation.manage');
     return active;
   };
+  /** Head office's contracts office, and the finance office for the commissions it pays. */
   const hqScope = (actor: Actor) => {
-    requirePermission(actor, 'reservation.review');
-    return locationScopeCondition(actor, 'reservation.review', { id: locations.id, regionId: locations.regionId });
+    const perms = (['reservation.review', 'commission.manage'] as const).filter((p) => hasPermission(actor, p));
+    if (!perms.length) throw forbidden();
+    return or(...perms.map((p) => locationScopeCondition(actor, p, { id: locations.id, regionId: locations.regionId })))!;
   };
+  /** Earnings stay with the people allowed to see them: the facility manager and the finance office. */
+  const hideCommissions = (rows: SaleRow[]) => rows.map((x) => ({ ...x, commissionCents: null }));
 
   const register = async (scope: SQL, f: SalesFilters, hq: boolean) => {
     const today = todayIn(tz);
@@ -68,7 +72,9 @@ export function registerSalesRoutes(app: App, ctx: AppContext) {
     const actor = actorOf(req);
     const active = await facility(actor);
     const { rows, performance, models } = await register(eq(reservations.locationId, active.id), req.query, false);
-    return { items: rows.slice(0, SCREEN_ROWS), more: Math.max(0, rows.length - SCREEN_ROWS), summary: salesSummary(rows), performance, models, canExport: canOnLocation(actor, active, 'sales.export') };
+    const showCommission = canOnLocation(actor, active, 'commission.view');
+    const items = rows.slice(0, SCREEN_ROWS);
+    return { items: showCommission ? items : hideCommissions(items), more: Math.max(0, rows.length - SCREEN_ROWS), summary: salesSummary(rows), performance, models, canExport: canOnLocation(actor, active, 'sales.export'), showCommission };
   });
 
   r.get('/api/centre/sales/export', { schema: { querystring: ExportQuery.omit({ locationId: true }) } }, async (req, reply) => {
@@ -76,7 +82,7 @@ export function registerSalesRoutes(app: App, ctx: AppContext) {
     const active = await facility(actor);
     if (!canOnLocation(actor, active, 'sales.export')) throw forbidden('Ask the facility manager to download the register');
     const { rows } = await register(eq(reservations.locationId, active.id), req.query, false);
-    return sendExport(reply, actor, req.query, rows, { scope: `${active.name} · ${active.code}`, hq: false, fileTag: active.code });
+    return sendExport(reply, actor, req.query, rows, { scope: `${active.name} · ${active.code}`, hq: false, fileTag: active.code, commission: canOnLocation(actor, active, 'commission.view') });
   });
 
   r.get('/api/centre/deliveries', { schema: { querystring: z.object({ view: z.enum(DELIVERY_VIEWS).default('todo'), q: z.string().trim().max(80).optional() }) } }, async (req) => {
@@ -107,7 +113,9 @@ export function registerSalesRoutes(app: App, ctx: AppContext) {
     const facilities = [...byFacility.values()]
       .map((e) => ({ location: e.location, ...salesSummary(e.rows), delayed: e.rows.filter((x) => x.delayed).length }))
       .sort((a, b) => b.revenueCents - a.revenueCents || a.location.name.localeCompare(b.location.name));
-    return { items: rows.slice(0, SCREEN_ROWS), more: Math.max(0, rows.length - SCREEN_ROWS), summary: salesSummary(rows), performance, models, facilities, canExport: hasPermission(actor, 'sales.export') };
+    const showCommission = hasPermission(actor, 'commission.manage');
+    const items = rows.slice(0, SCREEN_ROWS);
+    return { items: showCommission ? items : hideCommissions(items), more: Math.max(0, rows.length - SCREEN_ROWS), summary: salesSummary(rows), performance, models, facilities, canExport: hasPermission(actor, 'sales.export'), showCommission };
   });
 
   r.get('/api/hq/sales/export', { schema: { querystring: ExportQuery } }, async (req, reply) => {
@@ -124,7 +132,7 @@ export function registerSalesRoutes(app: App, ctx: AppContext) {
         tag = loc.code;
       }
     }
-    return sendExport(reply, actor, req.query, rows, { scope: label, hq: true, fileTag: tag });
+    return sendExport(reply, actor, req.query, rows, { scope: label, hq: true, fileTag: tag, commission: hasPermission(actor, 'commission.manage') });
   });
 
   r.get('/api/hq/deliveries', { schema: { querystring: z.object({ view: z.enum(DELIVERY_VIEWS).default('todo'), q: z.string().trim().max(80).optional(), locationId: z.string().uuid().optional() }) } }, async (req) => {
@@ -154,7 +162,7 @@ export function registerSalesRoutes(app: App, ctx: AppContext) {
     actor: Actor,
     q: SalesFilters & { format: 'xlsx' | 'pdf'; lang: Lang },
     rows: SaleRow[],
-    o: { scope: string; hq: boolean; fileTag: string },
+    o: { scope: string; hq: boolean; fileTag: string; commission: boolean },
   ) {
     const lang = q.lang;
     const day = todayIn(tz);
@@ -212,6 +220,7 @@ export function registerSalesRoutes(app: App, ctx: AppContext) {
       { header: H.delivery, width: 24 },
       { header: H.expected, width: 15, type: 'date' },
       { header: H.deliveredOn, width: 15, type: 'date' },
+      ...(o.commission ? [{ header: H.commission, width: 14, type: 'money' as const }] : []),
     ];
     const asDate = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`) : null);
     const table: Cell[][] = rows.map((row) => [
@@ -236,6 +245,7 @@ export function registerSalesRoutes(app: App, ctx: AppContext) {
       delivery(row),
       asDate(row.expectedDeliveryOn),
       asDate(row.deliveredOn),
+      ...(o.commission ? [row.commissionCents !== null ? row.commissionCents / 100 : null] : []),
     ]);
     const file = buildXlsx({ sheetName: lang === 'en' ? 'Sales' : 'Vendite', title: `${lang === 'en' ? 'Sales register' : 'Registro vendite'} – ${o.scope}`, columns, rows: table, timeZone: tz });
     reply.header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -288,6 +298,7 @@ const HEADERS = {
     delivery: 'Consegna',
     expected: 'Consegna prevista',
     deliveredOn: 'Consegnato il',
+    commission: 'Provvigione (€)',
   },
   en: {
     number: 'Contract',
@@ -312,5 +323,6 @@ const HEADERS = {
     delivery: 'Delivery',
     expected: 'Expected delivery',
     deliveredOn: 'Delivered on',
+    commission: 'Commission (€)',
   },
 } as const;

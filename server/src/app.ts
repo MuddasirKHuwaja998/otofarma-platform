@@ -36,6 +36,7 @@ import { registerCentreRoutes } from './modules/supplies/centre.js';
 import { registerClinicalRoutes } from './modules/care/clinical.js';
 import { registerReservationRoutes } from './modules/reservations/routes.js';
 import { registerSalesRoutes } from './modules/sales/routes.js';
+import { registerCommissionRoutes } from './modules/commissions/routes.js';
 import { registerVisionRoutes } from './modules/care/vision.js';
 import { registerFacilityDashboard } from './modules/care/dashboard.js';
 import { registerPatientRoutes } from './modules/care/patients.js';
@@ -177,6 +178,7 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
   registerClinicalRoutes(app, ctx);
   registerReservationRoutes(app, ctx);
   registerSalesRoutes(app, ctx);
+  registerCommissionRoutes(app, ctx);
   registerVisionRoutes(app, ctx);
   registerFacilityDashboard(app, ctx);
 

@@ -1,6 +1,6 @@
 import { COMPLETED_STATUSES, WORKING_STATUSES } from '@oto/shared';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, Ear, FilePenLine, FileSearch, Inbox, PackageCheck, PauseCircle, Settings, ShieldCheck, ShoppingBag, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, CircleDollarSign, ClipboardCheck, Copy, Ear, FilePenLine, FileSearch, Inbox, Landmark, PackageCheck, PauseCircle, Scale, Settings, ShieldCheck, ShoppingBag, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +29,7 @@ interface Home {
   supplies: { toDecide: number; toShip: number; issues: number } | null;
   shops: Record<string, number> | null;
   contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number; delayed: number } | null;
+  commissions: { toApprove: number; toApproveCents: number; readyToPay: number; readyCents: number; awaitingCents: number } | null;
   care: { teleWaiting: number; teleScheduled: number; teleInProgress: number; screeningsMonth: number; referMonth: number } | null;
 }
 
@@ -117,14 +118,18 @@ export function HqHome() {
           <h1 className="text-[28px] font-semibold tracking-[-0.025em]">
             {greet}, {first}
           </h1>
-          <p className="mt-1 text-sm text-muted">{data.contracts && !data.care && !data.supplies ? t('home.contractsSubtitle') : data.care && !data.supplies ? t('home.clinicalSubtitle') : data.supplies ? t('home.suppliesSubtitle') : t('home.adminSubtitle')}</p>
+          <p className="mt-1 text-sm text-muted">{data.commissions && !data.contracts && !data.care && !data.supplies ? t('home.financeSubtitle') : data.contracts && !data.care && !data.supplies ? t('home.contractsSubtitle') : data.care && !data.supplies ? t('home.clinicalSubtitle') : data.supplies ? t('home.suppliesSubtitle') : t('home.adminSubtitle')}</p>
         </div>
+        {data.commissions && <CommissionsHomeCard c={data.commissions} />}
         {data.contracts && <ContractsHomeCard contracts={data.contracts} />}
         {data.care && <ClinicalHomeCard care={data.care} />}
         {(data.supplies || data.shops) && <SupplyStrip data={data} />}
         <div className="grid gap-4 sm:grid-cols-3">
           {can('reservation.review') && <QuickLink to="/hq/reservations" icon={<FilePenLine />} title={t('nav.contracts')} body={t('home.contractsBody')} />}
-          {can('reservation.review') && <QuickLink to="/hq/sales" icon={<ShoppingBag />} title={t('nav.sales')} body={t('home.salesBody')} />}
+          {can('commission.manage') && <QuickLink to="/hq/commissions" icon={<CircleDollarSign />} title={t('nav.commissions')} body={t('home.commissionsBody')} />}
+          {can('commission.manage') && <QuickLink to="/hq/commissions/payments" icon={<Landmark />} title={t('commission.hq.tabs.payments')} body={t('home.commissionPaymentsBody')} />}
+          {can('commission.manage') && <QuickLink to="/hq/commissions/rules" icon={<Scale />} title={t('commission.hq.tabs.rules')} body={t('home.commissionRulesBody')} />}
+          {(can('reservation.review') || can('commission.manage')) && <QuickLink to="/hq/sales" icon={<ShoppingBag />} title={t('nav.sales')} body={t('home.salesBody')} />}
           {can('reservation.review') && <QuickLink to="/hq/deliveries" icon={<PackageCheck />} title={t('nav.deliveries')} body={t('home.deliveriesBody')} />}
           {can('tele.manage') && <QuickLink to="/hq/tele" icon={<Video />} title={t('nav.teleDesk')} body={t('home.teleBody')} />}
           {can('clinical.view') && <QuickLink to="/hq/screenings" icon={<Ear />} title={t('nav.screenings')} body={t('home.screeningsBody')} />}
@@ -177,6 +182,7 @@ export function HqHome() {
 
       {(data.supplies || data.shops) && <SupplyStrip data={data} />}
       {data.contracts && <ContractsHomeCard contracts={data.contracts} />}
+      {data.commissions && <CommissionsHomeCard c={data.commissions} />}
       {data.care && <ClinicalHomeCard care={data.care} />}
 
       <section className="card card-pad">
@@ -283,6 +289,31 @@ function SupplyStrip({ data }: { data: Home }) {
             </span>
           </Link>
         ))}
+      </div>
+    </section>
+  );
+}
+
+/** Head office's finance office: what waits for approval and payment (module 06). */
+function CommissionsHomeCard({ c }: { c: NonNullable<Home['commissions']> }) {
+  const { t } = useTranslation();
+  const cell = (to: string, label: string, value: string, sub: string, accent?: boolean) => (
+    <Link to={to} className="grid gap-1 bg-surface px-[var(--pad-card)] py-4 transition-colors hover:bg-surface-2">
+      <span className="text-[12.5px] text-muted">{label}</span>
+      <span className={cn('text-[24px] font-semibold leading-none tracking-tight tabular-nums', accent && 'text-accent-text')}>{value}</span>
+      <span className="text-xs text-subtle">{sub}</span>
+    </Link>
+  );
+  return (
+    <section className="card">
+      <header className="flex items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">
+        <CircleDollarSign className="size-4 text-accent-text" />
+        <h2 className="text-[15px] font-semibold">{t('nav.commissions')}</h2>
+      </header>
+      <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-3">
+        {cell('/hq/commissions?status=accrued', t('commission.hq.homeToApprove'), String(c.toApprove), money(c.toApproveCents), c.toApprove > 0)}
+        {cell('/hq/commissions/payments', t('commission.hq.homeReady'), money(c.readyCents), t('commission.hq.homeReadySub', { count: c.readyToPay }))}
+        {cell('/hq/commissions/payments', t('commission.hq.homeAwaiting'), money(c.awaitingCents), t('commission.hq.homeAwaitingSub'))}
       </div>
     </section>
   );

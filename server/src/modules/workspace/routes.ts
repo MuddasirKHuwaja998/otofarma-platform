@@ -22,6 +22,7 @@ import {
   teleConsults,
   reservations,
 } from '../../db/schema.js';
+import { hqCommissionCounts } from '../commissions/queries.js';
 import { dealScopeCondition, hasGlobalPermission, hasPermission, locationScopeCondition } from '../../lib/access.js';
 import { addDays, todayIn } from '../../lib/platform.js';
 import { avatarUrls } from '../people/avatars.js';
@@ -204,6 +205,8 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
         .where(locationScopeCondition(actor, 'reservation.review', locations));
       contracts = row ?? { toReview: 0, docsRequired: 0, inProgress: 0, readyToShip: 0, delayed: 0 };
     }
+    // Head-office finance office: commissions to approve and to pay (module 06).
+    const commissions = hasPermission(actor, 'commission.manage') ? await hqCommissionCounts(db, locationScopeCondition(actor, 'commission.manage', locations)) : null;
     const shops = hasPermission(actor, 'location.view') ? Object.fromEntries(shopCounts.map((c) => [c.status, c.n])) : null;
     const counts = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<string, number>;
     const statusCounts = Object.fromEntries(DEAL_STATUSES.map((s) => [s, 0])) as Record<string, number>;
@@ -236,6 +239,7 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
       shops,
       care,
       contracts,
+      commissions,
     };
   });
 

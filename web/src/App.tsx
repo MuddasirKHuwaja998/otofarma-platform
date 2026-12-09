@@ -79,6 +79,22 @@ const DeliveriesPage = named(
   () => import("./pages/centre/SalesPages"),
   "DeliveriesPage",
 );
+const CommissionsPage = named(
+  () => import("./pages/centre/CommissionsPage"),
+  "CommissionsPage",
+);
+const CommissionsHqPage = named(
+  () => import("./pages/hq/CommissionsHqPages"),
+  "CommissionsHqPage",
+);
+const CommissionPaymentsHqPage = named(
+  () => import("./pages/hq/CommissionsHqPages"),
+  "CommissionPaymentsHqPage",
+);
+const CommissionRulesHqPage = named(
+  () => import("./pages/hq/CommissionsHqPages"),
+  "CommissionRulesHqPage",
+);
 const SalesHqPage = named(
   () => import("./pages/hq/SalesHqPages"),
   "SalesHqPage",
@@ -333,6 +349,9 @@ export function App() {
             <Route path="reservations/:id" element={<ContractsPage />} />
             <Route path="sales" element={<SalesHqPage />} />
             <Route path="deliveries" element={<DeliveriesHqPage />} />
+            <Route path="commissions" element={<CommissionsHqPage />} />
+            <Route path="commissions/payments" element={<CommissionPaymentsHqPage />} />
+            <Route path="commissions/rules" element={<CommissionRulesHqPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route
@@ -357,6 +376,7 @@ export function App() {
             <Route path="reservations/:id" element={<ReservationsPage />} />
             <Route path="sales" element={<SalesPage />} />
             <Route path="deliveries" element={<DeliveriesPage />} />
+            <Route path="commissions" element={<CommissionsPage />} />
             <Route path="requests" element={<CentreRequestsPage />} />
             <Route path="requests/:id" element={<CentreRequestsPage />} />
             <Route path="stock" element={<CentreStockPage />} />

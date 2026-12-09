@@ -15,7 +15,7 @@ import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 export const uuid = z.string().uuid();
 
 /** Next value of a numbering sequence. */
-export async function nextSeq(tx: Tx, seq: 'patient_number_seq' | 'screening_number_seq' | 'tele_number_seq' | 'vision_number_seq'): Promise<number> {
+export async function nextSeq(tx: Tx, seq: 'patient_number_seq' | 'screening_number_seq' | 'tele_number_seq' | 'vision_number_seq' | 'commission_number_seq' | 'commission_payment_seq'): Promise<number> {
   const res = await tx.execute(sql`select nextval(${seq}) as n`);
   return Number((res.rows[0] as { n: string | number }).n);
 }

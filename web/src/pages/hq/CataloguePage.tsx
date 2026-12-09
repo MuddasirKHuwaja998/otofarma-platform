@@ -17,6 +17,8 @@ import { ApiError, api, get, newIdempotencyKey, patch, post, qs } from '@/lib/ap
 import { dateTime } from '@/lib/format';
 import { centsToInput, cn, euroInputToCents } from '@/lib/utils';
 import i18n from '@/lib/i18n';
+import { useSession } from '@/lib/session';
+import { ItemCommissionRules } from '@/components/care/commissions';
 
 type Kind = 'supply' | 'product';
 interface ListResponse {
@@ -354,6 +356,7 @@ const defaultCategory = (kind: Kind) => (kind === 'product' ? 'hearing_aids' : '
 const defaultVat = (category: string) => (category === 'hearing_aids' ? 'plus_4' : 'included');
 
 function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListResponse['items'][number] | null; defaultKind: Kind; lines: string[]; onClose: () => void; onSaved: () => void }) {
+  const { data: session } = useSession();
   const { t } = useTranslation();
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null | 'remove'>(null);
   useEffect(() => () => void (photo && photo !== 'remove' && URL.revokeObjectURL(photo.url)), [photo]);
@@ -564,6 +567,7 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
             </Field>
           </fieldset>
         )}
+        {item && f.kind === 'product' && <ItemCommissionRules itemId={item.id} canManage={!!session?.permissions?.includes('commission.manage')} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('catalogue.f.code')} hint={item ? undefined : t('catalogue.f.codeHint')} error={errors.code}>{(id, h) => <Input id={id} aria-describedby={h} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />}</Field>
           <Field label={t('catalogue.f.reorder')} hint={t('catalogue.f.reorderHint')}>{(id, h) => <Input id={id} aria-describedby={h} inputMode="numeric" value={f.reorderLevel} onChange={(e) => setF({ ...f, reorderLevel: e.target.value.replace(/\D/g, '') })} />}</Field>

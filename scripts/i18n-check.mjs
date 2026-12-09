@@ -94,7 +94,7 @@ for (const m of enumsSrc.matchAll(/export const (\w+)\s*(?::[^=]+)?=\s*\[([^\]]*
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/supplies.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\] as const/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/intake.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 // Phase 2: AUDIOTEST and teleaudiology (shared/src/audiotest.ts, shared/src/care.ts).
-for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts', 'shared/src/vision.ts', 'shared/src/sales.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts', 'shared/src/vision.ts', 'shared/src/sales.ts', 'shared/src/commissions.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 const gatesSrc = fs.readFileSync(path.join(ROOT, 'server/src/modules/deals/gates.ts'), 'utf8');
 
 // Activity and notification messages: codes the server writes (msg: 'code' / kind: 'code' with params).
@@ -226,6 +226,19 @@ const DYNAMIC = {
   'delivery.stage': ENUMS.DELIVERY_STAGES,
   'delivery.view': ['todo', 'transit', 'delayed', 'delivered', 'all'],
   'delivery.empty': ['todo', 'transit', 'delayed', 'delivered', 'all'],
+  // Phase 2, step 4: commissions (shared/src/commissions.ts).
+  'commission.status': ENUMS.COMMISSION_STATUSES,
+  'commission.payStatus': ENUMS.COMMISSION_PAYMENT_STATUSES,
+  'commission.products': ENUMS.COMMISSION_PRODUCTS,
+  'commission.eligibility': ENUMS.COMMISSION_ELIGIBILITY,
+  'commission.eligibilityHint': ENUMS.COMMISSION_ELIGIBILITY,
+  'commission.waitingFor': ENUMS.COMMISSION_ELIGIBILITY,
+  'commission.rules.kind': ENUMS.COMMISSION_KINDS,
+  'commission.rules.kindHint': ENUMS.COMMISSION_KINDS,
+  'commission.rules.baseHint': ENUMS.COMMISSION_BASES,
+  'commission.hq.sign': ['add', 'deduct'],
+  'commission.hq.signHint': ['add', 'deduct'],
+  'commission.error': ['nothing_to_approve', 'nothing_to_pay', 'negative_total', 'rule_in_use', 'already_reversed', 'commission_status', 'payment_status'],
   'contracts.advance': ['payment_pending', 'in_production', 'ready_to_ship', 'shipped', 'ready_for_delivery', 'delivered'],
   'contracts.reason': ['blurry', 'cut', 'expired', 'wrong', 'unsigned'],
   // VISTATEST (shared/src/vision.ts).

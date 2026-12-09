@@ -26,6 +26,7 @@ import { scanBuffer } from '../deals/subroutes.js';
 import { notifyMany, usersWithPermissionFor } from '../supplies/service.js';
 import { activeLocation } from '../supplies/centre.js';
 import { renderDeliveryReceipt } from '../sales/pdf.js';
+import { syncContract } from '../commissions/hooks.js';
 import {
   addEvent,
   canReview,
@@ -268,6 +269,8 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
         .where(and(eq(reservations.id, res.id), eq(reservations.lockVersion, res.lockVersion)))
         .returning();
       if (!u) assertLockVersion(res.lockVersion + 1, res.lockVersion);
+      // A contract sent back for changes keeps its estimated commissions in step with the new lines and discount.
+      if (u!.status !== 'draft') await syncContract(tx, res.id, { tz: config.TIME_ZONE, actorId: actor.userId });
       return u!;
     });
     return { reservation: await view(updated, actor, false) };
@@ -397,6 +400,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
         eventKey: `reservation:${res.id}:submitted:${u!.lockVersion}`,
         params: { number, shop: active.name },
       });
+      await syncContract(tx, res.id, { tz: config.TIME_ZONE, actorId: actor.userId });
       return u!;
     });
     return { reservation: await view(updated, actor, false) };
@@ -414,6 +418,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
         const office = await usersWithPermissionFor(tx, 'reservation.review', active);
         await notifyMany(tx, office, actor.userId, { kind: 'reservation_cancelled_by_shop', title: `${active.name} cancelled ${res.number}`, link: `/hq/reservations/${res.id}`, eventKey: `reservation:${res.id}:cancelled`, params: { number: res.number, shop: active.name } });
       }
+      await syncContract(tx, res.id, { tz: config.TIME_ZONE, actorId: actor.userId });
       return u!;
     });
     return { reservation: await view(updated, actor, false) };
@@ -515,6 +520,8 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
 
       const office = await usersWithPermissionFor(tx, 'reservation.review', active);
       await notifyMany(tx, office, actor.userId, { kind: 'reservation_delivered', title: `${res.number} delivered to the patient`, link: `/hq/reservations/${res.id}`, eventKey: `reservation:${res.id}:delivered`, params: { number: res.number!, shop: active.name } });
+      // Delivery is the usual eligibility condition: the facility's commissions accrue now (brief 9.1).
+      await syncContract(tx, res.id, { tz: config.TIME_ZONE, actorId: actor.userId });
       return u!;
     });
     return { reservation: await view(updated, actor, false) };
@@ -731,6 +738,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
           params: { number: res.number!, shop: loc.name, reservationStatus: to },
         });
       }
+      if (b.action !== 'details') await syncContract(tx, res.id, { tz: config.TIME_ZONE, actorId: actor.userId });
       return u!;
     });
     return { reservation: await view(updated, actor, true) };

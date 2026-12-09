@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { m as motion } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { DeliveryStage, ReservationStatus, SaleStage } from '@oto/shared';
@@ -34,9 +34,10 @@ import { CountUp, Skeleton, Tooltip } from '@/components/ui/misc';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from '@/components/ui/overlay';
 import { get, qs } from '@/lib/api';
 import i18n from '@/lib/i18n';
-import { date, intlLocale, money } from '@/lib/format';
+import { date, money } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { EAR_COLOR } from './Audiogram';
+import { LAST_YEAR_BG, monthName, pct, THIS_YEAR_BG, TipRow, YearBars } from './charts';
 import { fullName, PatientInitials } from './patients';
 import { EmptyReservations, PaymentBadge, SideTag, type Side } from './reservations';
 import type { PatientBrief } from './types';
@@ -115,6 +116,8 @@ export interface SalesResponse {
   performance: SalesPerformance;
   models: string[];
   canExport: boolean;
+  /** Earnings are shown only to the facility manager and head office's finance office. */
+  showCommission: boolean;
   facilities?: FacilitySales[];
 }
 
@@ -227,68 +230,14 @@ function Kpi({ label, value, sub, icon: Icon, hue, format, onClick, active, dela
 // ---------------------------------------------------------------------------
 // Monthly performance chart
 
-/** This year in Otofarma green, last year in blue (fixed hues, checked for colour-blind separation in both themes). */
-const THIS_YEAR = 'fill-[#00833c] dark:fill-[#36ac62]';
-const LAST_YEAR = 'fill-[#257de0] dark:fill-[#338ced]';
-const THIS_YEAR_BG = 'bg-[#00833c] dark:bg-[#36ac62]';
-const LAST_YEAR_BG = 'bg-[#257de0] dark:bg-[#338ced]';
-
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e!.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
-
-/** A round step for the value axis: 1, 2 or 5 × 10^n. */
-function niceStep(max: number, ticks = 4) {
-  if (max <= 0) return 1;
-  const raw = max / ticks;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const n = raw / pow;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow;
-}
-
-/** A bar with 4px rounded top corners standing on the baseline. */
-function barPath(x: number, y: number, w: number, h: number) {
-  if (h <= 0) return '';
-  const r = Math.min(4, w / 2, h);
-  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
-}
-
-const monthName = (m: number, style: 'short' | 'long') => new Intl.DateTimeFormat(intlLocale(), { month: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15)));
-
 export function MonthlyChart({ perf, onYear }: { perf: SalesPerformance; onYear: (y: number) => void }) {
   const { t } = useTranslation();
-  const [wrap, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
   const thisYear = new Date().getFullYear();
   const years = [...new Set([thisYear, perf.year, ...perf.years.map((y) => y.year)])].sort((a, b) => b - a);
   const hasPrev = perf.previous.some((m) => m.revenueCents > 0);
   const total = perf.monthly.reduce((s, m) => s + m.revenueCents, 0);
   const prevTotal = perf.previous.reduce((s, m) => s + m.revenueCents, 0);
-  const max = Math.max(...perf.monthly.map((m) => m.revenueCents), ...(hasPrev ? perf.previous.map((m) => m.revenueCents) : [0]), 1);
-  const step = niceStep(max);
-  const top = Math.ceil(max / step) * step;
-
-  const H = 230;
-  const pad = { l: 56, r: 8, t: 12, b: 26 };
-  const plotW = Math.max(0, width - pad.l - pad.r);
-  const plotH = H - pad.t - pad.b;
-  const group = plotW / 12;
-  const barW = Math.max(4, Math.min(20, (group - 10) / (hasPrev ? 2 : 1)));
-  const y = (v: number) => pad.t + plotH - (v / top) * plotH;
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
-  const hm = hover !== null ? perf.monthly[hover]! : null;
-  const hp = hover !== null ? perf.previous[hover]! : null;
 
   return (
     <section className="card p-[var(--pad-card)]">
@@ -356,74 +305,30 @@ export function MonthlyChart({ perf, onYear }: { perf: SalesPerformance; onYear:
           </table>
         </div>
       ) : (
-        <div ref={wrap} className="relative" onMouseLeave={() => setHover(null)}>
-          {width > 0 && (
-            <svg width={width} height={H} role="img" aria-label={t('sales.chart.aria', { year: perf.year, amount: money(total) })} className="block select-none">
-              {/* Recessive grid and value axis */}
-              {ticks.map((v) => (
-                <g key={v}>
-                  <line x1={pad.l} x2={width - pad.r} y1={y(v)} y2={y(v)} className={v === 0 ? 'stroke-[var(--line-strong,var(--line))]' : 'stroke-[var(--line)]'} strokeDasharray={v === 0 ? undefined : '2 4'} />
-                  <text x={pad.l - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-[var(--subtle)] text-[11px] tabular-nums">
-                    {money(v, { compact: true })}
-                  </text>
-                </g>
-              ))}
-              {perf.monthly.map((m, i) => {
-                const gx = pad.l + i * group;
-                const bars = hasPrev ? 2 : 1;
-                const inner = bars * barW + (bars - 1) * 2;
-                const x0 = gx + (group - inner) / 2;
-                const p = perf.previous[i]!;
-                return (
-                  <g key={m.month}>
-                    {hover === i && <rect x={gx + 1} y={pad.t} width={group - 2} height={plotH} rx={6} className="fill-[var(--surface-2)]" />}
-                    {hasPrev && <path d={barPath(x0, y(p.revenueCents), barW, pad.t + plotH - y(p.revenueCents))} className={LAST_YEAR} opacity={hover === null || hover === i ? 1 : 0.45} />}
-                    <path d={barPath(x0 + (hasPrev ? barW + 2 : 0), y(m.revenueCents), barW, pad.t + plotH - y(m.revenueCents))} className={THIS_YEAR} opacity={hover === null || hover === i ? 1 : 0.45} />
-                    {(group >= 30 || i % 2 === 0 || hover === i) && (
-                      <text x={gx + group / 2} y={H - 8} textAnchor="middle" className={cn('text-[11px] capitalize', hover === i ? 'fill-[var(--fg)] font-semibold' : 'fill-[var(--subtle)]')}>
-                        {monthName(m.month, 'short').replace('.', '')}
-                      </text>
-                    )}
-                    {/* Hit target: the whole month, larger than the bars */}
-                    <rect x={gx} y={0} width={group} height={H} fill="transparent" onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} />
-                  </g>
-                );
-              })}
-            </svg>
-          )}
-          {hm && hover !== null && (
-            <div
-              className="pointer-events-none absolute top-1 z-10 w-[188px] rounded-xl border border-line bg-surface px-3 py-2.5 text-[12.5px] shadow-lg"
-              style={{ left: Math.min(Math.max(pad.l + hover * group + group / 2 - 94, 0), Math.max(0, width - 188)) }}
-              role="status"
-            >
-              <p className="mb-1.5 font-semibold capitalize">
-                {monthName(hm.month, 'long')} {perf.year}
-              </p>
-              <p className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-muted">
-                  <span className={cn('size-2 rounded-[2px]', THIS_YEAR_BG)} />
-                  {t('sales.kpi.revenue')}
-                </span>
-                <span className="font-semibold tabular-nums">{money(hm.revenueCents)}</span>
-              </p>
-              <p className="flex justify-between gap-2 text-muted">
-                <span>{t('sales.chart.contracts', { count: hm.contracts })}</span>
-                <span>{t('sales.chart.devices', { count: hm.devices })}</span>
-              </p>
-              {hasPrev && hp && (
-                <p className="mt-1.5 flex items-center justify-between gap-2 border-t border-line pt-1.5 text-muted">
-                  <span className="flex items-center gap-1.5">
-                    <span className={cn('size-2 rounded-[2px]', LAST_YEAR_BG)} />
-                    {perf.year - 1}
-                  </span>
-                  <span className="tabular-nums">{money(hp.revenueCents)}</span>
+        <YearBars
+          year={perf.year}
+          current={perf.monthly.map((m) => m.revenueCents)}
+          previous={hasPrev ? perf.previous.map((m) => m.revenueCents) : null}
+          ariaLabel={t('sales.chart.aria', { year: perf.year, amount: money(total) })}
+          emptyText={t('sales.chart.empty', { year: perf.year })}
+          tooltip={(i) => {
+            const m = perf.monthly[i]!;
+            return (
+              <>
+                <TipRow swatch="this" label={t('sales.kpi.revenue')} value={money(m.revenueCents)} />
+                <p className="flex justify-between gap-2 text-muted">
+                  <span>{t('sales.chart.contracts', { count: m.contracts })}</span>
+                  <span>{t('sales.chart.devices', { count: m.devices })}</span>
                 </p>
-              )}
-            </div>
-          )}
-          {total === 0 && !hasPrev && <p className="pointer-events-none absolute inset-x-0 top-[38%] text-center text-sm text-muted">{t('sales.chart.empty', { year: perf.year })}</p>}
-        </div>
+                {hasPrev && (
+                  <div className="mt-1.5 border-t border-line pt-1.5">
+                    <TipRow swatch="last" label={perf.year - 1} value={money(perf.previous[i]!.revenueCents)} muted />
+                  </div>
+                )}
+              </>
+            );
+          }}
+        />
       )}
 
       {perf.years.length > 0 && (
@@ -456,10 +361,6 @@ export function MonthlyChart({ perf, onYear }: { perf: SalesPerformance; onYear:
   );
 }
 
-function pct(now: number, before: number) {
-  const v = ((now - before) / before) * 100;
-  return `${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString(intlLocale(), { maximumFractionDigits: 0 })}%`;
-}
 
 // ---------------------------------------------------------------------------
 // Filters (kept in the address so a filtered view can be shared or reopened)
@@ -651,7 +552,7 @@ export function SalesBoard({ hq }: { hq: boolean }) {
         ) : !data?.items.length ? (
           <EmptyReservations title={active ? t('sales.noMatch') : t('sales.empty')} body={active ? undefined : t('sales.emptyBody')} action={active ? <Button variant="secondary" size="sm" onClick={() => (clear(), setQ(''))}>{t('sales.clearAll')}</Button> : undefined} />
         ) : (
-          <SalesTable items={data.items} hq={hq} />
+          <SalesTable items={data.items} hq={hq} showCommission={data.showCommission} />
         )}
         {!!data?.more && <p className="border-t border-line px-[var(--pad-card)] py-2.5 text-center text-xs text-muted">{t('sales.more', { count: data.more })}</p>}
       </section>
@@ -659,7 +560,7 @@ export function SalesBoard({ hq }: { hq: boolean }) {
   );
 }
 
-export function SalesTable({ items, hq }: { items: SaleRow[]; hq: boolean }) {
+export function SalesTable({ items, hq, showCommission = false }: { items: SaleRow[]; hq: boolean; showCommission?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const to = (r: SaleRow) => (hq ? `/hq/reservations/${r.id}` : `/centre/reservations/${r.id}`);
@@ -676,11 +577,13 @@ export function SalesTable({ items, hq }: { items: SaleRow[]; hq: boolean }) {
               <th className="whitespace-nowrap px-2.5 py-2.5 text-right font-medium">{t('sales.col.totalPayment')}</th>
               <th className="px-2.5 py-2.5 font-medium">{t('sales.col.status')}</th>
               <th className="px-2.5 py-2.5 font-medium">{t('sales.col.delivery')}</th>
-              <th className="px-4 py-2.5 text-right font-medium">
-                <Tooltip content={t('sales.commissionLater')}>
-                  <span className="cursor-help underline decoration-dotted underline-offset-2">{t('sales.col.commission')}</span>
-                </Tooltip>
-              </th>
+              {showCommission && (
+                <th className="px-4 py-2.5 text-right font-medium">
+                  <Tooltip content={t('sales.commissionHint')}>
+                    <span className="cursor-help underline decoration-dotted underline-offset-2">{t('sales.col.commission')}</span>
+                  </Tooltip>
+                </th>
+              )}
 
             </tr>
           </thead>
@@ -736,7 +639,12 @@ export function SalesTable({ items, hq }: { items: SaleRow[]; hq: boolean }) {
                   <DeliveryBadge stage={r.delivery} delayed={r.delayed} stageOfSale={r.stage} />
                   {r.delivery === 'delivered' && r.deliveredOn ? <p className="mt-1 text-xs text-subtle">{date(r.deliveredOn)}</p> : r.expectedDeliveryOn && r.delivery ? <p className="mt-1 text-xs text-subtle">{t('sales.expected', { date: date(r.expectedDeliveryOn) })}</p> : null}
                 </td>
-                <td className="px-4 py-3 text-right text-subtle">{r.commissionCents === null ? '—' : money(r.commissionCents)}</td>
+                {showCommission && (
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    {r.commissionCents === null ? <span className="text-subtle">—</span> : <span className={cn('font-medium tabular-nums', r.stage === 'cancelled' ? 'text-subtle line-through decoration-1' : r.delivery === 'delivered' ? 'text-success' : 'text-muted')}>{money(r.commissionCents)}</span>}
+                    {r.commissionCents !== null && r.stage !== 'cancelled' && <span className="mt-0.5 block text-[11px] text-subtle">{r.delivery === 'delivered' ? t('sales.commissionEarned') : t('sales.commissionExpected')}</span>}
+                  </td>
+                )}
 
               </tr>
             ))}
@@ -761,6 +669,7 @@ export function SalesTable({ items, hq }: { items: SaleRow[]; hq: boolean }) {
                 <span className="text-right">
                   <span className="block font-semibold tabular-nums">{money(r.totalCents)}</span>
                   <span className="text-xs text-subtle">{t('sales.devicesN', { count: r.devices })}</span>
+                  {showCommission && r.commissionCents !== null && r.stage !== 'cancelled' && <span className="block text-[11.5px] text-muted">{t('sales.commissionShort', { amount: money(r.commissionCents) })}</span>}
                 </span>
               </span>
               <span className="flex flex-wrap items-center gap-1.5 pl-12 text-xs text-muted">

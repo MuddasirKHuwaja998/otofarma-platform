@@ -1230,3 +1230,127 @@ export const reservationEvents = pgTable(
   },
   (t) => [index('reservation_events_res_idx').on(t.reservationId)],
 );
+
+// ---------------------------------------------------------------------------
+// Commissions (module 06)
+
+/**
+ * A commercial agreement set by head office: how much a facility earns on what it sells. Network-wide or for one
+ * facility, on every product, a family or one catalogue item, with dates and an eligibility condition.
+ */
+export const commissionRules = pgTable(
+  'commission_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    description: text('description'),
+    /** percent or fixed. */
+    kind: text('kind').notNull(),
+    /** Percent: basis points (1250 = 12.5%). Fixed: cents per unit. */
+    value: integer('value').notNull(),
+    /** net (VAT excluded) or gross; percentages only. */
+    base: text('base').notNull().default('net'),
+    /** all, hearing_aids, accessories or item. */
+    products: text('products').notNull().default('all'),
+    itemId: uuid('item_id').references(() => items.id),
+    /** A facility-specific agreement; null for the whole network. */
+    locationId: uuid('location_id').references(() => locations.id),
+    /** approved, delivered or delivered_paid. */
+    eligibility: text('eligibility').notNull().default('delivered'),
+    validFrom: date('valid_from'),
+    validTo: date('valid_to'),
+    /** Promotional rules add to the standard rule instead of replacing it. */
+    promo: boolean('promo').notNull().default(false),
+    active: boolean('active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedBy: uuid('updated_by').references(() => users.id),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('commission_rules_active_idx').on(t.active, t.locationId), index('commission_rules_item_idx').on(t.itemId)],
+);
+
+/** A payment run: the approved commissions of one facility, then the payment made against them. */
+export const commissionPayments = pgTable(
+  'commission_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** PG-2026-0001. */
+    number: text('number').notNull().unique(),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    /** awaiting, paid or cancelled. */
+    status: text('status').notNull().default('awaiting'),
+    totalCents: money('total_cents').notNull().default(0),
+    paidOn: date('paid_on'),
+    /** Bank transfer reference (CRO/TRN) or other payment reference. */
+    reference: text('reference'),
+    note: text('note'),
+    createdBy: uuid('created_by').references(() => users.id),
+    paidBy: uuid('paid_by').references(() => users.id),
+    paidAt: ts('paid_at'),
+    cancelledBy: uuid('cancelled_by').references(() => users.id),
+    cancelledAt: ts('cancelled_at'),
+    cancelReason: text('cancel_reason'),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('commission_payments_location_idx').on(t.locationId, t.status)],
+);
+
+/**
+ * One commission (a contract × a rule) or an adjustment. Estimated and pending ones follow the rules; from
+ * "accrued" on they are frozen, with the rule as it was kept in `ruleSnapshot`.
+ */
+export const commissions = pgTable(
+  'commissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** CM-2026-000001, given when the commission accrues or the adjustment is made. */
+    number: text('number').unique(),
+    /** commission or adjustment. */
+    kind: text('kind').notNull().default('commission'),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    reservationId: uuid('reservation_id').references(() => reservations.id),
+    ruleId: uuid('rule_id').references(() => commissionRules.id),
+    ruleSnapshot: jsonb('rule_snapshot').$type<Record<string, unknown>>(),
+    status: text('status').notNull(),
+    eligibility: text('eligibility'),
+    units: integer('units').notNull().default(0),
+    /** The value the percentage was taken on (after discount, net or gross). */
+    baseCents: money('base_cents').notNull().default(0),
+    /** Negative for a deduction. */
+    amountCents: money('amount_cents').notNull(),
+    contractValueCents: money('contract_value_cents'),
+    /** Per-line breakdown of the calculation. */
+    detail: jsonb('detail').$type<unknown[]>(),
+    /** The day it became due. */
+    accruedOn: date('accrued_on'),
+    approvedAt: ts('approved_at'),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    paymentId: uuid('payment_id').references(() => commissionPayments.id),
+    cancelledAt: ts('cancelled_at'),
+    cancelledBy: uuid('cancelled_by').references(() => users.id),
+    cancelReason: text('cancel_reason'),
+    /** Why an adjustment was made. */
+    reason: text('reason'),
+    /** The commission an adjustment or reversal refers to. */
+    relatedId: uuid('related_id'),
+    createdBy: uuid('created_by').references(() => users.id),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('commissions_contract_rule_unique').on(t.reservationId, t.ruleId).where(sql`${t.kind} = 'commission'`),
+    index('commissions_location_idx').on(t.locationId, t.status),
+    index('commissions_reservation_idx').on(t.reservationId),
+    index('commissions_payment_idx').on(t.paymentId),
+    index('commissions_accrued_idx').on(t.accruedOn),
+  ],
+);

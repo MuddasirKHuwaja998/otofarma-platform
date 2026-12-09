@@ -8,15 +8,15 @@ import type { Lang } from '../../lib/labels.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LOGO = path.resolve(here, '..', '..', '..', 'assets', 'logo.png');
 
-const INK = '#14171c';
-const MUTED = '#5b6472';
-const SUBTLE = '#8a93a0';
-const ACCENT = '#008F3F'; // Otofarma green, as in the logo
-const RULE = '#dfe3e8';
-const BAND = '#f3f6f4';
+export const INK = '#14171c';
+export const MUTED = '#5b6472';
+export const SUBTLE = '#8a93a0';
+export const ACCENT = '#008F3F'; // Otofarma green, as in the logo
+export const RULE = '#dfe3e8';
+export const BAND = '#f3f6f4';
 
 /** The standard PDF fonts cover Western European text; map the few symbols they lack. */
-const safe = (t: string) => t.replace(/→/g, '›').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\u202f/g, ' ');
+export const safe = (t: string) => t.replace(/→/g, '›').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\u202f/g, ' ');
 
 const locale = (lang: Lang) => (lang === 'en' ? 'en-GB' : 'it-IT');
 /** Amounts as the web app writes them: Italian groups 4-digit amounts too ("1.768,43 €"). */
@@ -43,7 +43,7 @@ export function shortDate(iso: string | null | undefined): string {
   return `${d}/${m}/${y}`;
 }
 
-function render(options: PDFKit.PDFDocumentOptions, draw: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
+export function render(options: PDFKit.PDFDocumentOptions, draw: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ bufferPages: true, ...options });
     const chunks: Buffer[] = [];
@@ -59,7 +59,7 @@ function render(options: PDFKit.PDFDocumentOptions, draw: (doc: PDFKit.PDFDocume
   });
 }
 
-function header(doc: PDFKit.PDFDocument, right: string) {
+export function header(doc: PDFKit.PDFDocument, right: string) {
   const left = doc.page.margins.left;
   const width = doc.page.width - left - doc.page.margins.right;
   const top = 34;
@@ -69,7 +69,7 @@ function header(doc: PDFKit.PDFDocument, right: string) {
   doc.moveTo(left, top + 38).lineTo(left + width, top + 38).strokeColor(RULE).lineWidth(1).stroke();
 }
 
-function footers(doc: PDFKit.PDFDocument, text: (page: number, pages: number) => string) {
+export function footers(doc: PDFKit.PDFDocument, text: (page: number, pages: number) => string) {
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);

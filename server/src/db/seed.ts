@@ -499,7 +499,7 @@ export async function seedDemo(db: Db, timeZone: string) {
     );
 
     // 12. Phase 2: an affiliated facility with patients, AUDIOTEST results and teleaudiology.
-    await seedFacilityDemo(tx, { passwordHash: hash, regionId: R.CAM!, miko: U.miko!, day, at });
+    await seedFacilityDemo(tx, { passwordHash: hash, regionId: R.CAM!, miko: U.miko!, tz: timeZone, day, at });
 
     await tx.insert(auditEvents).values({ action: 'seed.demo', entityType: 'system', summary: 'Fictional demo data loaded' });
   });
