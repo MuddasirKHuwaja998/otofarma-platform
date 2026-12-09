@@ -134,6 +134,10 @@ export function registerCentreRoutes(app: App, ctx: AppContext) {
         line: items.line,
         formFactor: items.formFactor,
         imagePath: items.imagePath,
+        brand: items.brand,
+        model: items.model,
+        technologyLevel: items.technologyLevel,
+        availability: items.availability,
         inShop: sql<number>`coalesce(${locationStock.quantity}, 0)::int`,
       })
       .from(items)

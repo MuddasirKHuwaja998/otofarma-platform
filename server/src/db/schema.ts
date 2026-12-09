@@ -714,6 +714,13 @@ export const items = pgTable(
     formFactor: text('form_factor'),
     /** A picture shipped with the app (path under /catalogo); an uploaded photo takes precedence. */
     imagePath: text('image_path'),
+    // Hearing aid catalogue (Phase 2): reservations read the official price from here.
+    brand: text('brand'),
+    model: text('model'),
+    /** Technology level as head office names it ("Premium", "Advanced", "Essential"…). */
+    technologyLevel: text('technology_level'),
+    /** available, on_order (longer lead time) or unavailable (cannot be reserved). */
+    availability: text('availability').notNull().default('available'),
     /** Units on hand at the central warehouse. */
     warehouseStock: integer('warehouse_stock').notNull().default(0),
     reorderLevel: integer('reorder_level'),
@@ -1031,4 +1038,149 @@ export const teleConsults = pgTable(
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [index('tele_consults_location_idx').on(t.locationId, t.status), index('tele_consults_status_idx').on(t.status, t.scheduledAt)],
+);
+
+/** Small network-wide settings (key → JSON value), e.g. which reservation documents are required. */
+export const appSettings = pgTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').$type<unknown>().notNull(),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** A hearing aid reservation and contract, prepared by a facility and verified by head office. */
+export const reservations = pgTable(
+  'reservations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Contract number, given at the first submission (CT-2026-00001). */
+    number: text('number').unique(),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id),
+    screeningId: uuid('screening_id').references(() => screenings.id),
+    status: text('status').notNull().default('draft'),
+    /** The patient's details as they were when the reservation was submitted. */
+    patientSnapshot: jsonb('patient_snapshot').$type<Record<string, unknown>>(),
+    subtotalCents: money('subtotal_cents').notNull().default(0),
+    discountCents: money('discount_cents').notNull().default(0),
+    discountReason: text('discount_reason'),
+    discountBy: uuid('discount_by').references(() => users.id),
+    totalCents: money('total_cents').notNull().default(0),
+    paymentMethod: text('payment_method'),
+    paymentOther: text('payment_other'),
+    financingProvider: text('financing_provider'),
+    installmentsCount: integer('installments_count'),
+    installmentCents: money('installment_cents'),
+    initialDepositCents: money('initial_deposit_cents'),
+    financingStatus: text('financing_status'),
+    depositReceivedCents: money('deposit_received_cents').notNull().default(0),
+    paymentStatus: text('payment_status').notNull().default('unpaid'),
+    paymentNotes: text('payment_notes'),
+    requirements: text('requirements'),
+    notes: text('notes'),
+    /** What head office asked the facility to fix, while the status is docs_required. */
+    requestMessage: text('request_message'),
+    shippingCarrier: text('shipping_carrier'),
+    shippingTracking: text('shipping_tracking'),
+    expectedDeliveryOn: date('expected_delivery_on'),
+    cancelReason: text('cancel_reason'),
+    createdBy: uuid('created_by').references(() => users.id),
+    submittedBy: uuid('submitted_by').references(() => users.id),
+    submittedAt: ts('submitted_at'),
+    firstSubmittedAt: ts('first_submitted_at'),
+    approvedAt: ts('approved_at'),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    deliveredAt: ts('delivered_at'),
+    statusChangedAt: ts('status_changed_at').notNull().defaultNow(),
+    lockVersion: integer('lock_version').notNull().default(1),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('reservations_location_idx').on(t.locationId, t.status), index('reservations_status_idx').on(t.status, t.statusChangedAt), index('reservations_patient_idx').on(t.patientId)],
+);
+
+/** One product on a reservation; the price is copied from the catalogue and never changes after. */
+export const reservationLines = pgTable(
+  'reservation_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id').references(() => items.id),
+    /** hearing_aid (one per ear) or accessory. */
+    kind: text('kind').notNull(),
+    side: text('side'),
+    quantity: integer('quantity').notNull().default(1),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    brand: text('brand'),
+    model: text('model'),
+    technologyLevel: text('technology_level'),
+    listPriceCents: money('list_price_cents').notNull(),
+    vatIncluded: boolean('vat_included'),
+    vatRate: integer('vat_rate'),
+    /** Price charged per unit, VAT included. */
+    unitCents: money('unit_cents').notNull(),
+    sort: integer('sort').notNull().default(0),
+  },
+  (t) => [index('reservation_lines_res_idx').on(t.reservationId)],
+);
+
+/** An uploaded document or photo for a reservation, with head office's check. */
+export const reservationDocuments = pgTable(
+  'reservation_documents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    page: integer('page').notNull().default(1),
+    filename: text('filename').notNull(),
+    mime: text('mime').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    /** Warnings from the quality check on the device (blurry, dark, small). */
+    qualityFlags: text('quality_flags').array(),
+    reviewStatus: text('review_status').notNull().default('pending'),
+    reviewNote: text('review_note'),
+    reviewedBy: uuid('reviewed_by').references(() => users.id),
+    reviewedAt: ts('reviewed_at'),
+    uploadedBy: uuid('uploaded_by').references(() => users.id),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('reservation_documents_res_idx').on(t.reservationId, t.kind)],
+);
+
+export const reservationDocumentBlobs = pgTable('reservation_document_blobs', {
+  documentId: uuid('document_id')
+    .primaryKey()
+    .references(() => reservationDocuments.id, { onDelete: 'cascade' }),
+  content: bytea('content').notNull(),
+});
+
+/** The history of a reservation: every status change and message, with who and when. */
+export const reservationEvents = pgTable(
+  'reservation_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    fromStatus: text('from_status'),
+    toStatus: text('to_status'),
+    body: text('body'),
+    data: jsonb('data').$type<Record<string, unknown>>(),
+    actorId: uuid('actor_id').references(() => users.id),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('reservation_events_res_idx').on(t.reservationId)],
 );

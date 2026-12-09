@@ -55,6 +55,14 @@ const TelePage = named(
   () => import("./pages/centre/CarePages"),
   "TelePage",
 );
+const ReservationsPage = named(
+  () => import("./pages/centre/ReservationPages"),
+  "ReservationsPage",
+);
+const ContractsPage = named(
+  () => import("./pages/hq/ContractsPages"),
+  "ContractsPage",
+);
 const AudiotestRun = named(
   () => import("./pages/centre/AudiotestRun"),
   "AudiotestRun",
@@ -295,6 +303,8 @@ export function App() {
             <Route path="screenings" element={<ScreeningsMonitorPage />} />
             <Route path="screenings/:id" element={<ScreeningsMonitorPage />} />
             <Route path="clinical" element={<ClinicalSettingsPage />} />
+            <Route path="reservations" element={<ContractsPage />} />
+            <Route path="reservations/:id" element={<ContractsPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route
@@ -313,6 +323,8 @@ export function App() {
             <Route path="patients/:id" element={<PatientsPage />} />
             <Route path="tele" element={<TelePage />} />
             <Route path="tele/:id" element={<TelePage />} />
+            <Route path="reservations" element={<ReservationsPage />} />
+            <Route path="reservations/:id" element={<ReservationsPage />} />
             <Route path="requests" element={<CentreRequestsPage />} />
             <Route path="requests/:id" element={<CentreRequestsPage />} />
             <Route path="stock" element={<CentreStockPage />} />

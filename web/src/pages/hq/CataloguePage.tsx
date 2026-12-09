@@ -188,6 +188,11 @@ export function CataloguePage() {
                           <span className="truncate font-medium group-hover:text-accent-text">
                             {i.name}
                             {!i.active && <Badge className="ml-2">{t('catalogue.archivedBadge')}</Badge>}
+                            {i.active && i.availability && i.availability !== 'available' && (
+                              <Badge tone={i.availability === 'unavailable' ? 'danger' : 'warning'} className="ml-2">
+                                {t(`res.availability.${i.availability}`)}
+                              </Badge>
+                            )}
                           </span>
                           <span className="truncate text-xs text-muted">
                             {[i.code, i.line, i.formFactor ? t(`formFactor.${i.formFactor}`) : null, i.unit].filter(Boolean).join(' · ')}
@@ -372,6 +377,10 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
     initialStock: 0,
     line: item?.line ?? '',
     formFactor: item?.formFactor ?? '',
+    brand: item?.brand ?? '',
+    model: item?.model ?? '',
+    technologyLevel: item?.technologyLevel ?? '',
+    availability: item?.availability ?? 'available',
     vat: item ? (item.vatIncluded === true ? 'included' : item.vatIncluded === false ? `plus_${item.vatRate ?? 4}` : 'unknown') : defaultVat(defaultCategory(defaultKind)),
   });
   // For a new item, category and VAT follow the choices above until the person picks them.
@@ -392,6 +401,9 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
         ...(f.kind === 'product' ? vat : {}),
         line: f.line.trim() || null,
         formFactor: f.kind === 'product' && f.formFactor ? f.formFactor : null,
+        ...(f.kind === 'product'
+          ? { brand: f.brand.trim() || null, model: f.model.trim() || null, technologyLevel: f.technologyLevel.trim() || null, availability: f.availability }
+          : {}),
         name: f.name,
         kind: f.kind,
         category: f.category,
@@ -528,6 +540,30 @@ function ItemSheet({ item, defaultKind, lines, onClose, onSaved }: { item: ListR
             </Field>
           )}
         </div>
+        {f.kind === 'product' && (
+          <fieldset className="grid gap-4 rounded-2xl border border-line bg-surface-2/40 p-4">
+            <legend className="px-1 text-[13px] font-semibold">{t('catalogue.f.reservationGroup')}</legend>
+            <p className="-mt-2 text-xs text-muted">{t('catalogue.f.reservationHint')}</p>
+            {f.category === 'hearing_aids' && (
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label={t('catalogue.f.brand')}>{(id) => <Input id={id} value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} placeholder="Otofarma" maxLength={60} />}</Field>
+                <Field label={t('catalogue.f.model')}>{(id) => <Input id={id} value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder="DIVA 2 RIC" maxLength={80} />}</Field>
+                <Field label={t('catalogue.f.technologyLevel')}>{(id) => <Input id={id} value={f.technologyLevel} onChange={(e) => setF({ ...f, technologyLevel: e.target.value })} placeholder="Premium" maxLength={40} />}</Field>
+              </div>
+            )}
+            <Field label={t('catalogue.f.availability')}>
+              {(id) => (
+                <Select id={id} value={f.availability} onChange={(e) => setF({ ...f, availability: e.target.value as typeof f.availability })}>
+                  {(['available', 'on_order', 'unavailable'] as const).map((a) => (
+                    <option key={a} value={a}>
+                      {t(`res.availability.${a}`)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </fieldset>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('catalogue.f.code')} hint={item ? undefined : t('catalogue.f.codeHint')} error={errors.code}>{(id, h) => <Input id={id} aria-describedby={h} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />}</Field>
           <Field label={t('catalogue.f.reorder')} hint={t('catalogue.f.reorderHint')}>{(id, h) => <Input id={id} aria-describedby={h} inputMode="numeric" value={f.reorderLevel} onChange={(e) => setF({ ...f, reorderLevel: e.target.value.replace(/\D/g, '') })} />}</Field>

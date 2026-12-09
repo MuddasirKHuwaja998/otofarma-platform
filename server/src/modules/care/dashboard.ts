@@ -1,8 +1,9 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
-import { patients, screenings } from '../../db/schema.js';
+import { patients, reservationLines, reservations, screenings } from '../../db/schema.js';
 import { canOnLocation } from '../../lib/access.js';
 import { todayIn } from '../../lib/platform.js';
+import { reservationCounts } from '../reservations/routes.js';
 import { activeLocation } from '../supplies/centre.js';
 import { activeProtocol, patientBrief } from './common.js';
 import { screeningCounts } from './screenings.js';
@@ -20,6 +21,7 @@ export function registerFacilityDashboard(app: App, ctx: AppContext) {
       patients: canOnLocation(actor, active, 'patient.manage'),
       audiotest: canOnLocation(actor, active, 'screening.run'),
       tele: canOnLocation(actor, active, 'tele.request'),
+      reservations: canOnLocation(actor, active, 'reservation.manage'),
     };
     const monthStart = new Date(`${todayIn(config.TIME_ZONE).slice(0, 7)}-01T00:00:00Z`);
     const [sc, tc, pts, recent, proto] = await Promise.all([
@@ -37,6 +39,21 @@ export function registerFacilityDashboard(app: App, ctx: AppContext) {
         : [],
       can.audiotest ? activeProtocol(db).then((p) => ({ approved: !!p.row.approvedAt, version: p.row.version })) : null,
     ]);
+    const [rc, openRes] = await Promise.all([
+      can.reservations ? reservationCounts(db, active.id) : null,
+      can.reservations
+        ? db
+            .select({ r: reservations, p: patients })
+            .from(reservations)
+            .innerJoin(patients, eq(patients.id, reservations.patientId))
+            .where(and(eq(reservations.locationId, active.id), notInArray(reservations.status, ['delivered', 'cancelled'])))
+            .orderBy(sql`case when ${reservations.status} in ('docs_required','ready_for_delivery') then 0 else 1 end`, desc(reservations.statusChangedAt))
+            .limit(5)
+        : [],
+    ]);
+    const aidRows = openRes.length
+      ? await db.select({ reservationId: reservationLines.reservationId, name: reservationLines.name, side: reservationLines.side }).from(reservationLines).where(and(inArray(reservationLines.reservationId, openRes.map((x) => x.r.id)), eq(reservationLines.kind, 'hearing_aid')))
+      : [];
     return {
       location: { id: active.id, code: active.code, name: active.name, status: active.status, town: active.town, province: active.province },
       can,
@@ -48,17 +65,31 @@ export function registerFacilityDashboard(app: App, ctx: AppContext) {
         teleCompleted: tc?.total ?? null,
         teleOpen: tc?.open ?? null,
         patients: pts,
-        // Later steps: reservations, sales, deliveries and commissions.
-        reservations: null,
+        reservations: rc?.submitted ?? null,
+        reservationsOpen: rc?.open ?? null,
+        reservationsAction: rc?.action ?? null,
+        docsRequired: rc?.docsRequired ?? null,
+        readyForDelivery: rc?.readyForDelivery ?? null,
+        awaitingDelivery: rc?.awaitingDelivery ?? null,
+        delivered: rc?.delivered ?? null,
+        // Later steps: sales and commissions.
         sold: null,
-        awaitingDelivery: null,
-        delivered: null,
         commissionsAccrued: null,
         commissionsAwaiting: null,
         commissionsPaid: null,
       },
       recentScreenings: recent.map(({ s, p }) => ({ id: s.id, number: s.number, outcome: s.outcome, trial: s.trial, completedAt: s.completedAt, patient: patientBrief(p) })),
       upcomingTele: tc?.upcoming ?? [],
+      openReservations: openRes.map(({ r, p }) => ({
+        id: r.id,
+        number: r.number,
+        status: r.status,
+        totalCents: r.totalCents,
+        statusChangedAt: r.statusChangedAt,
+        products: [...new Set(aidRows.filter((a) => a.reservationId === r.id).map((a) => a.name))],
+        sides: aidRows.filter((a) => a.reservationId === r.id).map((a) => a.side),
+        patient: patientBrief(p),
+      })),
     };
   });
 }

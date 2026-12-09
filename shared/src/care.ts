@@ -35,3 +35,63 @@ export function nameKey(value: string | null | undefined): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+// ---------------------------------------------------------------------------
+// Module 02: hearing aid reservation and contract
+
+/** Miko's reservation statuses, in order (cancelled can happen at any point before shipping). */
+export const RESERVATION_STATUSES = [
+  'draft',
+  'submitted',
+  'under_review',
+  'docs_required',
+  'approved',
+  'payment_pending',
+  'in_production',
+  'ready_to_ship',
+  'shipped',
+  'ready_for_delivery',
+  'delivered',
+  'cancelled',
+] as const;
+export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
+
+/** Statuses the facility can still edit (draft, or after head office asked for documents). */
+export const EDITABLE_RESERVATION_STATUSES = ['draft', 'docs_required'] as const;
+/** Statuses waiting for head office's check. */
+export const REVIEW_RESERVATION_STATUSES = ['submitted', 'under_review'] as const;
+
+/** Where head office may move an approved reservation next (forward only). */
+export const RESERVATION_NEXT: Partial<Record<ReservationStatus, ReservationStatus[]>> = {
+  approved: ['payment_pending', 'in_production'],
+  payment_pending: ['in_production'],
+  in_production: ['ready_to_ship'],
+  ready_to_ship: ['shipped'],
+  shipped: ['ready_for_delivery'],
+  ready_for_delivery: ['delivered'],
+};
+
+/** Which ear a hearing aid is for; "both" is a binaural kit sold as one item. */
+export const RESERVATION_SIDES = ['right', 'left', 'both'] as const;
+export type ReservationSide = (typeof RESERVATION_SIDES)[number];
+
+export const PAYMENT_METHODS = ['cash', 'bank_transfer', 'cheque', 'installments', 'other'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const FINANCING_STATUSES = ['not_requested', 'pending', 'approved', 'rejected'] as const;
+export const PAYMENT_STATUSES = ['unpaid', 'deposit', 'paid'] as const;
+
+/** Document upload fields, each independent; the multi-page ones accept several files. */
+export const RESERVATION_DOCS = ['contract', 'id_front', 'id_back', 'tax_front', 'tax_back', 'ear_right', 'ear_left', 'consent', 'other'] as const;
+export type ReservationDoc = (typeof RESERVATION_DOCS)[number];
+export const MULTI_PAGE_DOCS: readonly ReservationDoc[] = ['contract', 'consent', 'other'];
+/** Required unless head office changes the list under Settings. */
+export const DEFAULT_REQUIRED_DOCS: ReservationDoc[] = ['contract', 'id_front', 'id_back', 'tax_front', 'tax_back', 'consent'];
+
+export const DOC_REVIEW_STATUSES = ['pending', 'accepted', 'rejected'] as const;
+
+/** Gross amount (VAT included) of a list price, in cents. */
+export function grossCents(priceCents: number, vatIncluded: boolean | null, vatRate: number | null): number {
+  if (vatIncluded !== false) return priceCents;
+  return Math.round(priceCents * (1 + (vatRate ?? 22) / 100));
+}

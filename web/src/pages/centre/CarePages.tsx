@@ -7,12 +7,14 @@ import {
   Clock,
   Ear,
   ExternalLink,
+  FilePenLine,
   FileText,
   FlaskConical,
   Headphones,
   Pencil,
   Phone,
   Play,
+  Plus,
   Printer,
   RotateCcw,
   Search,
@@ -23,10 +25,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import type { ReservationStatus } from '@oto/shared';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { fullName, PatientDialog, PatientInitials, RegisterPatient } from '@/components/care/patients';
+import { ReservationStatusBadge, ReserveCta, useStartReservation } from '@/components/care/reservations';
 import { OutcomeBadge, ScreeningResult, TeleStatusBadge } from '@/components/care/result';
 import { StartScreeningDialog, type AudiotestSetup } from '@/components/care/start';
 import { TeleCta, TeleRequestDialog } from '@/components/care/tele';
@@ -37,7 +41,8 @@ import { Field, Input, Textarea } from '@/components/ui/input';
 import { EmptyState, PageHeader, Skeleton } from '@/components/ui/misc';
 import { Dialog, useConfirm } from '@/components/ui/overlay';
 import { ApiError, get, patch, post, qs } from '@/lib/api';
-import { date, dateTime } from '@/lib/format';
+import { date, dateTime, money } from '@/lib/format';
+import { useCan } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
 // ---------------------------------------------------------------------------
@@ -338,6 +343,7 @@ function PatientList() {
 }
 
 interface PatientFileData {
+  reservations: { id: string; number: string | null; status: ReservationStatus; totalCents: number; statusChangedAt: string }[] | null;
   patient: Patient;
   screenings: { id: string; number: string; status: string; outcome: Screening['outcome']; trial: boolean; mode: string; startedAt: string; completedAt: string | null; operatorName: string | null }[];
   consults: { id: string; number: string; status: Consult['status']; kind: string; scheduledAt: string | null; preferredAt: string | null; createdAt: string }[];
@@ -348,6 +354,7 @@ function PatientFile({ id }: { id: string }) {
   const [start, setStart] = useState(false);
   const [tele, setTele] = useState(false);
   const [edit, setEdit] = useState(false);
+  const startRes = useStartReservation();
   const { data, isLoading } = useQuery({ queryKey: ['patient', id], queryFn: () => get<PatientFileData>(`/api/centre/patients/${id}`) });
   if (isLoading || !data) return <Skeleton className="h-[60vh] rounded-[var(--radius)]" />;
   const p = data.patient;
@@ -426,6 +433,41 @@ function PatientFile({ id }: { id: string }) {
               )}
             </div>
           </section>
+          {data.reservations && (
+            <section className="card">
+              <header className="flex items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">
+                <FilePenLine className="size-4 text-accent-text" />
+                <h2 className="flex-1 text-[15px] font-semibold">{t('centre.nav.reservations')}</h2>
+                {!data.reservations.some((x) => x.status !== 'cancelled' && x.status !== 'delivered') && (
+                  <Button variant="ghost" size="sm" onClick={() => startRes.mutate({ patientId: p.id, screeningId: lastDone?.id ?? null })} loading={startRes.isPending}>
+                    <Plus />
+                    {t('res.new')}
+                  </Button>
+                )}
+              </header>
+              <div className="grid gap-0.5 p-2">
+                {!data.reservations.length ? (
+                  <p className="px-3 py-8 text-center text-sm text-muted">{t('res.noneForPatient')}</p>
+                ) : (
+                  data.reservations.map((x) => (
+                    <Link key={x.id} to={`/centre/reservations/${x.id}`} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-3 text-muted">
+                        <FilePenLine className="size-4" />
+                      </span>
+                      <span className="grid min-w-0 flex-1">
+                        <span className="truncate text-sm font-medium">{x.number ?? t('res.draftNumber')}</span>
+                        <span className="truncate text-xs text-muted">
+                          {money(x.totalCents)} · {dateTime(x.statusChangedAt)}
+                        </span>
+                      </span>
+                      <ReservationStatusBadge status={x.status} />
+                      <ChevronRight className="size-4 shrink-0 text-subtle" />
+                    </Link>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
           <section className="card">
             <header className="flex items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">
               <Video className="size-4 text-accent-text" />
@@ -515,7 +557,7 @@ function ConsentLine({ label, at }: { label: string; at: string | null }) {
   );
 }
 
-function EditPatient({ open, onOpenChange, p }: { open: boolean; onOpenChange: (o: boolean) => void; p: Patient }) {
+export function EditPatient({ open, onOpenChange, p, onSaved, title }: { open: boolean; onOpenChange: (o: boolean) => void; p: Patient; onSaved?: () => void; title?: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const init = () => ({
@@ -561,6 +603,7 @@ function EditPatient({ open, onOpenChange, p }: { open: boolean; onOpenChange: (
       void qc.invalidateQueries({ queryKey: ['patient', p.id] });
       void qc.invalidateQueries({ queryKey: ['patients'] });
       toast.success(t('patients.saved'));
+      onSaved?.();
       onOpenChange(false);
     },
     onError: (e) => {
@@ -578,7 +621,7 @@ function EditPatient({ open, onOpenChange, p }: { open: boolean; onOpenChange: (
         }
         onOpenChange(o);
       }}
-      title={t('patients.editTitle')}
+      title={title ?? t('patients.editTitle')}
       size="lg"
       footer={
         <>
@@ -738,7 +781,14 @@ function ConsultPage({ id }: { id: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const confirm = useConfirm();
+  const can = useCan();
   const { data: c, isLoading } = useQuery({ queryKey: ['tele', 'one', id], queryFn: () => get<{ consult: Consult }>(`/api/centre/tele/${id}`).then((r) => r.consult), refetchInterval: 30_000 });
+  const { data: pf } = useQuery({
+    queryKey: ['patient', c?.patient?.id],
+    queryFn: () => get<PatientFileData>(`/api/centre/patients/${c!.patient!.id}`),
+    enabled: !!c?.patient && c.status === 'completed' && can('reservation.manage'),
+  });
+  const openReservation = pf?.reservations?.find((x) => x.status !== 'cancelled' && x.status !== 'delivered') ?? null;
   const cancel = useMutation({
     mutationFn: (reason: string) => post(`/api/centre/tele/${id}/cancel`, { reason }),
     onSuccess: () => {
@@ -757,6 +807,7 @@ function ConsultPage({ id }: { id: string }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid content-start gap-5">
           <ConsultMain c={c} />
+          {c.status === 'completed' && c.patient && can('reservation.manage') && <ReserveCta patientId={c.patient.id} screeningId={c.screening?.id ?? null} open={openReservation} />}
           {c.screening && <ScreeningSummaryCard s={c.screening} to={`/centre/audiotest/${c.screening.id}`} />}
         </div>
         <div className="grid content-start gap-5">

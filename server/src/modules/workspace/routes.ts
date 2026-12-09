@@ -20,6 +20,7 @@ import {
   users,
   screenings,
   teleConsults,
+  reservations,
 } from '../../db/schema.js';
 import { dealScopeCondition, hasGlobalPermission, hasPermission, locationScopeCondition } from '../../lib/access.js';
 import { addDays, todayIn } from '../../lib/platform.js';
@@ -186,6 +187,21 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
       ]);
       care = { teleWaiting: tc?.waiting ?? 0, teleScheduled: tc?.scheduled ?? 0, teleInProgress: tc?.inProgress ?? 0, screeningsMonth: sc?.n ?? 0, referMonth: sc?.refer ?? 0 };
     }
+    // Head-office contracts office: reservations to verify and orders on their way.
+    let contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number } | null = null;
+    if (hasPermission(actor, 'reservation.review')) {
+      const [row] = await db
+        .select({
+          toReview: sql<number>`count(*) filter (where ${reservations.status} in ('submitted','under_review'))::int`,
+          docsRequired: sql<number>`count(*) filter (where ${reservations.status} = 'docs_required')::int`,
+          inProgress: sql<number>`count(*) filter (where ${reservations.status} in ('approved','payment_pending','in_production','ready_to_ship','shipped','ready_for_delivery'))::int`,
+          readyToShip: sql<number>`count(*) filter (where ${reservations.status} = 'ready_to_ship')::int`,
+        })
+        .from(reservations)
+        .innerJoin(locations, eq(locations.id, reservations.locationId))
+        .where(locationScopeCondition(actor, 'reservation.review', locations));
+      contracts = row ?? { toReview: 0, docsRequired: 0, inProgress: 0, readyToShip: 0 };
+    }
     const shops = hasPermission(actor, 'location.view') ? Object.fromEntries(shopCounts.map((c) => [c.status, c.n])) : null;
     const counts = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<string, number>;
     const statusCounts = Object.fromEntries(DEAL_STATUSES.map((s) => [s, 0])) as Record<string, number>;
@@ -217,6 +233,7 @@ export function registerWorkspaceRoutes(app: App, ctx: AppContext) {
       supplies,
       shops,
       care,
+      contracts,
     };
   });
 

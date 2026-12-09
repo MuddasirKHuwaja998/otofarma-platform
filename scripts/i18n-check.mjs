@@ -115,6 +115,8 @@ for (const m of serverSrc.matchAll(/kind: \w+ === '\w+' \? '(\w+)' : '(\w+)'/g))
 for (const m of serverSrc.matchAll(/kind: \w+ \? '(\w+)' : '(\w+)'/g)) notifCodes.push(m[1], m[2]);
 // Teleaudiology desk updates pick their code from the action.
 notifCodes.push('tele_scheduled', 'tele_started', 'tele_completed', 'tele_cancelled');
+// Contracts office actions on a reservation pick their code from the action.
+notifCodes.push('reservation_docs_required', 'reservation_approved', 'reservation_status', 'reservation_cancelled');
 
 const DYNAMIC = {
   // Shops, catalogue and materials requests (shared/src/supplies.ts).
@@ -193,6 +195,32 @@ const DYNAMIC = {
   'desk.done': ['schedule', 'start', 'complete', 'cancel', 'edit'],
   'facility.journey': ['register', 'audiotest', 'result', 'tele', 'reservation', 'transmit', 'production', 'delivery', 'accrual', 'payout'].flatMap((k) => [`${k}.title`, `${k}.body`]),
   'facility.module': ENUMS.FACILITY_MODULES.flatMap((k) => [`${k}.title`, `${k}.body`]),
+  // Phase 2, step 2: hearing-aid reservations and the contracts office (shared/src/care.ts).
+  'res.status': ENUMS.RESERVATION_STATUSES,
+  'res.statusHint': ENUMS.RESERVATION_STATUSES,
+  'res.statusHintHq': ENUMS.RESERVATION_STATUSES,
+  'res.track': ['sent', 'review', 'approved', 'production', 'shipped', 'arrived', 'delivered'],
+  'res.side': ENUMS.RESERVATION_SIDES,
+  'res.ear': ENUMS.RESERVATION_SIDES,
+  'res.method': ENUMS.PAYMENT_METHODS,
+  'res.financing': ENUMS.FINANCING_STATUSES,
+  'res.payStatus': ENUMS.PAYMENT_STATUSES,
+  'res.docKind': ENUMS.RESERVATION_DOCS,
+  'res.docHint': ENUMS.RESERVATION_DOCS,
+  'res.quality': ['dark', 'bright', 'blurry', 'small', 'darkHint', 'brightHint', 'blurryHint', 'smallHint'],
+  'res.check': ['lines_none', 'payment_invalid'],
+  'res.check.payment': ['method', 'other', 'installmentsCount', 'installmentCents'],
+  'res.field': ['firstName', 'lastName', 'birthDate', 'birthPlace', 'taxCode', 'addressLine', 'streetNumber', 'town', 'province', 'postcode', 'phone', 'email'],
+  'res.step': ['patient', 'products', 'payment', 'documents', 'summary'],
+  'res.flow': ['patient', 'products', 'payment', 'documents', 'send'],
+  'res.view': ['action', 'review', 'progress', 'done', 'all'],
+  'res.event': ['created', 'submitted', 'resubmitted', 'cancelled', 'docs_required', 'payment'],
+  'res.availability': ENUMS.ITEM_AVAILABILITY,
+  'contracts.tab': ['todo', 'docs_required', 'progress', 'ready_for_delivery', 'delivered', 'cancelled', 'all'],
+  'contracts.empty': ['todo', 'other'],
+  'contracts.done': ['start_review', 'request_docs', 'approve', 'advance', 'cancel', 'payment'],
+  'contracts.advance': ['payment_pending', 'in_production', 'ready_to_ship', 'shipped', 'ready_for_delivery', 'delivered'],
+  'contracts.reason': ['blurry', 'cut', 'expired', 'wrong', 'unsigned'],
   'tele.empty': ['open', 'done', 'all'],
   'tele.kind': ENUMS.TELE_KINDS,
   'tele.kindBody': ENUMS.TELE_KINDS,

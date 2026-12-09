@@ -25,7 +25,7 @@ export const screeningNumber = (n: number, year: string) => `AT-${year}-${String
 export const teleNumber = (n: number, year: string) => `TA-${year}-${String(n).padStart(5, '0')}`;
 
 /** A facility user must hold the permission in the shop they are working in. */
-export function requireCentre(actor: Actor, loc: { id: string; regionId: string | null }, permission: 'patient.manage' | 'screening.run' | 'tele.request') {
+export function requireCentre(actor: Actor, loc: { id: string; regionId: string | null }, permission: 'patient.manage' | 'screening.run' | 'tele.request' | 'reservation.manage') {
   if (!canOnLocation(actor, loc, permission)) throw forbidden();
 }
 

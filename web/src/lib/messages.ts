@@ -10,7 +10,7 @@ type Params = Record<string, string | number> | null | undefined;
 
 const VALUE_NAMESPACE: Record<'log' | 'notif', Record<string, string>> = {
   log: { from: 'stage', to: 'stage', role: 'partyRole', status: 'diligence.status', fromStatus: 'diligence.status', kind: 'offerKind', prev: 'dealStatus', next: 'dealStatus' },
-  notif: { status: 'offer.status', kind: 'offerKind', decision: 'duplicate', dealStatus: 'dealStatus' },
+  notif: { status: 'offer.status', kind: 'offerKind', decision: 'duplicate', dealStatus: 'dealStatus', reservationStatus: 'res.status' },
 };
 
 export function message(scope: 'log' | 'notif', code: string | undefined, params: Params, fallback: string): string {

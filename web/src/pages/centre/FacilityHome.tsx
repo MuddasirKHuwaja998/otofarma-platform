@@ -8,6 +8,7 @@ import {
   Ear,
   Factory,
   FilePenLine,
+  FileWarning,
   FlaskConical,
   Inbox,
   PackageCheck,
@@ -23,8 +24,9 @@ import { m as motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import type { FacilityModule } from '@oto/shared';
+import type { FacilityModule, ReservationStatus } from '@oto/shared';
 import { fullName, PatientInitials } from '@/components/care/patients';
+import { ReservationStatusBadge } from '@/components/care/reservations';
 import { OutcomeBadge, TeleStatusBadge } from '@/components/care/result';
 import { StartScreeningDialog } from '@/components/care/start';
 import type { ConsultRow, ScreeningRow } from '@/components/care/types';
@@ -32,13 +34,13 @@ import { LocationStatusBadge } from '@/components/supplies/shared';
 import { Button } from '@/components/ui/button';
 import { CountUp, Skeleton } from '@/components/ui/misc';
 import { get } from '@/lib/api';
-import { dateTime, relative } from '@/lib/format';
+import { dateTime, money, relative } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { cn, firstName } from '@/lib/utils';
 
 interface Dashboard {
   location: { id: string; code: string; name: string; status: string; town: string; province: string | null };
-  can: { patients: boolean; audiotest: boolean; tele: boolean };
+  can: { patients: boolean; audiotest: boolean; tele: boolean; reservations: boolean };
   protocol: { approved: boolean; version: number } | null;
   stats: {
     screenings: number | null;
@@ -47,9 +49,17 @@ interface Dashboard {
     teleCompleted: number | null;
     teleOpen: number | null;
     patients: number | null;
+    reservations: number | null;
+    reservationsOpen: number | null;
+    reservationsAction: number | null;
+    docsRequired: number | null;
+    readyForDelivery: number | null;
+    awaitingDelivery: number | null;
+    delivered: number | null;
   };
   recentScreenings: ScreeningRow[];
   upcomingTele: ConsultRow[];
+  openReservations: { id: string; number: string | null; status: ReservationStatus; totalCents: number; statusChangedAt: string; products: string[]; sides: (string | null)[]; patient: ScreeningRow['patient'] }[];
 }
 
 interface MaterialsSummary {
@@ -60,23 +70,23 @@ interface MaterialsSummary {
 /** Module colours from Miko's mockup: teal, blue, green, slate, bronze, green. */
 const MODULES: { id: FacilityModule; icon: LucideIcon; hue: string; to?: string }[] = [
   { id: 'audiotest', icon: Ear, hue: 'oklch(0.55 0.1 205)', to: '/centre/audiotest' },
-  { id: 'reservations', icon: FilePenLine, hue: 'oklch(0.5 0.13 255)' },
+  { id: 'reservations', icon: FilePenLine, hue: 'oklch(0.5 0.13 255)', to: '/centre/reservations' },
   { id: 'tele', icon: Video, hue: 'oklch(0.55 0.1 175)', to: '/centre/tele' },
   { id: 'sales', icon: ShoppingBag, hue: 'oklch(0.56 0.06 265)' },
   { id: 'deliveries', icon: PackageCheck, hue: 'oklch(0.6 0.1 65)' },
   { id: 'commissions', icon: Wallet, hue: 'oklch(0.52 0.11 155)' },
 ];
 
-/** The patient's journey in Miko's ten steps; the first four work today. */
+/** The patient's journey in Miko's ten steps; the first eight work today. */
 const JOURNEY: { id: string; icon: LucideIcon; live: boolean }[] = [
   { id: 'register', icon: UserPlus, live: true },
   { id: 'audiotest', icon: Ear, live: true },
   { id: 'result', icon: BarChart3, live: true },
   { id: 'tele', icon: Video, live: true },
-  { id: 'reservation', icon: FilePenLine, live: false },
-  { id: 'transmit', icon: Send, live: false },
-  { id: 'production', icon: Factory, live: false },
-  { id: 'delivery', icon: PackageCheck, live: false },
+  { id: 'reservation', icon: FilePenLine, live: true },
+  { id: 'transmit', icon: Send, live: true },
+  { id: 'production', icon: Factory, live: true },
+  { id: 'delivery', icon: PackageCheck, live: true },
   { id: 'accrual', icon: Wallet, live: false },
   { id: 'payout', icon: Banknote, live: false },
 ];
@@ -111,10 +121,11 @@ export function FacilityHome() {
   }
   const st = data.stats;
   const blocked = data.location.status === 'suspended' || data.location.status === 'closed';
-  const live = (id: FacilityModule) => (id === 'audiotest' ? data.can.audiotest : id === 'tele' ? data.can.tele : false);
+  const live = (id: FacilityModule) => (id === 'audiotest' ? data.can.audiotest : id === 'tele' ? data.can.tele : id === 'reservations' ? data.can.reservations : false);
   const moduleStat: Partial<Record<FacilityModule, string>> = {
     audiotest: st.screenings !== null ? t('facility.moduleStat.audiotest', { count: st.screenings }) : undefined,
     tele: st.teleOpen !== null ? t('facility.moduleStat.tele', { count: st.teleOpen }) : undefined,
+    reservations: st.reservationsOpen !== null ? t('facility.moduleStat.reservations', { count: st.reservationsOpen }) : undefined,
   };
 
   return (
@@ -154,14 +165,35 @@ export function FacilityHome() {
         </p>
       )}
 
+      {!!st.docsRequired && (
+        <Link to="/centre/reservations?view=action" className="-mt-3 flex items-center gap-3 rounded-xl border border-warning/50 bg-warning-soft px-4 py-3 text-[13.5px] font-medium text-[oklch(0.42_0.1_70)] transition-colors hover:bg-[color-mix(in_oklch,var(--warning-soft)_80%,var(--warning))] dark:text-warning">
+          <FileWarning className="size-5 shrink-0" />
+          <span className="flex-1">{t('facility.docsRequiredBanner', { count: st.docsRequired })}</span>
+          <ArrowRight className="size-4 shrink-0" />
+        </Link>
+      )}
+      {!!st.readyForDelivery && (
+        <Link to="/centre/reservations?view=progress" className="-mt-3 flex items-center gap-3 rounded-xl border border-success/40 bg-success-soft px-4 py-3 text-[13.5px] font-medium text-success transition-colors hover:brightness-[0.98]">
+          <PackageCheck className="size-5 shrink-0" />
+          <span className="flex-1">{t('facility.readyBanner', { count: st.readyForDelivery })}</span>
+          <ArrowRight className="size-4 shrink-0" />
+        </Link>
+      )}
+
       {/* Operational overview */}
       <section className="grid gap-3">
         <h2 className="label-caps px-0.5">{t('facility.overview')}</h2>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div className={cn('grid grid-cols-2 gap-3 sm:gap-4', data.can.reservations ? 'lg:grid-cols-3' : 'xl:grid-cols-4')}>
           <Stat label={t('facility.stat.screenings')} value={st.screenings} sub={st.screeningsMonth !== null ? t('facility.stat.thisMonth', { count: st.screeningsMonth }) : undefined} icon={Ear} hue="oklch(0.55 0.1 205)" to="/centre/audiotest" />
           <Stat label={t('facility.stat.tele')} value={st.teleCompleted} sub={st.teleOpen ? t('facility.stat.teleOpen', { count: st.teleOpen }) : t('facility.stat.teleNone')} icon={Video} hue="oklch(0.55 0.1 175)" to="/centre/tele" delay={0.05} />
           <Stat label={t('facility.stat.refer')} value={st.screeningsRefer} sub={t('facility.stat.referSub')} icon={CalendarClock} hue="oklch(0.66 0.15 70)" to="/centre/audiotest" delay={0.1} />
           <Stat label={t('facility.stat.patients')} value={st.patients} sub={t('facility.stat.patientsSub')} icon={UserPlus} hue="oklch(0.56 0.06 265)" to="/centre/patients" delay={0.15} />
+          {data.can.reservations && (
+            <>
+              <Stat label={t('facility.stat.reservations')} value={st.reservationsOpen} sub={st.reservationsAction ? t('facility.stat.toComplete', { count: st.reservationsAction }) : t('facility.stat.sentTotal', { count: st.reservations ?? 0 })} icon={FilePenLine} hue="oklch(0.5 0.13 255)" to="/centre/reservations" delay={0.2} />
+              <Stat label={t('facility.stat.awaitingDelivery')} value={st.awaitingDelivery} sub={t('facility.stat.deliveredTotal', { count: st.delivered ?? 0 })} icon={Truck} hue="oklch(0.6 0.1 65)" to="/centre/reservations?view=progress" delay={0.25} />
+            </>
+          )}
         </div>
       </section>
 
@@ -177,6 +209,25 @@ export function FacilityHome() {
 
       {/* Recent work */}
       <div className="grid gap-4 lg:grid-cols-2">
+        {data.can.reservations && data.openReservations.length > 0 && (
+          <div className="lg:col-span-2">
+            <ListCard title={t('facility.openReservations')} icon={FilePenLine} to="/centre/reservations" empty="">
+              {data.openReservations.map((r) => (
+                <Link key={r.id} to={`/centre/reservations/${r.id}`} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2">
+                  <PatientInitials p={r.patient} size={34} />
+                  <span className="grid min-w-0 flex-1">
+                    <span className="truncate text-sm font-medium">{fullName(r.patient)}</span>
+                    <span className="truncate text-xs text-muted">
+                      {r.number ?? t('res.draftNumber')} · {r.products.join(', ') || t('res.noLinesShort')}
+                    </span>
+                  </span>
+                  <span className="hidden text-sm font-semibold tabular-nums sm:block">{money(r.totalCents)}</span>
+                  <ReservationStatusBadge status={r.status} />
+                </Link>
+              ))}
+            </ListCard>
+          </div>
+        )}
         {data.can.audiotest && (
           <ListCard title={t('facility.recentScreenings')} icon={Ear} to="/centre/audiotest" empty={t('facility.noScreenings')}>
             {data.recentScreenings.map((r) => (

@@ -53,6 +53,12 @@ export const PERMISSIONS = [
   'clinical.manage',
   /** Head office: the teleaudiology desk (schedule, link, report, close). */
   'tele.manage',
+  /** Prepare, complete and submit hearing aid reservations for one's own facility. */
+  'reservation.manage',
+  /** Apply a discount to a reservation (recorded with the reason). */
+  'reservation.discount',
+  /** Head office: verify reservations and documents, ask for what is missing, move the statuses. */
+  'reservation.review',
   // Later milestones (declared now so the matrix is complete)
   'reports.view',
   'centre.workspace',
@@ -111,9 +117,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   hq_reviewer: ['deal.view', 'deal.restricted_view', 'diligence.review', 'deal.document_upload'],
   network_ops: ['location.view', 'location.manage', 'request.queue', 'fulfilment.manage', 'reports.view'],
   warehouse: ['location.view', 'fulfilment.manage'],
-  centre_manager: ['centre.workspace', 'centre.team', 'patient.manage', 'screening.run', 'tele.request'],
-  centre_staff: ['centre.workspace', 'patient.manage', 'screening.run', 'tele.request'],
+  centre_manager: ['centre.workspace', 'centre.team', 'patient.manage', 'screening.run', 'tele.request', 'reservation.manage', 'reservation.discount'],
+  centre_staff: ['centre.workspace', 'patient.manage', 'screening.run', 'tele.request', 'reservation.manage'],
   hq_clinical: ['clinical.view', 'clinical.manage', 'tele.manage'],
+  hq_contracts: ['reservation.review', 'reservation.discount'],
 };
 
 export function roleHas(role: Role, permission: Permission): boolean {

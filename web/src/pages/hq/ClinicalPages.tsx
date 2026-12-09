@@ -4,6 +4,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Ear,
+  FilePenLine,
   FlaskConical,
   Headphones,
   Play,
@@ -741,6 +742,25 @@ export function ClinicalHomeCard({ care }: { care: { teleWaiting: number; teleSc
         <HomeCell to="/hq/tele?status=scheduled" label={t('tele.status.scheduled')} value={care.teleScheduled} />
         <HomeCell to="/hq/screenings" label={t('monitor.thisMonth')} value={care.screeningsMonth} />
         <HomeCell to="/hq/screenings?outcome=refer" label={t('audiotest.outcome.refer')} value={care.referMonth} />
+      </div>
+    </section>
+  );
+}
+
+/** Head-office home: the contracts office's queue at a glance. */
+export function ContractsHomeCard({ contracts }: { contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number } }): ReactNode {
+  const { t } = useTranslation();
+  return (
+    <section className="card">
+      <header className="flex items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">
+        <FilePenLine className="size-4 text-accent-text" />
+        <h2 className="text-[15px] font-semibold">{t('nav.contractsArea')}</h2>
+      </header>
+      <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
+        <HomeCell to="/hq/reservations" label={t('contracts.stat.toReview')} value={contracts.toReview} accent={contracts.toReview > 0} />
+        <HomeCell to="/hq/reservations?status=docs_required" label={t('contracts.stat.docs')} value={contracts.docsRequired} />
+        <HomeCell to="/hq/reservations?status=progress" label={t('contracts.tab.progress')} value={contracts.inProgress} />
+        <HomeCell to="/hq/reservations?status=progress" label={t('res.status.ready_to_ship')} value={contracts.readyToShip} />
       </div>
     </section>
   );

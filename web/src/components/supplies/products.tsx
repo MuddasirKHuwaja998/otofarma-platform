@@ -17,6 +17,10 @@ export interface ProductInfo {
   vatRate?: number | null;
   line?: string | null;
   formFactor?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  technologyLevel?: string | null;
+  availability?: 'available' | 'on_order' | 'unavailable';
 }
 export type Product = CatalogueItem & ProductInfo;
 

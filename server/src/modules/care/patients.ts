@@ -2,7 +2,8 @@ import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { PATIENT_CONSENT_VERSION, isValidCodiceFiscale, nameKey, phoneDigits } from '@oto/shared';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
-import { patients, screenings, teleConsults } from '../../db/schema.js';
+import { patients, reservations, screenings, teleConsults } from '../../db/schema.js';
+import { canOnLocation } from '../../lib/access.js';
 import { AppError, badRequest } from '../../lib/errors.js';
 import { assertLockVersion, audit, todayIn } from '../../lib/platform.js';
 import { activeLocation } from '../supplies/centre.js';
@@ -185,15 +186,19 @@ export function registerPatientRoutes(app: App, ctx: AppContext) {
     const { active } = await activeLocation(db, actor);
     requireCentre(actor, active, 'patient.manage');
     const p = await patientInLocation(db, req.params.id, active.id);
-    const [sc, tc] = await Promise.all([
+    const [sc, tc, rs] = await Promise.all([
       db.select().from(screenings).where(eq(screenings.patientId, p.id)).orderBy(desc(screenings.startedAt)),
       db.select().from(teleConsults).where(eq(teleConsults.patientId, p.id)).orderBy(desc(teleConsults.createdAt)),
+      canOnLocation(actor, active, 'reservation.manage')
+        ? db.select({ id: reservations.id, number: reservations.number, status: reservations.status, totalCents: reservations.totalCents, statusChangedAt: reservations.statusChangedAt }).from(reservations).where(eq(reservations.patientId, p.id)).orderBy(desc(reservations.createdAt))
+        : Promise.resolve(null),
     ]);
     const names = await userNames(db, [...sc.map((s) => s.operatorId), p.createdBy, p.consentBy]);
     return {
       patient: { ...patientView(p), createdByName: names.get(p.createdBy ?? '') ?? null, consentByName: names.get(p.consentBy ?? '') ?? null },
       screenings: sc.map((s) => ({ id: s.id, number: s.number, status: s.status, outcome: s.outcome, trial: s.trial, mode: s.mode, startedAt: s.startedAt, completedAt: s.completedAt, operatorName: names.get(s.operatorId ?? '') ?? null })),
       consults: tc.map((c) => ({ id: c.id, number: c.number, status: c.status, kind: c.kind, scheduledAt: c.scheduledAt, preferredAt: c.preferredAt, createdAt: c.createdAt })),
+      reservations: rs,
     };
   });
 

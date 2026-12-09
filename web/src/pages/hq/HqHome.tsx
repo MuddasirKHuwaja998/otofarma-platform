@@ -1,6 +1,6 @@
 import { COMPLETED_STATUSES, WORKING_STATUSES } from '@oto/shared';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, Ear, FileSearch, Inbox, PauseCircle, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, ClipboardCheck, Copy, Ear, FilePenLine, FileSearch, Inbox, PauseCircle, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ import { get } from '@/lib/api';
 import { date, due, isPast, money, relative } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { cn, firstName } from '@/lib/utils';
-import { ClinicalHomeCard } from './ClinicalPages';
+import { ClinicalHomeCard, ContractsHomeCard } from './ClinicalPages';
 
 interface Home {
   myActions: { id: string; number: string; name: string; stage: string; status: string; nextActionText: string | null; nextActionDue: string | null }[];
@@ -28,6 +28,7 @@ interface Home {
   isAdmin: boolean;
   supplies: { toDecide: number; toShip: number; issues: number } | null;
   shops: Record<string, number> | null;
+  contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number } | null;
   care: { teleWaiting: number; teleScheduled: number; teleInProgress: number; screeningsMonth: number; referMonth: number } | null;
 }
 
@@ -116,11 +117,13 @@ export function HqHome() {
           <h1 className="text-[28px] font-semibold tracking-[-0.025em]">
             {greet}, {first}
           </h1>
-          <p className="mt-1 text-sm text-muted">{data.care && !data.supplies ? t('home.clinicalSubtitle') : data.supplies ? t('home.suppliesSubtitle') : t('home.adminSubtitle')}</p>
+          <p className="mt-1 text-sm text-muted">{data.contracts && !data.care && !data.supplies ? t('home.contractsSubtitle') : data.care && !data.supplies ? t('home.clinicalSubtitle') : data.supplies ? t('home.suppliesSubtitle') : t('home.adminSubtitle')}</p>
         </div>
+        {data.contracts && <ContractsHomeCard contracts={data.contracts} />}
         {data.care && <ClinicalHomeCard care={data.care} />}
         {(data.supplies || data.shops) && <SupplyStrip data={data} />}
         <div className="grid gap-4 sm:grid-cols-3">
+          {can('reservation.review') && <QuickLink to="/hq/reservations" icon={<FilePenLine />} title={t('nav.contracts')} body={t('home.contractsBody')} />}
           {can('tele.manage') && <QuickLink to="/hq/tele" icon={<Video />} title={t('nav.teleDesk')} body={t('home.teleBody')} />}
           {can('clinical.view') && <QuickLink to="/hq/screenings" icon={<Ear />} title={t('nav.screenings')} body={t('home.screeningsBody')} />}
           {can('clinical.manage') && <QuickLink to="/hq/clinical" icon={<SlidersHorizontal />} title={t('nav.clinicalSettings')} body={t('home.clinicalSettingsBody')} />}
@@ -171,6 +174,7 @@ export function HqHome() {
       </div>
 
       {(data.supplies || data.shops) && <SupplyStrip data={data} />}
+      {data.contracts && <ContractsHomeCard contracts={data.contracts} />}
       {data.care && <ClinicalHomeCard care={data.care} />}
 
       <section className="card card-pad">

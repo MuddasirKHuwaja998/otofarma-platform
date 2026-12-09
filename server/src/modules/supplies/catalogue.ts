@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { FORM_FACTORS, ITEM_CATEGORIES, ITEM_KINDS, STARTER_ITEMS, VAT_RATES, itemCode } from '@oto/shared';
+import { FORM_FACTORS, ITEM_AVAILABILITY, ITEM_CATEGORIES, ITEM_KINDS, STARTER_ITEMS, VAT_RATES, itemCode } from '@oto/shared';
 import { actorOf, idempotencyKey, typed, type App, type AppContext } from '../../context.js';
 import { itemImages, items, locations, stockMovements, users } from '../../db/schema.js';
 import { hasPermission, requirePermission, type Actor } from '../../lib/access.js';
@@ -33,6 +33,11 @@ const ItemBody = z.object({
   line: optText(60),
   formFactor: z.enum(FORM_FACTORS).nullable().optional(),
   reorderLevel: z.number().int().min(0).max(999_999).nullable().optional(),
+  // Hearing aid catalogue fields (reservations read the official price from the catalogue).
+  brand: optText(60),
+  model: optText(80),
+  technologyLevel: optText(40),
+  availability: z.enum(ITEM_AVAILABILITY).optional(),
 });
 
 /** VAT only means something for priced products; a price "with VAT included" carries no separate rate. */

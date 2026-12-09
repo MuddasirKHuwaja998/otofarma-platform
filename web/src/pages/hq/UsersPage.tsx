@@ -14,7 +14,7 @@ import { date, relative } from '@/lib/format';
 import { useMeta, useRefreshPeople, useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
-const ROLES = ['hq_admin', 'deal_manager', 'hq_approver', 'hq_reviewer', 'network_ops', 'warehouse', 'hq_clinical', 'centre_manager', 'centre_staff'];
+const ROLES = ['hq_admin', 'deal_manager', 'hq_approver', 'hq_reviewer', 'network_ops', 'warehouse', 'hq_clinical', 'hq_contracts', 'centre_manager', 'centre_staff'];
 
 interface UserRow {
   id: string;

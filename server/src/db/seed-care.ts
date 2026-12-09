@@ -16,6 +16,7 @@ import {
 } from '@oto/shared';
 import type { Tx } from './client.js';
 import { assignments, locations, patients, screeningProtocols, screenings, teleConsults, users } from './schema.js';
+import { seedReservationDemo } from './seed-reservations.js';
 
 type Truth = Record<Ear, Record<AudioFrequency, number>>;
 
@@ -54,7 +55,11 @@ export async function seedFacilityDemo(
   };
   const anna = await person('anna', 'Anna Ferraro', 'centre_manager', 'location', shop!.id);
   const valeria = await person('valeria', 'Dott.ssa Valeria Conte', 'hq_clinical', 'all', null);
-  await tx.insert(assignments).values({ userId: opts.miko, role: 'hq_clinical', scopeKind: 'all', validFrom: day(-90) });
+  const federica = await person('federica', 'Federica Leone', 'hq_contracts', 'all', null);
+  await tx.insert(assignments).values([
+    { userId: opts.miko, role: 'hq_clinical', scopeKind: 'all', validFrom: day(-90) },
+    { userId: opts.miko, role: 'hq_contracts', scopeKind: 'all', validFrom: day(-90) },
+  ]);
 
   const [proto] = await tx.select().from(screeningProtocols).where(eq(screeningProtocols.active, true));
   const cfg: ScreeningConfig = { protocol: DEFAULT_PROTOCOL, ceilings: levelCeilings(DEFAULT_PROTOCOL, null) };
@@ -140,5 +145,21 @@ export async function seedFacilityDemo(
   await tx.update(patients).set({ teleConsentAt: new Date() }).where(eq(patients.id, rosaria.id));
 
   await patient('Vincenzo', 'Marino', '+39 328 555 0155', 67, 1);
-  return { shopId: shop!.id, anna, valeria };
+
+  // Module 02: hearing-aid reservations at every stage.
+  await seedReservationDemo(tx, {
+    shopId: shop!.id,
+    anna,
+    contracts: federica,
+    year,
+    day,
+    at,
+    patient,
+    screenRefer: (p, daysAgo) => screen(p, { right: { 500: 30, 1000: 35, 2000: 50, 4000: 60 }, left: { 500: 25, 1000: 35, 2000: 45, 4000: 55 } }, daysAgo),
+    teleDone: async (p, screeningId, daysAgo, report) => {
+      await tele({ patientId: p.id, screeningId, kind: 'appointment', status: 'completed', preferredAt: at(-daysAgo, 11), scheduledAt: at(-daysAgo, 11), specialistName: 'Dott.ssa Valeria Conte', report, reportAt: at(-daysAgo, 12), reportBy: valeria, statusChangedAt: at(-daysAgo, 12), createdAt: at(-daysAgo - 1, 10) });
+      await tx.update(patients).set({ teleConsentAt: at(-daysAgo - 1, 10) }).where(eq(patients.id, p.id));
+    },
+  });
+  return { shopId: shop!.id, anna, valeria, federica };
 }

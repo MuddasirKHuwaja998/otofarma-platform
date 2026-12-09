@@ -11,6 +11,7 @@ import {
   ChevronsLeft,
   ClipboardCheck,
   FileClock,
+  FilePenLine,
   Home,
   Inbox,
   LayoutGrid,
@@ -60,6 +61,7 @@ interface HomeSummary {
   awaiting: unknown[];
   supplies: { toDecide: number; toShip: number; issues: number } | null;
   care?: { teleWaiting: number } | null;
+  contracts?: { toReview: number } | null;
 }
 
 interface NavSection {
@@ -94,6 +96,10 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
     { to: '/hq/clinical', label: t('nav.clinicalSettings'), icon: SlidersHorizontal, permission: 'clinical.manage' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   if (clinical.length) sections.push({ label: t('nav.clinicalArea'), items: clinical });
+  const contracts = ([{ to: '/hq/reservations', label: t('nav.contracts'), icon: FilePenLine, permission: 'reservation.review', badge: home?.contracts?.toReview, badgeTone: 'accent' }] satisfies NavItem[] as NavItem[]).filter((i) =>
+    can(i.permission),
+  );
+  if (contracts.length) sections.push({ label: t('nav.contractsArea'), items: contracts });
   // Facility staff: their patient work first, then materials for their own shop (navigation by role).
   if (!s?.panels?.hq) {
     sections.length = 0;
@@ -106,6 +112,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
           { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
           { to: '/centre/patients', label: t('centre.nav.patients'), icon: UsersRound, permission: 'patient.manage' },
           { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
+          { to: '/centre/reservations', label: t('centre.nav.reservations'), icon: FilePenLine, permission: 'reservation.manage' },
         ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
       );
       sections.push({

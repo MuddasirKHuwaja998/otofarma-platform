@@ -34,6 +34,10 @@ export const ITEM_CATEGORIES = [
 ] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 
+/** Whether a product can be reserved: available, on order (longer wait) or unavailable. */
+export const ITEM_AVAILABILITY = ['available', 'on_order', 'unavailable'] as const;
+export type ItemAvailability = (typeof ITEM_AVAILABILITY)[number];
+
 /** Hearing-aid styles, used to filter the selling list. */
 export const FORM_FACTORS = ['cic', 'endo', 'ric', 'bte', 'open_fit', 'cros'] as const;
 export type FormFactor = (typeof FORM_FACTORS)[number];

@@ -41,18 +41,23 @@ const CF_PERSON = /^[A-Z]{6}[0-9LMNPQRSTUV]{2}[ABCDEHLMPRST][0-9LMNPQRSTUV]{2}[A
  * Codice fiscale: 16 characters for a person (with check letter),
  * or 11 digits for a company (same algorithm as the Partita IVA).
  */
+/** The check letter (16th character) for the first 15 characters of a personal codice fiscale. */
+export function codiceFiscaleCheck(first15: string): string {
+  const v = first15.toUpperCase();
+  let sum = 0;
+  for (let i = 0; i < 15; i++) {
+    const ch = v[i] ?? '';
+    sum += i % 2 === 0 ? (CF_ODD[ch] ?? 0) : cfEvenValue(ch);
+  }
+  return String.fromCharCode(65 + (sum % 26));
+}
+
 export function isValidCodiceFiscale(input: string): boolean {
   const v = digitsOnly(input).toUpperCase();
   if (/^\d{11}$/.test(v)) return isValidPartitaIva(v);
   if (!CF_PERSON.test(v)) return false;
-  let sum = 0;
-  for (let i = 0; i < 15; i++) {
-    const ch = v[i]!;
-    // Positions are 1-based in the specification: index 0 is position 1 (odd).
-    sum += i % 2 === 0 ? (CF_ODD[ch] ?? 0) : cfEvenValue(ch);
-  }
-  const expected = String.fromCharCode(65 + (sum % 26));
-  return expected === v[15];
+  // Positions are 1-based in the specification: index 0 is position 1 (odd).
+  return codiceFiscaleCheck(v.slice(0, 15)) === v[15];
 }
 
 const IBAN_LENGTHS: Record<string, number> = {
