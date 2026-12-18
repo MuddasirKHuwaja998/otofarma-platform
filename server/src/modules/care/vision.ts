@@ -32,7 +32,7 @@ import { requireGlobalPermission, requirePermission, type Actor } from '../../li
 import { badRequest, blocked, notFound } from '../../lib/errors.js';
 import { audit, todayIn } from '../../lib/platform.js';
 import { activeLocation } from '../supplies/centre.js';
-import { clinicalCondition, nextSeq, patientBrief, patientInLocation, requireCentre, requireClinicalOn, userNames, uuid, visionNumber } from './common.js';
+import { clinicalCondition, nextSeq, patientBrief, readyPatientInLocation, requireCentre, requireClinicalOn, userNames, uuid, visionNumber } from './common.js';
 
 type Row = typeof visionScreenings.$inferSelect;
 type Patient = typeof patients.$inferSelect;
@@ -168,7 +168,7 @@ export function registerVisionRoutes(app: App, ctx: AppContext) {
     const actor = actorOf(req);
     const active = await facility(actor);
     if (active.status === 'suspended' || active.status === 'closed') throw blocked('This facility is not active', [{ code: 'location_inactive' }]);
-    const patient = await patientInLocation(db, req.body.patientId, active.id);
+    const patient = await readyPatientInLocation(db, req.body.patientId, active.id);
     // An unfinished screening for the same patient is picked up instead of starting a second one.
     const [existing] = await db.select().from(visionScreenings).where(and(eq(visionScreenings.patientId, patient.id), eq(visionScreenings.locationId, active.id), eq(visionScreenings.status, 'in_progress'))).orderBy(desc(visionScreenings.startedAt)).limit(1);
     if (existing) return { screening: await visionView(db, existing, { hq: false }, tz) };

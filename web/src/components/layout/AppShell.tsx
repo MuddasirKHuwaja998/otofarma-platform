@@ -25,6 +25,7 @@ import {
   Settings,
   ShoppingBag,
   SlidersHorizontal,
+  Stethoscope,
   Store,
   Sun,
   Tags,
@@ -77,6 +78,8 @@ interface HomeSummary {
 interface NavSection {
   label: string;
   items: NavItem[];
+  /** Shown as a highlighted block (Telemedicina in the shop menu). */
+  highlight?: boolean;
 }
 
 function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavItem[] } {
@@ -87,18 +90,30 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
   const can = (p?: string | string[]) => !p || (Array.isArray(p) ? p : [p]).some((x) => !!s?.permissions?.includes(x));
   const { data: home } = useQuery({ queryKey: ['home'], queryFn: () => get<HomeSummary>('/api/home'), refetchInterval: 60_000, enabled: !!s?.panels?.hq });
 
-  // The shop's own menu, exactly as its staff see it (also for the Owner in shop view).
+  // The shop's own menu, exactly as its staff see it (also for the Owner in shop view). Telemedicina first and
+  // highlighted (Miko, December 2026), then contracts and sales, then materials.
   const shop = ([
     { to: '/centre', label: t('centre.nav.home'), icon: Home, end: true },
-    { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
-    { to: '/centre/vista', label: t('centre.nav.vision'), icon: Eye, permission: 'screening.run' },
     { to: '/centre/patients', label: t('centre.nav.patients'), icon: UsersRound, permission: 'patient.manage' },
-    { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
-    { to: '/centre/reservations', label: t('centre.nav.reservations'), icon: FilePenLine, permission: 'reservation.manage' },
-    { to: '/centre/sales', label: t('centre.nav.sales'), icon: ShoppingBag, permission: 'reservation.manage' },
-    { to: '/centre/deliveries', label: t('centre.nav.deliveries'), icon: PackageCheck, permission: 'reservation.manage' },
-    { to: '/centre/commissions', label: t('centre.nav.commissions'), icon: CircleDollarSign, permission: 'commission.view' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
+  const telemedicine: NavSection = {
+    label: t('centre.nav.telemedicine'),
+    highlight: true,
+    items: ([
+      { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
+      { to: '/centre/vista', label: t('centre.nav.vision'), icon: Eye, permission: 'screening.run' },
+      { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
+    ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
+  };
+  const selling: NavSection = {
+    label: t('centre.nav.selling'),
+    items: ([
+      { to: '/centre/reservations', label: t('centre.nav.reservations'), icon: FilePenLine, permission: 'reservation.manage' },
+      { to: '/centre/sales', label: t('centre.nav.sales'), icon: ShoppingBag, permission: 'reservation.manage' },
+      { to: '/centre/deliveries', label: t('centre.nav.deliveries'), icon: PackageCheck, permission: 'reservation.manage' },
+      { to: '/centre/commissions', label: t('centre.nav.commissions'), icon: CircleDollarSign, permission: 'commission.view' },
+    ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
+  };
   const materials: NavSection = {
     label: t('centre.nav.materials'),
     items: [
@@ -111,7 +126,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
   if (inShop) {
     // Head-office people see the way back on top: for the Owner it also closes the shop view.
     const back: NavItem[] = s?.panels?.hq ? [{ to: '/hq', label: t('nav.headOffice'), icon: ArrowLeft, end: true, onSelect: s.shopView ? () => void close() : undefined }] : [];
-    return { main: [...back, ...shop], sections: [materials], admin: [] };
+    return { main: [...back, ...shop], sections: [telemedicine, selling, materials].filter((x) => x.items.length), admin: [] };
   }
   if (!s?.panels?.hq) return { main: [{ to: '/account', label: t('nav.account'), icon: UserRound, end: true }], sections: [], admin: [] };
 
@@ -246,13 +261,25 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile }: { collapsed: boole
       </div>
       <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4" aria-label={t('nav.main')}>
         <NavList items={main} collapsed={collapsed} onNavigate={onNavigate} />
-        {sections.map((sec) => (
-          <div key={sec.label}>
-            {!collapsed && <div className="label-caps mb-1.5 mt-6 px-2.5">{sec.label}</div>}
-            {collapsed && <div className="mx-3 my-4 h-px bg-line" />}
-            <NavList items={sec.items} collapsed={collapsed} onNavigate={onNavigate} />
-          </div>
-        ))}
+        {sections.map((sec) =>
+          sec.highlight ? (
+            <div key={sec.label} className={cn('mt-5 rounded-xl border border-accent/35 bg-accent-soft/45', collapsed ? 'p-1' : 'p-1.5')}>
+              {!collapsed && (
+                <div className="mb-1 flex items-center gap-1.5 px-2 pt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-accent-text">
+                  <Stethoscope className="size-3.5" aria-hidden />
+                  {sec.label}
+                </div>
+              )}
+              <NavList items={sec.items} collapsed={collapsed} onNavigate={onNavigate} />
+            </div>
+          ) : (
+            <div key={sec.label}>
+              {!collapsed && <div className="label-caps mb-1.5 mt-6 px-2.5">{sec.label}</div>}
+              {collapsed && <div className="mx-3 my-4 h-px bg-line" />}
+              <NavList items={sec.items} collapsed={collapsed} onNavigate={onNavigate} />
+            </div>
+          ),
+        )}
         {admin.length > 0 && (
           <>
             {!collapsed && <div className="label-caps mb-1.5 mt-6 px-2.5">{t('nav.administration')}</div>}

@@ -9,8 +9,13 @@ export interface PatientBrief {
   age: number | null;
 }
 
+export type PatientRequirement = 'sex' | 'birthDate' | 'birthPlace' | 'taxCode' | 'signature';
+
 export interface PatientRow extends PatientBrief {
   healthConsent: boolean;
+  /** Details complete (codice fiscale right) and the form signed: tests and contracts can go ahead. */
+  ready: boolean;
+  missing: PatientRequirement[];
   lastScreeningAt: string | null;
   screenings: number;
   createdAt: string;
@@ -18,9 +23,16 @@ export interface PatientRow extends PatientBrief {
 
 export interface Patient extends PatientBrief {
   ageRecordedOn: string | null;
+  sex: 'M' | 'F' | null;
   birthDate: string | null;
   birthPlace: string | null;
+  birthPlaceCode: string | null;
   taxCode: string | null;
+  form: { signedAt: string | null; method: 'screen' | 'paper' | null };
+  missing: PatientRequirement[];
+  ready: boolean;
+  formSignedByName?: string | null;
+  formScan?: { filename: string | null; url: string } | null;
   email: string | null;
   addressLine: string | null;
   streetNumber: string | null;
@@ -37,6 +49,7 @@ export interface Patient extends PatientBrief {
 
 export interface DuplicateMatch extends PatientBrief {
   samePhone: boolean;
+  sameTaxCode?: boolean;
 }
 
 export interface ScreeningCalibration {

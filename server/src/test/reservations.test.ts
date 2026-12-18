@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { login, PDF, type Client, type TestCtx, setup } from './helpers.js';
+import { login, PDF, type Client, type TestCtx, setup, patientBody } from './helpers.js';
 
 /** Smallest valid-looking PNG header followed by filler: enough for the type check. */
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
@@ -54,7 +54,7 @@ describe('hearing-aid reservations and the contracts office', () => {
     await add('gone', { name: 'Test Old Model', category: 'hearing_aids', salePriceCents: 50000, vatIncluded: true, availability: 'unavailable' });
     await add('noprice', { name: 'Test New Model', category: 'hearing_aids' });
 
-    const p = await anna.post('/api/centre/patients', { firstName: 'Mario', lastName: 'Rossi', phone: '+39 333 123 4567', age: 71, consent: { privacy: true, health: true } });
+    const p = await anna.post('/api/centre/patients', { ...patientBody('Mario', 'Rossi', '+39 333 123 4567', 71) });
     patientId = p.body.patient.id;
   });
   afterAll(async () => t.close());
@@ -125,14 +125,13 @@ describe('hearing-aid reservations and the contracts office', () => {
     const first = await anna.post(`/api/centre/reservations/${resId}/submit`, { lockVersion: lock });
     expect(first.status).toBe(422);
     const codes = first.body.error.details.map((d: { code: string; field?: string }) => `${d.code}:${d.field ?? ''}`);
-    expect(codes).toEqual(expect.arrayContaining(['patient:taxCode', 'patient:birthDate', 'patient:addressLine', 'payment:method', 'doc:contract', 'doc:id_front', 'doc:consent']));
+    // Identity and codice fiscale were complete from registration; the address is what the contract still needs.
+    expect(codes).toEqual(expect.arrayContaining(['patient:addressLine', 'payment:method', 'doc:contract', 'doc:id_front', 'doc:consent']));
+    expect(codes).not.toContain('patient:taxCode');
 
     const pd = (await anna.get(`/api/centre/patients/${patientId}`)).body.patient;
     const up = await anna.patch(`/api/centre/patients/${patientId}`, {
       lockVersion: pd.lockVersion,
-      birthDate: '1955-04-03',
-      birthPlace: 'Napoli',
-      taxCode: 'RSSMRA55D03F839I',
       addressLine: 'Via Toledo',
       streetNumber: '12',
       town: 'Napoli',
@@ -169,7 +168,7 @@ describe('hearing-aid reservations and the contracts office', () => {
     const sent = await anna.post(`/api/centre/reservations/${resId}/submit`, { lockVersion: view.lockVersion });
     expect(sent.status, JSON.stringify(sent.body)).toBe(200);
     expect(sent.body.reservation).toMatchObject({ status: 'submitted', number: expect.stringMatching(/^CT-\d{4}-\d{5}$/), can: { edit: false, cancel: true } });
-    expect(sent.body.reservation.patientSnapshot).toMatchObject({ taxCode: 'RSSMRA55D03F839I', province: 'NA' });
+    expect(sent.body.reservation.patientSnapshot).toMatchObject({ taxCode: patientBody('Mario', 'Rossi', '', 71).taxCode, province: 'NA' });
     number = sent.body.reservation.number;
     lock = sent.body.reservation.lockVersion;
 

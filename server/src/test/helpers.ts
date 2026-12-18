@@ -6,6 +6,7 @@ import { loadConfig, type AppConfig } from '../config.js';
 import { createDb, type DbHandle } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { seedDemo } from '../db/seed.js';
+import { computeCodiceFiscale } from '@oto/shared';
 import type { Mailer } from '../lib/mailer.js';
 
 export interface TestCtx {
@@ -129,4 +130,29 @@ export async function dealByName(c: Client, name: string) {
   const d = (res.body as any[]).find((x) => x.name === name);
   if (!d) throw new Error(`Deal ${name} not visible`);
   return d;
+}
+
+/** A drawn signature good enough for the pad's check (a wavy line across the box). */
+export const SIGNATURE = { width: 600, height: 200, strokes: [Array.from({ length: 40 }, (_, i) => [30 + i * 13, 100 + Math.round(Math.sin(i / 3) * 30)] as [number, number])] };
+
+/**
+ * A complete patient registration (Miko, December 2026): identity with its codice fiscale worked out, consents and a
+ * signature on the screen. Born in Napoli (F839) in the year that gives the age asked for.
+ */
+export function patientBody(firstName: string, lastName: string, phone: string, age: number, opts: { sex?: 'M' | 'F'; signature?: 'screen' | 'paper'; placeCode?: string } = {}) {
+  const sex = opts.sex ?? (/a$/i.test(firstName) && !/^(luca|andrea|nicola)$/i.test(firstName) ? 'F' : 'M');
+  const birthDate = `${new Date().getFullYear() - age}-01-01`;
+  const placeCode = opts.placeCode ?? 'F839';
+  const taxCode = computeCodiceFiscale({ lastName, firstName, sex, birthDate, placeCode })!;
+  return {
+    firstName,
+    lastName,
+    phone,
+    sex,
+    birthDate,
+    birthPlaceCode: placeCode,
+    taxCode,
+    consent: { privacy: true, health: true },
+    signature: opts.signature === 'paper' ? { method: 'paper' as const } : { method: 'screen' as const, strokes: SIGNATURE },
+  };
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { login, PDF, type Client, type TestCtx, setup } from './helpers.js';
+import { login, PDF, type Client, type TestCtx, setup, patientBody } from './helpers.js';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 2)]);
@@ -26,8 +26,8 @@ describe('commissions', () => {
   const rule: Record<string, { id: string; lockVersion: number }> = {};
 
   async function send(c: Client, first: string, last: string, lines: unknown[]) {
-    const p = (await c.post('/api/centre/patients', { firstName: first, lastName: last, phone: `+39 333 ${String(Math.floor(Math.random() * 9_000_000) + 1_000_000)}`, age: 70, consent: { privacy: true, health: true } })).body.patient;
-    await c.patch(`/api/centre/patients/${p.id}`, { lockVersion: p.lockVersion, birthDate: '1955-04-03', birthPlace: 'Napoli', taxCode: 'RSSMRA55D03F839I', addressLine: 'Via Toledo', streetNumber: '12', town: 'Napoli', province: 'NA', postcode: '80134' });
+    const p = (await c.post('/api/centre/patients', { ...patientBody(first, last, `+39 333 ${String(Math.floor(Math.random() * 9_000_000) + 1_000_000)}`, 70) })).body.patient;
+    await c.patch(`/api/centre/patients/${p.id}`, { lockVersion: p.lockVersion, addressLine: 'Via Toledo', streetNumber: '12', town: 'Napoli', province: 'NA', postcode: '80134' });
     let r = (await c.post('/api/centre/reservations', { patientId: p.id })).body.reservation;
     r = (await c.patch(`/api/centre/reservations/${r.id}`, { lockVersion: r.lockVersion, lines, payment: { method: 'cash' } })).body.reservation;
     const path = `/api/centre/reservations/${r.id}/documents`;

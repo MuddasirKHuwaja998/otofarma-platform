@@ -910,9 +910,12 @@ export const patients = pgTable(
     phoneDigits: text('phone_digits'),
     age: integer('age'),
     ageRecordedOn: date('age_recorded_on'),
-    // Filled in later (reservation and contract).
+    // Identity (Miko, December 2026: complete and right before any test or contract; the codice fiscale is worked out).
+    sex: text('sex'),
     birthDate: date('birth_date'),
+    /** "Napoli (NA)" or the country, as shown; the code below is what the codice fiscale uses. */
     birthPlace: text('birth_place'),
+    birthPlaceCode: text('birth_place_code'),
     taxCode: text('tax_code'),
     email: text('email'),
     addressLine: text('address_line'),
@@ -926,6 +929,10 @@ export const patients = pgTable(
     teleConsentAt: ts('tele_consent_at'),
     consentVersion: text('consent_version'),
     consentBy: uuid('consent_by').references(() => users.id),
+    /** The patient's form (details and consents) signed: on the screen, or on paper and scanned back. */
+    formSignedAt: ts('form_signed_at'),
+    formSignMethod: text('form_sign_method').$type<'screen' | 'paper'>(),
+    formSignatureId: uuid('form_signature_id'),
     notes: text('notes'),
     lockVersion: integer('lock_version').notNull().default(1),
     createdBy: uuid('created_by').references(() => users.id),
@@ -974,6 +981,33 @@ export const calibrationProfiles = pgTable('calibration_profiles', {
 });
 
 /** One AUDIOTEST screening. The result is recomputed by the server from the recorded trials. */
+/**
+ * Every signature of a patient's form, kept for the record: a signature drawn on the screen (its strokes), or the
+ * paper form signed by hand and uploaded. A new one is needed when the patient's identity details change.
+ */
+export const patientSignatures = pgTable(
+  'patient_signatures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    method: text('method').$type<'screen' | 'paper'>().notNull(),
+    strokes: jsonb('strokes').$type<{ width: number; height: number; strokes: [number, number][][] }>(),
+    content: bytea('content'),
+    mime: text('mime'),
+    filename: text('filename'),
+    sizeBytes: integer('size_bytes'),
+    sha256: text('sha256'),
+    /** The details the patient signed for (name, sex, birth, codice fiscale, consents), as a fingerprint. */
+    detailsHash: text('details_hash').notNull(),
+    consentVersion: text('consent_version').notNull(),
+    signedBy: uuid('signed_by').references(() => users.id),
+    signedAt: ts('signed_at').notNull().defaultNow(),
+  },
+  (t) => [index('patient_signatures_patient_idx').on(t.patientId, t.signedAt)],
+);
+
 export const screenings = pgTable(
   'screenings',
   {

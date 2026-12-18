@@ -24,7 +24,7 @@ import {
   clinicalCondition,
   nextSeq,
   patientBrief,
-  patientInLocation,
+  readyPatientInLocation,
   requireCentre,
   requireClinicalOn,
   screeningNumber,
@@ -137,7 +137,7 @@ export function registerScreeningRoutes(app: App, ctx: AppContext) {
       const { active } = await activeLocation(db, actor);
       requireCentre(actor, active, 'screening.run');
       if (active.status === 'suspended' || active.status === 'closed') throw blocked('This facility is not active', [{ code: 'location_inactive' }]);
-      const patient = await patientInLocation(db, req.body.patientId, active.id);
+      const patient = await readyPatientInLocation(db, req.body.patientId, active.id);
       if (!patient.healthConsentAt) throw blocked('The patient has not given consent yet', [{ code: 'consent_missing' }]);
       const { row, protocol } = await activeProtocol(db);
       let cal: typeof calibrationProfiles.$inferSelect | undefined;

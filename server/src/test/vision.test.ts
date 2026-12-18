@@ -12,7 +12,7 @@ import {
   type ColorTrial,
   type LetterTrial,
 } from '@oto/shared';
-import { login, type Client, type TestCtx, setup } from './helpers.js';
+import { login, type Client, type TestCtx, setup, patientBody } from './helpers.js';
 
 const SETUP = { pxPerMm: 6, calibrated: true, distanceM: 2, correction: 'glasses', checks: { brightness: true, light: true, nightMode: false, measured: true }, screen: { w: 1280, h: 800, dpr: 2 } };
 
@@ -57,7 +57,7 @@ describe('VISTATEST vision screening', () => {
     anna = await login(t.app, 'anna.vomero', 'Facility2027!x');
     bruno = await login(t.app, 'bruno.prati.v', 'Facility2027!x');
     valeria = await login(t.app, 'valeria.v', 'Facility2027!x');
-    patientId = (await anna.post('/api/centre/patients', { firstName: 'Maria', lastName: 'Verdi', phone: '+39 333 765 4321', age: 66, consent: { privacy: true, health: true } })).body.patient.id;
+    patientId = (await anna.post('/api/centre/patients', { ...patientBody('Maria', 'Verdi', '+39 333 765 4321', 66) })).body.patient.id;
   });
   afterAll(async () => t.close());
 
@@ -142,7 +142,7 @@ describe('VISTATEST vision screening', () => {
     // Approval for patient use: clinical team only; new screenings are then no longer trial.
     expect((await anna.put('/api/hq/vision/approval', { approved: true })).status).toBe(403);
     expect((await valeria.put('/api/hq/vision/approval', { approved: true })).status).toBe(200);
-    const p2 = (await anna.post('/api/centre/patients', { firstName: 'Luigi', lastName: 'Bianchi', phone: '+39 333 765 0000', age: 50, consent: { privacy: true, health: true } })).body.patient.id;
+    const p2 = (await anna.post('/api/centre/patients', { ...patientBody('Luigi', 'Bianchi', '+39 333 765 0000', 50) })).body.patient.id;
     expect((await anna.post('/api/centre/vision', { patientId: p2 })).body.screening.trial).toBe(false);
     await valeria.put('/api/hq/vision/approval', { approved: false });
   });

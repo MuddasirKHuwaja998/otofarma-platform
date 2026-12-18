@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { login, type Client, type TestCtx, setup } from './helpers.js';
+import { login, type Client, type TestCtx, setup, patientBody } from './helpers.js';
 
 /**
  * Shop view: the Owner opens any shop and works there exactly as its manager does (Miko, December 2026), for this
@@ -48,7 +48,7 @@ describe('owner shop view', () => {
     for (const path of ['/api/centre/home', '/api/centre/dashboard', '/api/centre/vision', '/api/centre/reservations', '/api/centre/sales', '/api/centre/commissions'])
       expect((await miko.get(path)).status, path).toBe(200);
     // A real action: registered under Miko's name, in this shop.
-    const p = await miko.post('/api/centre/patients', { firstName: 'Prova', lastName: 'Titolare', phone: '+39 333 000 1122', age: 66, consent: { privacy: true, health: true } });
+    const p = await miko.post('/api/centre/patients', { ...patientBody('Prova', 'Titolare', '+39 333 000 1122', 66) });
     expect(p.status, JSON.stringify(p.body)).toBe(201);
     const seen = (await anna.get('/api/centre/patients?q=Titolare')).body;
     expect(JSON.stringify(seen)).toContain('Titolare');

@@ -40,6 +40,11 @@ const queryClient = new QueryClient({
         Object.keys(e.fields).length
       )
         return;
+      // A patient whose details or signed form are missing: say so in the person's language.
+      if (e instanceof ApiError && (e.code === "patient_not_ready" || e.code === "patient_incomplete")) {
+        toast.warning(i18n.t("identity.notReadyToast"));
+        return;
+      }
       toast.error(e.message || i18n.t("errors.generic"));
     },
   }),

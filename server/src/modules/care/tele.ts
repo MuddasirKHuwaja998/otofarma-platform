@@ -9,7 +9,7 @@ import { badRequest, blocked, notFound } from '../../lib/errors.js';
 import { assertLockVersion, audit, todayIn } from '../../lib/platform.js';
 import { notifyMany, usersWithPermissionFor } from '../supplies/service.js';
 import { activeLocation } from '../supplies/centre.js';
-import { clinicalCondition, nextSeq, patientBrief, patientInLocation, requireCentre, requireClinicalOn, teleNumber, userNames, uuid } from './common.js';
+import { clinicalCondition, nextSeq, patientBrief, readyPatientInLocation, requireCentre, requireClinicalOn, teleNumber, userNames, uuid } from './common.js';
 import { screeningView } from './screenings.js';
 
 type Consult = typeof teleConsults.$inferSelect;
@@ -102,7 +102,7 @@ export function registerTeleRoutes(app: App, ctx: AppContext) {
     requireCentre(actor, active, 'tele.request');
     if (active.status === 'suspended' || active.status === 'closed') throw blocked('This facility is not active', [{ code: 'location_inactive' }]);
     const b = req.body;
-    const patient = await patientInLocation(db, b.patientId, active.id);
+    const patient = await readyPatientInLocation(db, b.patientId, active.id);
     if (b.screeningId) {
       const [s] = await db.select({ id: screenings.id, status: screenings.status }).from(screenings).where(and(eq(screenings.id, b.screeningId), eq(screenings.patientId, patient.id)));
       if (!s) throw notFound();

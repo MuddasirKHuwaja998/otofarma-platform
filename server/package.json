@@ -21,6 +21,7 @@
     "@fastify/static": "^11.0.0",
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
+    "@marketto/belfiore-connector-embedded": "^1.2.1",
     "@oto/shared": "0.1.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",

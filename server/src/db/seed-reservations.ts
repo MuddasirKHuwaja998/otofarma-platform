@@ -1,7 +1,8 @@
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
-import { codiceFiscaleCheck, grossCents, itemCode } from '@oto/shared';
+import { grossCents, itemCode } from '@oto/shared';
 import type { Tx } from './client.js';
 import { demoCard, demoEar, demoPdf } from './demo-files.js';
+import { demoIdentity, demoSign } from './seed-identity.js';
 import { items, notifications, patients, reservationDocumentBlobs, reservationDocuments, reservationEvents, reservationLines, reservations } from './schema.js';
 
 /** A part of the Listino Otofarma 2026, so the demo facility can reserve real models at their official prices. */
@@ -22,21 +23,6 @@ const DEMO_CATALOGUE = [
 
 const seqNext = async (tx: Tx, seq: string) => Number(((await tx.execute(sql`select nextval(${seq}) as n`)).rows[0] as { n: string }).n);
 
-const VOWELS = /[AEIOU]/;
-function cfPart(s: string, isName: boolean): string {
-  const letters = s.toUpperCase().replace(/[^A-Z]/g, '');
-  const cons = [...letters].filter((c) => !VOWELS.test(c));
-  const vow = [...letters].filter((c) => VOWELS.test(c));
-  if (isName && cons.length >= 4) return cons[0]! + cons[2]! + cons[3]!;
-  return [...cons, ...vow, 'X', 'X', 'X'].slice(0, 3).join('');
-}
-
-/** A well-formed codice fiscale for a fictional person (born in Naples, F839). */
-function fictionalCf(first: string, last: string, birth: string, female: boolean): string {
-  const [y, m, d] = birth.split('-').map(Number) as [number, number, number];
-  const head = `${cfPart(last, false)}${cfPart(first, true)}${String(y % 100).padStart(2, '0')}${'ABCDEHLMPRST'[m - 1]}${String(d + (female ? 40 : 0)).padStart(2, '0')}F839`;
-  return head + codiceFiscaleCheck(head);
-}
 
 export interface ReservationSeedContext {
   shopId: string;
@@ -88,10 +74,11 @@ export async function seedReservationDemo(tx: Tx, c: ReservationSeedContext) {
   const contractDetails = async (p: typeof patients.$inferSelect, v: { birth: string; female: boolean; address: string; number: string; email?: string }) => {
     const [u] = await tx
       .update(patients)
-      .set({ birthDate: v.birth, birthPlace: 'Napoli', taxCode: fictionalCf(p.firstName, p.lastName, v.birth, v.female), addressLine: v.address, streetNumber: v.number, town: 'Napoli', province: 'NA', postcode: '80134', email: v.email ?? null })
+      .set({ ...demoIdentity(p.firstName, p.lastName, v.birth, v.female ? 'F' : 'M'), addressLine: v.address, streetNumber: v.number, town: 'Napoli', province: 'NA', postcode: '80134', email: v.email ?? null })
       .where(eq(patients.id, p.id))
       .returning();
-    return u!;
+    // The details changed, so the patient signed the form again.
+    return demoSign(tx, u!, anna, p.formSignedAt ?? new Date());
   };
 
   type LineSpec = { name: string; kind: 'hearing_aid' | 'accessory'; side?: 'right' | 'left' | 'both'; quantity?: number };

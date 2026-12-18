@@ -12,6 +12,7 @@ import {
   FileText,
   FlaskConical,
   Headphones,
+  PenLine,
   Pencil,
   Phone,
   Play,
@@ -21,6 +22,7 @@ import {
   Search,
   ShieldCheck,
   Stethoscope,
+  TriangleAlert,
   UserPlus,
   Video,
   XCircle,
@@ -31,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { fullName, PatientDialog, PatientInitials, RegisterPatient } from '@/components/care/patients';
+import { IdentityFields, PatientFormCard, SignNowDialog, identityComplete, identityFromPatient, identityTaxCode, type IdentityValue } from '@/components/care/identity';
 import { ReservationStatusBadge, ReserveCta, useStartReservation } from '@/components/care/reservations';
 import { VisionOutcomeBadge } from '@/components/vision/vision';
 import { useStartVision } from './VisionPages';
@@ -358,12 +361,21 @@ function PatientFile({ id }: { id: string }) {
   const [start, setStart] = useState(false);
   const [tele, setTele] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [signing, setSigning] = useState(false);
   const startRes = useStartReservation();
   const startVision = useStartVision();
   const { data, isLoading } = useQuery({ queryKey: ['patient', id], queryFn: () => get<PatientFileData>(`/api/centre/patients/${id}`) });
   if (isLoading || !data) return <Skeleton className="h-[60vh] rounded-[var(--radius)]" />;
   const p = data.patient;
   const lastDone = data.screenings.find((s) => s.status === 'completed');
+  // Nothing goes further until the details are complete and the form is signed (Miko, December 2026).
+  const identityMissing = p.missing.filter((m) => m !== 'signature');
+  const fixFirst = () => {
+    toast.warning(t('identity.notReadyToast'));
+    if (identityMissing.length) setEdit(true);
+    else setSigning(true);
+  };
+  const guard = (fn: () => void) => () => (p.ready ? fn() : fixFirst());
   const openConsult = data.consults.find((c) => ['requested', 'scheduled', 'in_progress'].includes(c.status));
   const address = [p.addressLine && `${p.addressLine}${p.streetNumber ? ` ${p.streetNumber}` : ''}`, [p.postcode, p.town, p.province && `(${p.province})`].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return (
@@ -388,7 +400,7 @@ function PatientFile({ id }: { id: string }) {
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <Button variant="primary" onClick={() => setStart(true)} className="flex-1 sm:flex-none">
+          <Button variant="primary" onClick={guard(() => setStart(true))} className="flex-1 sm:flex-none">
             <Ear />
             {t('audiotest.start')}
           </Button>
@@ -400,13 +412,27 @@ function PatientFile({ id }: { id: string }) {
               </Link>
             </Button>
           ) : (
-            <Button variant="secondary" onClick={() => setTele(true)} className="flex-1 sm:flex-none">
+            <Button variant="secondary" onClick={guard(() => setTele(true))} className="flex-1 sm:flex-none">
               <Video />
               {t('tele.ctaShort')}
             </Button>
           )}
         </div>
       </section>
+
+      {!p.ready && (
+        <section className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-warning/50 bg-warning-soft px-5 py-4">
+          <TriangleAlert className="size-5 shrink-0 text-[oklch(0.55_0.13_70)]" />
+          <div className="grid min-w-0 flex-1 gap-0.5">
+            <p className="text-sm font-semibold">{t('identity.notReadyTitle')}</p>
+            <p className="text-[13px] text-muted">{t('identity.missingList', { list: p.missing.map((m) => t(`identity.req.${m}`)).join(', ') })}</p>
+          </div>
+          <Button variant="primary" onClick={() => (identityMissing.length ? setEdit(true) : setSigning(true))}>
+            {identityMissing.length ? <Pencil /> : <PenLine />}
+            {identityMissing.length ? t('identity.completeNow') : t('identity.signNow')}
+          </Button>
+        </section>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid content-start gap-5">
@@ -531,6 +557,7 @@ function PatientFile({ id }: { id: string }) {
           </section>
         </div>
         <div className="grid content-start gap-5">
+          <PatientFormCard p={p} />
           <section className="card p-[var(--pad-card)]">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-[15px] font-semibold">{t('patients.details')}</h2>
@@ -540,6 +567,7 @@ function PatientFile({ id }: { id: string }) {
               </Button>
             </div>
             <dl className="grid gap-2.5 text-sm">
+              <Info label={t('identity.sex')} value={p.sex ? t(`identity.sexValue.${p.sex}`) : null} />
               <Info label={t('patients.birth')} value={[p.birthDate && date(p.birthDate), p.birthPlace].filter(Boolean).join(' · ') || null} />
               <Info label={t('patients.taxCode')} value={p.taxCode} mono />
               <Info label={t('patients.email')} value={p.email} />
@@ -566,7 +594,8 @@ function PatientFile({ id }: { id: string }) {
       </div>
       <StartScreeningDialog open={start} onOpenChange={setStart} patient={p} repeatOf={lastDone && (lastDone.outcome === 'incomplete' || lastDone.outcome === 'unreliable') ? lastDone.id : null} />
       <TeleRequestDialog open={tele} onOpenChange={setTele} patient={p} screeningId={lastDone?.id ?? null} />
-      <EditPatient open={edit} onOpenChange={setEdit} p={p} />
+      <EditPatient open={edit} onOpenChange={setEdit} p={p} onSaved={(u) => u && !u.ready && !u.missing.some((m) => m !== 'signature') && setSigning(true)} />
+      <SignNowDialog open={signing} onOpenChange={setSigning} id={p.id} />
     </div>
   );
 }
@@ -593,17 +622,11 @@ function ConsentLine({ label, at }: { label: string; at: string | null }) {
   );
 }
 
-export function EditPatient({ open, onOpenChange, p, onSaved, title }: { open: boolean; onOpenChange: (o: boolean) => void; p: Patient; onSaved?: () => void; title?: string }) {
+export function EditPatient({ open, onOpenChange, p, onSaved, title }: { open: boolean; onOpenChange: (o: boolean) => void; p: Patient; onSaved?: (p?: Patient) => void; title?: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const init = () => ({
-    firstName: p.firstName,
-    lastName: p.lastName,
     phone: p.phone ?? '',
-    age: p.age === null ? '' : String(p.age),
-    birthDate: p.birthDate ?? '',
-    birthPlace: p.birthPlace ?? '',
-    taxCode: p.taxCode ?? '',
     email: p.email ?? '',
     addressLine: p.addressLine ?? '',
     streetNumber: p.streetNumber ?? '',
@@ -613,20 +636,24 @@ export function EditPatient({ open, onOpenChange, p, onSaved, title }: { open: b
     notes: p.notes ?? '',
   });
   const [f, setF] = useState(init);
+  const [who, setWho] = useState<IdentityValue>(() => identityFromPatient(p));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: keyof ReturnType<typeof init>) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const taxCode = identityTaxCode(who);
+  const emailOk = !f.email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim());
+  const capOk = !f.postcode.trim() || /^\d{5}$/.test(f.postcode.trim());
   const save = useMutation({
     meta: { silent: true },
     mutationFn: () =>
-      patch(`/api/centre/patients/${p.id}`, {
+      patch<{ patient: Patient; signAgain?: boolean }>(`/api/centre/patients/${p.id}`, {
         lockVersion: p.lockVersion,
-        firstName: f.firstName.trim(),
-        lastName: f.lastName.trim(),
+        firstName: who.firstName.trim(),
+        lastName: who.lastName.trim(),
+        ...(who.sex ? { sex: who.sex } : {}),
+        ...(who.birthDate ? { birthDate: who.birthDate } : {}),
+        ...(who.place ? { birthPlaceCode: who.place.code } : {}),
+        ...(taxCode ? { taxCode } : {}),
         phone: f.phone.trim(),
-        age: f.age === '' ? null : Number(f.age),
-        birthDate: f.birthDate || null,
-        birthPlace: f.birthPlace,
-        taxCode: f.taxCode,
         email: f.email,
         addressLine: f.addressLine,
         streetNumber: f.streetNumber,
@@ -635,11 +662,11 @@ export function EditPatient({ open, onOpenChange, p, onSaved, title }: { open: b
         postcode: f.postcode,
         notes: f.notes,
       }),
-    onSuccess: () => {
+    onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['patient', p.id] });
       void qc.invalidateQueries({ queryKey: ['patients'] });
-      toast.success(t('patients.saved'));
-      onSaved?.();
+      toast.success(r.signAgain ? t('identity.savedSignAgain') : t('patients.saved'));
+      onSaved?.(r.patient);
       onOpenChange(false);
     },
     onError: (e) => {
@@ -653,6 +680,7 @@ export function EditPatient({ open, onOpenChange, p, onSaved, title }: { open: b
       onOpenChange={(o) => {
         if (o) {
           setF(init());
+          setWho(identityFromPatient(p));
           setErrors({});
         }
         onOpenChange(o);
@@ -664,28 +692,24 @@ export function EditPatient({ open, onOpenChange, p, onSaved, title }: { open: b
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" loading={save.isPending} disabled={!f.firstName.trim() || !f.lastName.trim()} onClick={() => save.mutate()}>
+          <Button variant="primary" loading={save.isPending} disabled={!who.firstName.trim() || !who.lastName.trim() || !identityComplete(who) || !emailOk || !capOk} onClick={() => save.mutate()}>
             {t('common.save')}
           </Button>
         </>
       }
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        {p.form.signedAt && <p className="rounded-xl bg-surface-2 px-3 py-2 text-[12.5px] text-muted">{t('identity.editSignedNote')}</p>}
+        <IdentityFields value={who} onChange={(v) => (setWho(v), setErrors({}))} errors={errors} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('patients.firstName')} required error={errors.firstName}>{(id) => <Input id={id} value={f.firstName} onChange={set('firstName')} />}</Field>
-          <Field label={t('patients.lastName')} required error={errors.lastName}>{(id) => <Input id={id} value={f.lastName} onChange={set('lastName')} />}</Field>
-          <Field label={t('patients.phone')} error={errors.phone}>{(id) => <Input id={id} value={f.phone} onChange={set('phone')} inputMode="tel" />}</Field>
-          <Field label={t('patients.age')} error={errors.age}>{(id) => <Input id={id} value={f.age} onChange={(e) => set('age')({ target: { value: e.target.value.replace(/\D/g, '').slice(0, 3) } })} inputMode="numeric" />}</Field>
+          <Field label={t('patients.phone')} required error={errors.phone}>{(id) => <Input id={id} value={f.phone} onChange={set('phone')} inputMode="tel" />}</Field>
+          <Field label={t('patients.email')} error={errors.email ?? (emailOk ? undefined : t('identity.emailCheck'))}>{(id) => <Input id={id} type="email" value={f.email} onChange={set('email')} />}</Field>
         </div>
         <div className="grid gap-1">
           <p className="text-sm font-semibold">{t('patients.contractData')}</p>
           <p className="text-[13px] text-muted">{t('patients.contractDataBody')}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('patients.birthDate')} error={errors.birthDate}>{(id) => <Input id={id} type="date" value={f.birthDate} onChange={set('birthDate')} />}</Field>
-          <Field label={t('patients.birthPlace')} error={errors.birthPlace}>{(id) => <Input id={id} value={f.birthPlace} onChange={set('birthPlace')} />}</Field>
-          <Field label={t('patients.taxCode')} error={errors.taxCode}>{(id) => <Input id={id} value={f.taxCode} onChange={(e) => set('taxCode')({ target: { value: e.target.value.toUpperCase() } })} className="font-mono" maxLength={16} />}</Field>
-          <Field label={t('patients.email')} error={errors.email}>{(id) => <Input id={id} type="email" value={f.email} onChange={set('email')} />}</Field>
           <Field label={t('patients.addressLine')} error={errors.addressLine} className="sm:col-span-2">
             {(id) => (
               <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-2">
@@ -696,8 +720,8 @@ export function EditPatient({ open, onOpenChange, p, onSaved, title }: { open: b
           </Field>
           <Field label={t('patients.town')} error={errors.town}>{(id) => <Input id={id} value={f.town} onChange={set('town')} />}</Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t('patients.province')} error={errors.province}>{(id) => <Input id={id} value={f.province} onChange={(e) => set('province')({ target: { value: e.target.value.toUpperCase().slice(0, 2) } })} />}</Field>
-            <Field label={t('patients.postcode')} error={errors.postcode}>{(id) => <Input id={id} value={f.postcode} onChange={set('postcode')} inputMode="numeric" maxLength={5} />}</Field>
+            <Field label={t('patients.province')} error={errors.province}>{(id) => <Input id={id} value={f.province} onChange={(e) => set('province')({ target: { value: e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) } })} />}</Field>
+            <Field label={t('patients.postcode')} error={errors.postcode ?? (capOk ? undefined : t('identity.capCheck'))}>{(id) => <Input id={id} value={f.postcode} onChange={(e) => set('postcode')({ target: { value: e.target.value.replace(/\D/g, '').slice(0, 5) } })} inputMode="numeric" maxLength={5} />}</Field>
           </div>
           <Field label={t('patients.notes')} className="sm:col-span-2">{(id) => <Textarea id={id} rows={2} value={f.notes} onChange={set('notes')} />}</Field>
         </div>

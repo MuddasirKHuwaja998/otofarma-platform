@@ -242,6 +242,10 @@ const DYNAMIC = {
   // The simple acquisitions view (shared/src/buying.ts).
   'buy.step': [...ENUMS.BUY_STEPS, 'outside'],
   'buy.stepHint': ['registration', 'evaluation', 'mandate', 'financial', 'agreement'],
+  // Patient identity and signed form (web/src/components/care/identity.tsx).
+  'identity.sexValue': ['M', 'F'],
+  'identity.signedBy': ['screen', 'paper'],
+  'identity.req': ['sex', 'birthDate', 'birthPlace', 'taxCode', 'signature'],
   // Shop view: the shop screens explained to the Owner (web/src/components/shopview/ShopView.tsx PAGE_HINTS).
   'shopView.hint': ['home', 'audiotest', 'vista', 'patients', 'tele', 'reservations', 'sales', 'deliveries', 'commissions', 'requests', 'stock', 'listino'],
   'shopView.task': ['patients', 'audiotest', 'vista', 'reservations'],

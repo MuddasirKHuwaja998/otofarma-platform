@@ -16,6 +16,7 @@ import {
   PackageCheck,
   Send,
   ShoppingBag,
+  Stethoscope,
   Truck,
   UserPlus,
   Video,
@@ -160,20 +161,6 @@ export function FacilityHome() {
               <LocationStatusBadge status={data.location.status} />
             </p>
           </div>
-          {data.can.audiotest && !blocked && (
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-              <Button variant="secondary" size="lg" asChild className="w-full sm:w-auto">
-                <Link to="/centre/vista?new=1">
-                  <Eye />
-                  {t('vision.newShort')}
-                </Link>
-              </Button>
-              <Button variant="primary" size="lg" onClick={() => setStartOpen(true)} className="w-full sm:w-auto">
-                <Ear />
-                {t('audiotest.start')}
-              </Button>
-            </div>
-          )}
         </div>
       </section>
 
@@ -198,6 +185,26 @@ export function FacilityHome() {
           <span className="flex-1">{t('facility.readyBanner', { count: st.readyForDelivery })}</span>
           <ArrowRight className="size-4 shrink-0" />
         </Link>
+      )}
+
+      {/* Telemedicina first and highlighted (Miko, December 2026): the tests and remote visits the shop offers. */}
+      {(data.can.audiotest || data.can.tele) && !blocked && (
+        <section aria-labelledby="telemed" className="relative overflow-hidden rounded-[var(--radius)] border border-accent/35 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_10%,var(--surface)),var(--surface)_75%)] p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="grid size-8 place-items-center rounded-lg bg-accent text-accent-fg">
+              <Stethoscope className="size-4" />
+            </span>
+            <h2 id="telemed" className="text-[17px] font-semibold tracking-[-0.01em]">{t('facility.telemed.title')}</h2>
+            <span className="text-[13px] text-muted">{t('facility.telemed.body')}</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {data.can.audiotest && (
+              <TeleTile icon={Ear} title={t('facility.telemed.audiotest')} body={t('facility.telemed.audiotestBody')} onClick={() => setStartOpen(true)} primary />
+            )}
+            {data.can.audiotest && <TeleTile icon={Eye} title={t('facility.telemed.vista')} body={t('facility.telemed.vistaBody')} to="/centre/vista?new=1" />}
+            {data.can.tele && <TeleTile icon={Video} title={t('facility.telemed.tele')} body={t('facility.telemed.teleBody')} to="/centre/tele" />}
+          </div>
+        </section>
       )}
 
       {/* Operational overview */}
@@ -353,6 +360,32 @@ export function FacilityHome() {
 
       <StartScreeningDialog open={startOpen} onOpenChange={setStartOpen} />
     </div>
+  );
+}
+
+/** One telemedicine service: a big, clear button. */
+function TeleTile({ icon: Icon, title, body, to, onClick, primary }: { icon: LucideIcon; title: string; body: string; to?: string; onClick?: () => void; primary?: boolean }) {
+  const inner = (
+    <>
+      <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl', primary ? 'bg-accent text-accent-fg' : 'bg-accent-soft text-accent-text')}>
+        <Icon className="size-5" />
+      </span>
+      <span className="grid min-w-0 flex-1 gap-0.5 text-left">
+        <span className="text-[15px] font-semibold">{title}</span>
+        <span className="text-[12.5px] leading-snug text-muted">{body}</span>
+      </span>
+      <ArrowRight className="size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
+    </>
+  );
+  const cls = 'group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm transition-colors hover:border-accent/50 hover:bg-surface-2';
+  return to ? (
+    <Link to={to} className={cls}>
+      {inner}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={cls}>
+      {inner}
+    </button>
   );
 }
 

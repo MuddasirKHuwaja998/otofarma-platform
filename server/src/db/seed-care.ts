@@ -17,6 +17,7 @@ import {
 import type { Tx } from './client.js';
 import { assignments, locations, patients, screeningProtocols, screenings, teleConsults, users } from './schema.js';
 import { seedReservationDemo } from './seed-reservations.js';
+import { demoIdentity, demoSex, demoSign } from './seed-identity.js';
 import { seedCommissionDemo } from './seed-commissions.js';
 import { seedVisionDemo } from './seed-vision.js';
 
@@ -78,6 +79,8 @@ export async function seedFacilityDemo(
         phoneDigits: phoneDigits(phone),
         age,
         ageRecordedOn: day(-daysAgo),
+        // Complete identity with its codice fiscale (Miko, December 2026), born in a comune of the Naples area.
+        ...demoIdentity(first, last, `${Number(day(-daysAgo).slice(0, 4)) - age - 1}-${String((n % 12) + 1).padStart(2, '0')}-${String((n * 7) % 27 + 1).padStart(2, '0')}`, demoSex(first), n),
         privacyAcceptedAt: at(-daysAgo, 9),
         healthConsentAt: at(-daysAgo, 9),
         consentVersion: PATIENT_CONSENT_VERSION,
@@ -88,7 +91,7 @@ export async function seedFacilityDemo(
         updatedAt: at(-daysAgo, 9),
       })
       .returning();
-    return p!;
+    return demoSign(tx, p!, anna, at(-daysAgo, 9));
   };
   const screen = async (p: typeof patients.$inferSelect, truth: Truth, daysAgo: number) => {
     const trials = play(cfg, truth);

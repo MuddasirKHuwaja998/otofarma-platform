@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
+  patientMissing,
   AUDIOTEST_FREQUENCIES,
   DEFAULT_PROTOCOL,
   protocolIssues,
@@ -10,7 +11,7 @@ import { z } from 'zod';
 import type { Tx } from '../../db/client.js';
 import { calibrationProfiles, locations, patients, screeningProtocols, users } from '../../db/schema.js';
 import { canOnLocation, locationScopeCondition, type Actor } from '../../lib/access.js';
-import { badRequest, forbidden, notFound } from '../../lib/errors.js';
+import { AppError, badRequest, forbidden, notFound } from '../../lib/errors.js';
 
 export const uuid = z.string().uuid();
 
@@ -118,5 +119,21 @@ export function patientBrief(p: typeof patients.$inferSelect) {
 export async function patientInLocation(tx: Tx, patientId: string, locationId: string) {
   const [p] = await tx.select().from(patients).where(and(eq(patients.id, patientId), eq(patients.locationId, locationId)));
   if (!p) throw notFound();
+  return p;
+}
+
+/**
+ * Miko, December 2026: nothing goes further (tests, teleaudiology, contracts) until the patient's details are complete
+ * and right (codice fiscale included) and the patient's form is signed, on the screen or on paper.
+ */
+export function requireReadyPatient(p: typeof patients.$inferSelect) {
+  const missing = patientMissing(p);
+  if (missing.length) throw new AppError(409, 'patient_not_ready', 'Complete the patient’s details and signature first', undefined, { patientId: p.id, missing });
+}
+
+/** The patient of this shop, ready for a test, a request or a contract. */
+export async function readyPatientInLocation(tx: Tx, patientId: string, locationId: string) {
+  const p = await patientInLocation(tx, patientId, locationId);
+  requireReadyPatient(p);
   return p;
 }

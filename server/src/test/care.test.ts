@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { nextStimulus, type AudioFrequency, type Ear, type ScreeningConfig, type Trial } from '@oto/shared';
-import { login, type Client, type TestCtx, setup } from './helpers.js';
+import { login, type Client, type TestCtx, setup, patientBody } from './helpers.js';
 
 /**
  * Phase 2, step 1: an affiliated facility registers a patient (with consent), runs AUDIOTEST,
@@ -52,12 +52,13 @@ describe('patients, AUDIOTEST and teleaudiology', () => {
   const checks = { headphones: 'ok', noise: { status: 'quiet', levelDbfs: -62 }, quietConfirmed: true, volumeConfirmed: true };
 
   it('registers a patient only with consent, spots possible duplicates and keeps each facility apart', async () => {
-    const base = { firstName: 'Mario', lastName: 'Rossi', phone: '+39 333 123 4567', age: 71 };
-    expect((await anna.post('/api/centre/patients', base)).status).toBe(400); // no consent
+    const base = patientBody('Mario', 'Rossi', '+39 333 123 4567', 71);
+    const { consent: _consent, ...noConsent } = base;
+    expect((await anna.post('/api/centre/patients', noConsent)).status).toBe(400); // no consent
     expect((await anna.post('/api/centre/patients', { ...base, consent: { privacy: true, health: false } })).status).toBe(400);
-    const r = await anna.post('/api/centre/patients', { ...base, consent: { privacy: true, health: true } });
-    expect(r.status).toBe(201);
-    expect(r.body.patient).toMatchObject({ code: expect.stringMatching(/^PZ-\d{6}$/), firstName: 'Mario', age: 71, consent: { version: '2026-12' } });
+    const r = await anna.post('/api/centre/patients', base);
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.patient).toMatchObject({ code: expect.stringMatching(/^PZ-\d{6}$/), firstName: 'Mario', age: 71, consent: { version: '2026-12' }, ready: true, missing: [], form: { method: 'screen' }, birthPlace: 'Napoli (NA)' });
     expect(r.body.patient.consent.healthAt).toBeTruthy();
     patientId = r.body.patient.id;
 
@@ -65,11 +66,11 @@ describe('patients, AUDIOTEST and teleaudiology', () => {
     const check = await anna.post('/api/centre/patients/check', { firstName: 'Maria', lastName: 'Bianchi', phone: '3331234567' });
     expect(check.body.matches).toHaveLength(1);
     expect(check.body.matches[0]).toMatchObject({ id: patientId, samePhone: true });
-    const dup = await anna.post('/api/centre/patients', { firstName: 'mario', lastName: 'ROSSI', phone: '081 000 000', age: 70, consent: { privacy: true, health: true } });
+    const dup = await anna.post('/api/centre/patients', { ...patientBody('mario', 'ROSSI', '081 000 000', 70) });
     expect(dup.status).toBe(409);
     expect(dup.body.error.code).toBe('duplicate');
     expect(dup.body.error.details.matches[0].id).toBe(patientId);
-    const forced = await anna.post('/api/centre/patients', { firstName: 'Mario', lastName: 'Rossi', phone: '081 000 000', age: 40, consent: { privacy: true, health: true }, confirmNew: true });
+    const forced = await anna.post('/api/centre/patients', { ...patientBody('Mario', 'Rossi', '081 000 000', 40), confirmNew: true });
     expect(forced.status).toBe(201);
 
     expect((await anna.get('/api/centre/patients?q=rossi mario')).body.items).toHaveLength(2);
@@ -80,11 +81,12 @@ describe('patients, AUDIOTEST and teleaudiology', () => {
     expect((await bruno.get(`/api/centre/patients/${patientId}`)).status).toBe(404);
     expect((await marco.get('/api/centre/patients')).status).toBe(403);
 
-    const upd = await anna.patch(`/api/centre/patients/${patientId}`, { lockVersion: 1, taxCode: 'rssmra55a01f839x', email: 'mario@example.test' });
+    // Registered and signed: version 2.
+    const upd = await anna.patch(`/api/centre/patients/${patientId}`, { lockVersion: 2, taxCode: 'rssmra55a01f839x', email: 'mario@example.test' });
     expect(upd.status).toBe(400); // invalid tax code
-    const ok = await anna.patch(`/api/centre/patients/${patientId}`, { lockVersion: 1, email: 'mario@example.test', town: 'Napoli', province: 'na' });
+    const ok = await anna.patch(`/api/centre/patients/${patientId}`, { lockVersion: 2, email: 'mario@example.test', town: 'Napoli', province: 'na' });
     expect(ok.status).toBe(200);
-    expect(ok.body.patient).toMatchObject({ email: 'mario@example.test', province: 'NA', lockVersion: 2 });
+    expect(ok.body.patient).toMatchObject({ email: 'mario@example.test', province: 'NA', lockVersion: 3, ready: true });
     expect((await anna.patch(`/api/centre/patients/${patientId}`, { lockVersion: 1, notes: 'x' })).status).toBe(409);
   });
 

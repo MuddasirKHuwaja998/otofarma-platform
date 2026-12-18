@@ -21,7 +21,7 @@ import { locations, patients, reservationDocumentBlobs, reservationDocuments, re
 import { canOnLocation, locationScopeCondition, requireGlobalPermission, requirePermission, type Actor } from '../../lib/access.js';
 import { AppError, badRequest, blocked, forbidden, notFound } from '../../lib/errors.js';
 import { assertLockVersion, audit, sha256, todayIn } from '../../lib/platform.js';
-import { patientBrief, requireCentre, uuid } from '../care/common.js';
+import { patientBrief, requireCentre, requireReadyPatient, uuid } from '../care/common.js';
 import { scanBuffer } from '../deals/subroutes.js';
 import { notifyMany, usersWithPermissionFor } from '../supplies/service.js';
 import { activeLocation } from '../supplies/centre.js';
@@ -54,7 +54,7 @@ const MAGIC: Record<string, (b: Buffer) => boolean> = {
 const MAX_PAGES = 12;
 
 /** Reads one uploaded photo or PDF: the form fields come before the file, the type is checked from its first bytes. */
-async function readUpload(req: FastifyRequest) {
+export async function readUpload(req: FastifyRequest) {
   const part = await req.file();
   if (!part) throw badRequest('Choose a file to upload');
   const buffer = await part.toBuffer();
@@ -162,6 +162,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     if (active.status === 'suspended' || active.status === 'closed') throw blocked('This facility is not active', [{ code: 'location_inactive' }]);
     const [p] = await db.select().from(patients).where(and(eq(patients.id, req.body.patientId), eq(patients.locationId, active.id)));
     if (!p) throw notFound();
+    requireReadyPatient(p);
     let screeningId = req.body.screeningId ?? null;
     if (screeningId) {
       const [s] = await db.select({ id: screenings.id }).from(screenings).where(and(eq(screenings.id, screeningId), eq(screenings.patientId, p.id)));
