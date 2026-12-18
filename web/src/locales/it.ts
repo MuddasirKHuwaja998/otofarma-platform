@@ -65,7 +65,7 @@ const it: Translations = {
     contracts: 'Prenotazioni',
     contractsArea: 'Ufficio contratti',
     commissions: 'Provvigioni',
-    financeArea: 'Amministrazione',
+    financeArea: 'Ufficio finanza',
     vision: 'Screening vista',
     clinicalSettings: 'Impostazioni cliniche',
     screenings: 'Screening',
