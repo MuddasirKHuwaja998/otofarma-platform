@@ -85,7 +85,7 @@ function ApprovalRules() {
     },
     onError: (e) => e instanceof ApiError && e.fields && setErrors(e.fields),
   });
-  const approvers = meta?.people.filter((p) => p.roles.includes('hq_approver')) ?? [];
+  const approvers = meta?.people.filter((p) => p.roles.includes('hq_approver') || p.roles.includes('owner')) ?? [];
   return (
     <Section
       title={t('settings.rulesTitle')}

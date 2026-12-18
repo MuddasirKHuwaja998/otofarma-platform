@@ -150,6 +150,7 @@ const ApprovalsPage = named(
 const AuditPage = named(() => import("./pages/hq/AuditPage"), "AuditPage");
 const DealPage = named(() => import("./pages/hq/DealPage"), "DealPage");
 const DealsPage = named(() => import("./pages/hq/DealsPage"), "DealsPage");
+const BuyingPage = named(() => import("./pages/hq/BuyingPage"), "BuyingPage");
 const HqHome = named(() => import("./pages/hq/HqHome"), "HqHome");
 const OfferEditorPage = named(
   () => import("./pages/hq/OfferEditorPage"),
@@ -324,6 +325,7 @@ export function App() {
             }
           >
             <Route index element={<HqHome />} />
+            <Route path="buying" element={<BuyingPage />} />
             <Route path="deals" element={<DealsPage />} />
             <Route path="deals/:id" element={<DealPage />} />
             <Route path="deals/:id/offers/new" element={<OfferEditorPage />} />

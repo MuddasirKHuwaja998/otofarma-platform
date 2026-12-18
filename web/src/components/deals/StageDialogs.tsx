@@ -76,7 +76,7 @@ export function AssignOwnerDialog({ open, onOpenChange, data }: Props) {
       <Field label={t('deals.owner')}>
         {(id) => (
           <Select id={id} value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-            {meta?.people.filter((p) => p.roles.includes('deal_manager')).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {meta?.people.filter((p) => p.roles.includes('deal_manager') || p.roles.includes('owner')).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
         )}
       </Field>

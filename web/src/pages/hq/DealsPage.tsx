@@ -401,7 +401,7 @@ export function DealsPage() {
           <option value="">{t('deals.anyOwner')}</option>
           <option value="__me">{t('deals.mine')}</option>
           {meta?.people
-            .filter((p) => p.roles.includes('deal_manager'))
+            .filter((p) => p.roles.includes('deal_manager') || p.roles.includes('owner'))
             .map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

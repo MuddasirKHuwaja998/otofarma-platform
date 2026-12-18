@@ -135,6 +135,7 @@ export function useStatusChange() {
       void qc.invalidateQueries({ queryKey: ['deals'] });
       void qc.invalidateQueries({ queryKey: ['deal', deal.id] });
       void qc.invalidateQueries({ queryKey: ['home'] });
+      void qc.invalidateQueries({ queryKey: ['buying'] });
     },
   });
   const request = (deal: StatusDeal, target: string) => {

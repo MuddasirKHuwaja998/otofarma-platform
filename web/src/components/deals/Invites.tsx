@@ -287,7 +287,7 @@ export function InviteDialog({ open, onClose, target = 'deal', onManual }: { ope
                       <Select id={id} aria-describedby={h} value={f.ownerId} onChange={(e) => set('ownerId', e.target.value)}>
                         <option value="">{t('invites.f.ownerMe')}</option>
                         {meta?.people
-                          .filter((p) => p.id !== session?.user?.id && (p.roles.includes('deal_manager') || p.roles.includes('hq_admin')))
+                          .filter((p) => p.id !== session?.user?.id && (p.roles.includes('deal_manager') || p.roles.includes('hq_admin') || p.roles.includes('owner')))
                           .map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.name}

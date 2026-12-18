@@ -1,6 +1,6 @@
-import { COMPLETED_STATUSES, WORKING_STATUSES } from '@oto/shared';
+import { BUY_STEPS, COMPLETED_STATUSES, WORKING_STATUSES } from '@oto/shared';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2, CircleDollarSign, ClipboardCheck, Copy, Ear, FilePenLine, FileSearch, Inbox, Landmark, PackageCheck, PauseCircle, Scale, Settings, ShieldCheck, ShoppingBag, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Briefcase, Handshake, CalendarClock, CheckCircle2, CircleDollarSign, ClipboardCheck, Copy, Ear, FilePenLine, FileSearch, Inbox, Landmark, PackageCheck, PauseCircle, Scale, Settings, ShieldCheck, ShoppingBag, SlidersHorizontal, Store, Tags, Truck, Users, Video } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -154,24 +154,18 @@ export function HqHome() {
           <p className="mt-1 text-sm text-muted">{decisions ? t('home.decisionsWaiting', { count: decisions }) : t('home.allClear')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {can('location.manage') && (
-            <Button variant="secondary" asChild>
-              <Link to="/hq/locations?new=1">
-                <Store />
-                {t('location.new')}
-              </Link>
-            </Button>
-          )}
           {can('deal.create') && (
             <Button variant="primary" asChild>
-              <Link to="/hq/deals?new=1">
-                <Briefcase />
-                {t('deals.new')}
+              <Link to="/hq/buying?add=1">
+                <Handshake />
+                {t('buy.add')}
               </Link>
             </Button>
           )}
         </div>
       </div>
+
+      <BuyingHomeCard />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label={t('home.working')} value={data.totals.working} icon={<Briefcase className="size-4" />} tone="var(--accent)" to="/hq/deals" />
@@ -315,6 +309,48 @@ function CommissionsHomeCard({ c }: { c: NonNullable<Home['commissions']> }) {
         {cell('/hq/commissions/payments', t('commission.hq.homeReady'), money(c.readyCents), t('commission.hq.homeReadySub', { count: c.readyToPay }))}
         {cell('/hq/commissions/payments', t('commission.hq.homeAwaiting'), money(c.awaitingCents), t('commission.hq.homeAwaitingSub'))}
       </div>
+    </section>
+  );
+}
+
+/** The acquisitions at a glance: how many shops at each step, what needs attention, and the way in. */
+function BuyingHomeCard() {
+  const { t } = useTranslation();
+  const { data } = useQuery({ queryKey: ['buying', 'home'], queryFn: () => get<{ counts: { active: number; attention: number; doneThisYear: number; byStep: Record<string, number> } }>('/api/buying?view=attention') });
+  const hue: Record<string, string> = { registration: STATUS_HUE.new!, evaluation: STATUS_HUE.contacted!, mandate: STATUS_HUE.mandate_sent!, financial: STATUS_HUE.financial_review!, agreement: STATUS_HUE.agreement_approved!, welcome: STATUS_HUE.acquisition_completed! };
+  const c = data?.counts;
+  return (
+    <section className="card overflow-hidden">
+      <header className="flex flex-wrap items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">
+        <Handshake className="size-4 text-accent-text" />
+        <h2 className="text-[15px] font-semibold">{t('buy.title')}</h2>
+        {c && <span className="text-[13px] text-muted">{t('buy.homeSummary', { count: c.active })}</span>}
+        {!!c?.attention && (
+          <Link to="/hq/buying?view=attention" className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-0.5 text-[12px] font-semibold text-warning">
+            <AlertTriangle className="size-3.5" />
+            {t('buy.homeAttention', { count: c.attention })}
+          </Link>
+        )}
+        <Button variant="secondary" size="sm" asChild className="ml-auto">
+          <Link to="/hq/buying">
+            {t('buy.open')}
+            <ArrowRight />
+          </Link>
+        </Button>
+      </header>
+      <ol className="grid grid-cols-3 gap-px bg-line lg:grid-cols-6">
+        {BUY_STEPS.map((s, i) => (
+          <li key={s} className="bg-surface">
+            <Link to={`/hq/buying?step=${s}${s === 'welcome' ? '&view=done' : ''}`} className="relative grid gap-0.5 px-4 py-3.5 transition-colors hover:bg-surface-2">
+              <span className="absolute inset-x-0 top-0 h-0.5" style={{ background: hue[s] }} />
+              <span className="text-[11.5px] font-semibold uppercase tracking-wide text-subtle">
+                {s === 'welcome' ? '✓' : i + 1} · {t(`buy.step.${s}`)}
+              </span>
+              <span className="text-[24px] font-semibold leading-none tabular-nums">{c ? (s === 'welcome' ? c.doneThisYear : (c.byStep[s] ?? 0)) : '—'}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

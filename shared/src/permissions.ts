@@ -72,8 +72,21 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
+/**
+ * Permissions that only make sense inside one facility's own workspace (they need a shop to work in). Head office
+ * sees the same work through its own permissions (clinical, contracts, commissions).
+ */
+export const FACILITY_ONLY_PERMISSIONS: readonly Permission[] = ['centre.workspace', 'centre.team', 'patient.manage', 'screening.run', 'tele.request', 'reservation.manage', 'commission.view'];
+
+/**
+ * The Owner sees and does everything at head office. It is worked out from the full list, so every permission a
+ * future module adds reaches the Owner by itself: nobody has to add roles one by one.
+ */
+export const OWNER_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter((p) => !FACILITY_ONLY_PERMISSIONS.includes(p));
+
 /** Role → permissions. One place, used by server enforcement, docs and the web app. */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  owner: OWNER_PERMISSIONS,
   hq_admin: [
     'users.manage',
     'settings.manage',
@@ -140,6 +153,7 @@ export function roleHas(role: Role, permission: Permission): boolean {
  */
 export function visibleDocClasses(role: Role, focus: ReviewerFocus | null): readonly DocClass[] {
   switch (role) {
+    case 'owner':
     case 'deal_manager':
     case 'hq_approver':
       return ['general', 'finance', 'payroll', 'identity', 'legal'];
@@ -152,6 +166,6 @@ export function visibleDocClasses(role: Role, focus: ReviewerFocus | null): read
 
 /** Reviewers with a finance focus may see commercial terms; legal reviewers may not. */
 export function canSeeTerms(role: Role, focus: ReviewerFocus | null): boolean {
-  if (role === 'deal_manager' || role === 'hq_approver') return true;
+  if (role === 'owner' || role === 'deal_manager' || role === 'hq_approver') return true;
   return role === 'hq_reviewer' && focus === 'finance';
 }

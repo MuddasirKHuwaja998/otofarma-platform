@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { CENTRE_ROLES, DEAL_MODELS, DOC_CLASSES, MILESTONES, OFFER_KINDS, REVIEWER_FOCUS, ROLES, SCOPE_KINDS } from '@oto/shared';
+import { CENTRE_ROLES, DEAL_MODELS, DOC_CLASSES, MILESTONES, OFFER_KINDS, REVIEWER_FOCUS, ROLES, SCOPE_KINDS, roleHas, type Role } from '@oto/shared';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import {
   approvalRules,
@@ -35,15 +35,15 @@ export const AssignmentInput = z
   })
   .superRefine((v, c) => {
     if (v.scopeKind !== 'all' && !v.scopeId) c.addIssue({ code: 'custom', path: ['scopeId'], message: 'Choose what this access covers' });
-    if (v.role === 'hq_admin' && v.scopeKind !== 'all') c.addIssue({ code: 'custom', path: ['scopeKind'], message: 'Administrators cover the whole network' });
+    if ((v.role === 'hq_admin' || v.role === 'owner') && v.scopeKind !== 'all') c.addIssue({ code: 'custom', path: ['scopeKind'], message: 'Owners and administrators cover the whole network' });
     if (v.role === 'hq_reviewer' && !v.reviewerFocus) c.addIssue({ code: 'custom', path: ['reviewerFocus'], message: 'Choose finance or legal' });
     if (CENTRE_ROLES.includes(v.role) && v.scopeKind !== 'location')
       c.addIssue({ code: 'custom', path: ['scopeKind'], message: 'Centre roles are given per location' });
     if (v.validFrom && v.validTo && v.validTo < v.validFrom) c.addIssue({ code: 'custom', path: ['validTo'], message: 'End date is before start date' });
   });
 
-/** Everything at head office, network-wide: for the people who run the platform day to day. */
-export const FULL_ACCESS_ROLES = ['hq_admin', 'hq_approver', 'deal_manager', 'network_ops', 'warehouse', 'hq_clinical', 'hq_contracts', 'hq_finance'] as const;
+/** Everything at head office, network-wide, including modules added later: the Owner role alone. */
+export const FULL_ACCESS_ROLES = ['owner'] as const;
 
 const AccessChoice = z.object({ preset: z.literal('full').optional(), assignment: AssignmentInput.optional() }).refine((v) => v.preset === 'full' || !!v.assignment, {
   message: 'Choose the access',
@@ -222,12 +222,13 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
     return db.transaction(async (tx) => {
       const [a] = await tx.select().from(assignments).where(eq(assignments.id, req.params.id));
       if (!a || a.revokedAt) throw notFound();
-      if (a.userId === actor.userId && a.role === 'hq_admin') {
-        const [{ n }] = (await tx
-          .select({ n: sql<number>`count(*)::int` })
+      // Nobody removes the access that lets them manage people (administrator or Owner) from themselves.
+      if (a.userId === actor.userId && roleHas(a.role as Role, 'users.manage')) {
+        const mine = await tx
+          .select({ id: assignments.id, role: assignments.role })
           .from(assignments)
-          .where(and(eq(assignments.userId, actor.userId), eq(assignments.role, 'hq_admin'), isNull(assignments.revokedAt)))) as [{ n: number }];
-        if (n <= 1) throw badRequest('You cannot remove your own last administrator access');
+          .where(and(eq(assignments.userId, actor.userId), eq(assignments.scopeKind, 'all'), isNull(assignments.revokedAt)));
+        if (!mine.some((m) => m.id !== a.id && roleHas(m.role as Role, 'users.manage'))) throw badRequest('You cannot remove your own last administrator access');
       }
       await tx.update(assignments).set({ revokedAt: new Date(), revokedBy: actor.userId }).where(eq(assignments.id, a.id));
       await audit(tx, actor, { action: 'assignment.revoked', entityType: 'assignment', entityId: a.id, data: { userId: a.userId, role: a.role } });
@@ -270,7 +271,7 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
       requireGlobalPermission(actor, 'users.manage');
       const token = newToken();
       const { preset, assignment, ...who } = req.body;
-      const b = { ...who, ...(preset === 'full' ? { role: 'hq_admin' as const, scopeKind: 'all' as const, scopeId: null, reviewerFocus: null, validTo: null } : assignment!) };
+      const b = { ...who, ...(preset === 'full' ? { role: 'owner' as const, scopeKind: 'all' as const, scopeId: null, reviewerFocus: null, validTo: null } : assignment!) };
       const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
       const inv = await db.transaction(async (tx) => {
         const [row] = await tx
@@ -403,7 +404,7 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
     const rows = await db
       .select({ id: assignments.id })
       .from(assignments)
-      .where(and(eq(assignments.userId, userId), eq(assignments.role, 'hq_approver'), isNull(assignments.revokedAt)));
+      .where(and(eq(assignments.userId, userId), inArray(assignments.role, ['hq_approver', 'owner']), isNull(assignments.revokedAt)));
     if (rows.length === 0) throw badRequest('The designated approver must hold the HQ approver role', { approverId: 'Not an HQ approver' });
   }
 

@@ -221,7 +221,8 @@ export async function seedDemo(db: Db, timeZone: string) {
 
     // --- People (one per role and fictional, plus Miko, who reviews the pilot with an overall view)
     const people = [
-      ['miko', 'Miko', [['hq_admin', 'all', null, null], ['hq_approver', 'all', null, null]]],
+      // Miko runs the platform: Owner, which covers every head-office module now and later.
+      ['miko', 'Miko', [['owner', 'all', null, null]]],
       ['admin', 'Chiara Esposito', [['hq_admin', 'all', null, null]]],
       ['marco', 'Marco Romano', [['deal_manager', 'all', null, null]]],
       ['sara', 'Sara Greco', [['deal_manager', 'region', 'CAM', null]]],

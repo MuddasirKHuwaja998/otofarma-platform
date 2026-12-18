@@ -20,6 +20,7 @@ const LABEL = {
   hq_clinical: 'Clinical lead',
   hq_contracts: 'Contracts office',
   hq_finance: 'Finance office',
+  owner: 'Owner',
 };
 const LATER = new Set(['location.activate', 'reports.view', 'centre.team']);
 

@@ -94,7 +94,7 @@ for (const m of enumsSrc.matchAll(/export const (\w+)\s*(?::[^=]+)?=\s*\[([^\]]*
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/supplies.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\] as const/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 for (const m of fs.readFileSync(path.join(ROOT, 'shared/src/intake.ts'), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 // Phase 2: AUDIOTEST and teleaudiology (shared/src/audiotest.ts, shared/src/care.ts).
-for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts', 'shared/src/vision.ts', 'shared/src/sales.ts', 'shared/src/commissions.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+for (const f of ['shared/src/audiotest.ts', 'shared/src/care.ts', 'shared/src/vision.ts', 'shared/src/sales.ts', 'shared/src/commissions.ts', 'shared/src/buying.ts']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/export const (\w+)\s*=\s*\[([^\]]*)\]/g)) ENUMS[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 const gatesSrc = fs.readFileSync(path.join(ROOT, 'server/src/modules/deals/gates.ts'), 'utf8');
 
 // Activity and notification messages: codes the server writes (msg: 'code' / kind: 'code' with params).
@@ -239,6 +239,15 @@ const DYNAMIC = {
   'commission.hq.sign': ['add', 'deduct'],
   'commission.hq.signHint': ['add', 'deduct'],
   'commission.error': ['nothing_to_approve', 'nothing_to_pay', 'negative_total', 'rule_in_use', 'already_reversed', 'commission_status', 'payment_status'],
+  // The simple acquisitions view (shared/src/buying.ts).
+  'buy.step': [...ENUMS.BUY_STEPS, 'outside'],
+  'buy.stepHint': ['registration', 'evaluation', 'mandate', 'financial', 'agreement'],
+  'buy.view': ['active', 'attention', 'paused', 'done', 'closed'],
+  'buy.empty': ['active', 'attention', 'paused', 'done', 'closed'],
+  'buy.move': ['evaluation', 'contacted', 'negotiation', 'mandate_sent', 'mandate_completed', 'financial_review', 'agreement_approved', 'complete'],
+  'buy.todo': ['new', 'evaluation', 'contacted', 'negotiation', 'mandate_sent', 'mandate_completed', 'financial_review', 'agreement_approved'],
+  'buy.kind': ['acquisition_completed', 'affiliation_completed'],
+  'buy.kindHint': ['acquisition_completed', 'affiliation_completed'],
   'contracts.advance': ['payment_pending', 'in_production', 'ready_to_ship', 'shipped', 'ready_for_delivery', 'delivered'],
   'contracts.reason': ['blurry', 'cut', 'expired', 'wrong', 'unsigned'],
   // VISTATEST (shared/src/vision.ts).

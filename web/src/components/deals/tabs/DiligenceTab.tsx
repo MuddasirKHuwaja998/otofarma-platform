@@ -276,7 +276,7 @@ function AssignDialog({ data, item, onClose }: { data: DealDetail; item: Diligen
     setDue(item.dueOn ?? '');
   }
   const m = useDealMutation(data.deal.id, () => patch(`/api/deals/${data.deal.id}/diligence/${item!.id}`, { lockVersion: item!.lockVersion, ownerId: ownerId || null, reviewerId: reviewerId || null, dueOn: dueOn || null }), { success: t('common.saved'), onSuccess: onClose });
-  const reviewers = meta?.people.filter((p) => p.roles.some((r) => ['hq_reviewer', 'hq_approver'].includes(r))) ?? [];
+  const reviewers = meta?.people.filter((p) => p.roles.some((r) => ['hq_reviewer', 'hq_approver', 'owner'].includes(r))) ?? [];
   return (
     <Dialog
       open={!!item}

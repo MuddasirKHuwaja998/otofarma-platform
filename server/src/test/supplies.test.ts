@@ -279,9 +279,11 @@ describe('shops and materials requests', () => {
     expect(res.status).toBe(200);
     const d = await login(t.app, 'direzione', 'Direzione2027!');
     const s = (await d.get('/api/auth/session')).body;
-    expect(s.roles).toEqual(expect.arrayContaining(['hq_admin', 'hq_approver', 'deal_manager', 'network_ops', 'warehouse']));
+    // One role, Owner, covering every head-office module (including those added later).
+    expect(s.roles).toEqual(['owner']);
     expect((await d.get('/api/deals')).status).toBe(200);
     expect((await d.get('/api/supply-requests')).status).toBe(200);
+    for (const path of ['/api/hq/commissions', '/api/hq/sales', '/api/hq/reservations', '/api/admin/users', '/api/approvals']) expect((await d.get(path)).status, path).toBe(200);
     void client;
   });
 });

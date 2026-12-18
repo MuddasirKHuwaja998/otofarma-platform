@@ -5,6 +5,8 @@
  */
 
 export const ROLES = [
+  /** Owner: everything at head office, including every module added later. */
+  'owner',
   'hq_admin',
   'deal_manager',
   'hq_approver',
@@ -21,6 +23,7 @@ export type Role = (typeof ROLES)[number];
 
 /** Roles that work in the head-office panel. The rest work in the centre panel. */
 export const HQ_ROLES: readonly Role[] = [
+  'owner',
   'hq_admin',
   'deal_manager',
   'hq_approver',
@@ -35,6 +38,7 @@ export const CENTRE_ROLES: readonly Role[] = ['centre_manager', 'centre_staff'];
 
 /** Privileged roles must use multifactor authentication (brief section 10). */
 export const PRIVILEGED_ROLES: readonly Role[] = [
+  'owner',
   'hq_admin',
   'deal_manager',
   'hq_approver',

@@ -14,7 +14,7 @@ import { date, relative } from '@/lib/format';
 import { useMeta, useRefreshPeople, useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
-const ROLES = ['hq_admin', 'deal_manager', 'hq_approver', 'hq_reviewer', 'network_ops', 'warehouse', 'hq_clinical', 'hq_contracts', 'hq_finance', 'centre_manager', 'centre_staff'];
+const ROLES = ['owner', 'hq_admin', 'deal_manager', 'hq_approver', 'hq_reviewer', 'network_ops', 'warehouse', 'hq_clinical', 'hq_contracts', 'hq_finance', 'centre_manager', 'centre_staff'];
 
 interface UserRow {
   id: string;
@@ -59,12 +59,12 @@ function AssignmentFields({ f, setF, errors }: { f: AssignmentForm; setF: (f: As
   const { data: meta } = useMeta();
   const { data: opts } = useScopeOptions();
   const centre = f.role.startsWith('centre_');
-  const kinds = f.role === 'hq_admin' ? ['all'] : centre ? ['location'] : ['all', 'region', 'deal'];
+  const kinds = f.role === 'hq_admin' || f.role === 'owner' ? ['all'] : centre ? ['location'] : ['all', 'region', 'deal'];
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t('users.role')} error={errors.role}>
         {(id) => (
-          <Select id={id} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value, scopeId: '', scopeKind: e.target.value === 'hq_admin' ? 'all' : e.target.value.startsWith('centre_') ? 'location' : f.scopeKind === 'location' ? 'all' : f.scopeKind })}>
+          <Select id={id} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value, scopeId: '', scopeKind: e.target.value === 'hq_admin' || e.target.value === 'owner' ? 'all' : e.target.value.startsWith('centre_') ? 'location' : f.scopeKind === 'location' ? 'all' : f.scopeKind })}>
             {ROLES.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
           </Select>
         )}
@@ -337,7 +337,8 @@ export function UsersPage() {
                     </span>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {active.map((a) => (
-                        <span key={a.id} className="group inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 py-0.5 pl-2.5 pr-1 text-xs">
+                        <span key={a.id} className={cn('group inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-2.5 pr-1 text-xs', a.role === 'owner' ? 'border-accent/50 bg-accent-soft' : 'border-line bg-surface-2')}>
+                          {a.role === 'owner' && <Crown className="size-3 text-accent-text" />}
                           <span className="font-semibold">{t(`role.${a.role}`)}</span>
                           <span className="text-muted">
                             · {scopeLabel(a)}
@@ -367,6 +368,27 @@ export function UsersPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    {!active.some((a) => a.role === 'owner') && !active.some((a) => a.role.startsWith('centre_')) && u.status !== 'disabled' && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={async () => {
+                          if (await confirm({ title: t('users.makeOwnerTitle', { name: u.name }), body: t('users.makeOwnerBody'), confirmLabel: t('users.makeOwner') })) {
+                            try {
+                              await post(`/api/admin/users/${u.id}/assignments`, { role: 'owner', scopeKind: 'all', scopeId: null, reviewerFocus: null, validTo: null });
+                              toast.success(t('users.madeOwner', { name: u.name }));
+                              void refresh();
+                              void refreshPeople();
+                            } catch (e) {
+                              toast.error(e instanceof ApiError ? e.message : t('errors.generic'));
+                            }
+                          }
+                        }}
+                      >
+                        <Crown />
+                        {t('users.makeOwner')}
+                      </Button>
+                    )}
                     <Button
                       variant="secondary"
                       size="sm"

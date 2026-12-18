@@ -11,6 +11,7 @@ import {
   Eye,
   FileClock,
   FilePenLine,
+  Handshake,
   Home,
   Inbox,
   LayoutGrid,
@@ -81,6 +82,8 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
   const { data: home } = useQuery({ queryKey: ['home'], queryFn: () => get<HomeSummary>('/api/home'), refetchInterval: 60_000, enabled: !!s?.panels?.hq });
   const main = ([
     { to: '/hq', label: t('nav.home'), icon: Home, end: true },
+    // The simple view first: Miko runs the acquisitions from here; the full board stays one line below.
+    { to: '/hq/buying', label: t('nav.buying'), icon: Handshake, permission: 'deal.view' },
     { to: '/hq/deals', label: t('nav.deals'), icon: Briefcase, permission: 'deal.view', badge: home?.overdue.length, badgeTone: 'danger' },
     { to: '/hq/approvals', label: t('nav.approvals'), icon: ClipboardCheck, permission: 'approvals.view', badge: home?.awaiting.length, badgeTone: 'accent' },
     { to: '/hq/locations', label: t('nav.locations'), icon: Store, permission: 'location.view' },

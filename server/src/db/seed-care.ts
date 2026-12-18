@@ -59,11 +59,6 @@ export async function seedFacilityDemo(
   const valeria = await person('valeria', 'Dott.ssa Valeria Conte', 'hq_clinical', 'all', null);
   const federica = await person('federica', 'Federica Leone', 'hq_contracts', 'all', null);
   const lorenzo = await person('lorenzo', 'Lorenzo Marino', 'hq_finance', 'all', null);
-  await tx.insert(assignments).values([
-    { userId: opts.miko, role: 'hq_clinical', scopeKind: 'all', validFrom: day(-90) },
-    { userId: opts.miko, role: 'hq_contracts', scopeKind: 'all', validFrom: day(-90) },
-    { userId: opts.miko, role: 'hq_finance', scopeKind: 'all', validFrom: day(-90) },
-  ]);
 
   const [proto] = await tx.select().from(screeningProtocols).where(eq(screeningProtocols.active, true));
   const cfg: ScreeningConfig = { protocol: DEFAULT_PROTOCOL, ceilings: levelCeilings(DEFAULT_PROTOCOL, null) };
