@@ -162,8 +162,9 @@ describe('a new real installation', () => {
 
       const session = (await c.get('/api/auth/session')).body;
       expect(session.demoAccounts ?? []).toHaveLength(0);
-      const rows = await fresh.handle.db.execute(sql`select a.role from assignments a join users u on u.id = a.user_id where u.email = 'admin@otofarma.example' order by a.role`);
-      expect((rows.rows as { role: string }[]).map((r) => r.role)).toEqual(['hq_admin', 'owner']);
+      // The person who sets up a new installation is the Owner, and Owner alone (it includes everything).
+      const rows = await fresh.handle.db.execute(sql`select a.role from assignments a join users u on u.id = a.user_id where u.email = 'admin@otofarma.example' and a.revoked_at is null order by a.role`);
+      expect((rows.rows as { role: string }[]).map((r) => r.role)).toEqual(['owner']);
       const regionCount = await fresh.handle.db.execute(sql`select count(*)::int as n from regions`);
       expect((regionCount.rows[0] as { n: number }).n).toBe(20);
 

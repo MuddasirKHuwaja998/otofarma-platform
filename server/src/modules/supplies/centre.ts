@@ -35,6 +35,8 @@ export function registerCentreRoutes(app: App, ctx: AppContext) {
       active: { id: active.id, code: active.code, name: active.name, town: active.town, status: active.status },
       locations: all.map((l) => ({ id: l.id, code: l.code, name: l.name, town: l.town, status: l.status })),
       role: actor.assignments.find((a) => a.scopeKind === 'location' && a.scopeId === active.id)?.role ?? null,
+      /** The Owner is looking at this shop in shop view (they work here as its manager would). */
+      shopView: actor.shopViewLocationId === active.id,
     };
   });
 

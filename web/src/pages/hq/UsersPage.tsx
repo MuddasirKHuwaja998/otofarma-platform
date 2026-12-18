@@ -11,7 +11,7 @@ import { Avatar, EmptyState, PageHeader, Skeleton } from '@/components/ui/misc';
 import { Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, useConfirm } from '@/components/ui/overlay';
 import { ApiError, del, get, patch, post } from '@/lib/api';
 import { date, relative } from '@/lib/format';
-import { useMeta, useRefreshPeople, useSession } from '@/lib/session';
+import { useMeta, useRefreshPeople, useRefreshSession, useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
 const ROLES = ['owner', 'hq_admin', 'deal_manager', 'hq_approver', 'hq_reviewer', 'network_ops', 'warehouse', 'hq_clinical', 'hq_contracts', 'hq_finance', 'centre_manager', 'centre_staff'];
@@ -193,6 +193,7 @@ export function UsersPage() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const { data: s } = useSession();
+  const qcSession = useRefreshSession();
   const { data: meta } = useMeta();
   const { data: opts } = useScopeOptions();
   const { data, isLoading } = useQuery({ queryKey: ['admin-users'], queryFn: () => get<UserRow[]>('/api/admin/users') });
@@ -317,6 +318,9 @@ export function UsersPage() {
           <ul>
             {rows.map((u) => {
               const active = u.assignments.filter((a) => !a.revokedAt);
+              const isOwner = active.some((a) => a.role === 'owner');
+              const shopOnly = active.length > 0 && active.every((a) => a.role.startsWith('centre_'));
+              const others = [...new Set(active.map((a) => t(`role.${a.role}`)))];
               return (
                 <li key={u.id} className="flex flex-wrap items-start gap-4 border-b border-line px-4 py-4 last:border-0">
                   <Avatar name={u.name} src={u.avatarUrl} size={40} />
@@ -366,41 +370,23 @@ export function UsersPage() {
                       ))}
                       {!active.length && <span className="text-xs text-subtle">{t('users.noAccess')}</span>}
                     </div>
+                    {isOwner && <span className="text-xs text-muted">{t('users.ownerIncludes')}</span>}
                   </div>
                   <div className="flex items-center gap-2">
-                    {!active.some((a) => a.role === 'owner') && !active.some((a) => a.role.startsWith('centre_')) && u.status !== 'disabled' && (
+                    {!isOwner && (
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={async () => {
-                          if (await confirm({ title: t('users.makeOwnerTitle', { name: u.name }), body: t('users.makeOwnerBody'), confirmLabel: t('users.makeOwner') })) {
-                            try {
-                              await post(`/api/admin/users/${u.id}/assignments`, { role: 'owner', scopeKind: 'all', scopeId: null, reviewerFocus: null, validTo: null });
-                              toast.success(t('users.madeOwner', { name: u.name }));
-                              void refresh();
-                              void refreshPeople();
-                            } catch (e) {
-                              toast.error(e instanceof ApiError ? e.message : t('errors.generic'));
-                            }
-                          }
+                        onClick={() => {
+                          setAf(blank);
+                          setErrors({});
+                          setGrantFor(u);
                         }}
                       >
-                        <Crown />
-                        {t('users.makeOwner')}
+                        <Plus />
+                        {t('users.addAccess')}
                       </Button>
                     )}
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setAf(blank);
-                        setErrors({});
-                        setGrantFor(u);
-                      }}
-                    >
-                      <Plus />
-                      {t('users.addAccess')}
-                    </Button>
                     <Menu>
                       <MenuTrigger asChild>
                         <Button variant="ghost" size="icon-sm" aria-label={t('common.moreActions')}>
@@ -408,6 +394,28 @@ export function UsersPage() {
                         </Button>
                       </MenuTrigger>
                       <MenuContent>
+                        {!isOwner && !shopOnly && u.status !== 'disabled' && (
+                          <MenuItem
+                            onSelect={async () => {
+                          const body = others.length ? `${t('users.makeOwnerBody')} ${t('users.makeOwnerReplaces', { roles: others.join(', ') })}` : t('users.makeOwnerBody');
+                          if (await confirm({ title: t('users.makeOwnerTitle', { name: u.name }), body, confirmLabel: t('users.makeOwner') })) {
+                            try {
+                              await post(`/api/admin/users/${u.id}/assignments`, { role: 'owner', scopeKind: 'all', scopeId: null, reviewerFocus: null, validTo: null });
+                              toast.success(t('users.madeOwner', { name: u.name }));
+                              // Your own access changed: the menu updates at once.
+                              if (u.id === s?.user?.id) void qcSession();
+                              void refresh();
+                              void refreshPeople();
+                            } catch (e) {
+                              toast.error(e instanceof ApiError ? e.message : t('errors.generic'));
+                            }
+                          }
+                            }}
+                          >
+                            <Crown />
+                            {t('users.makeOwner')}
+                          </MenuItem>
+                        )}
                         <MenuItem
                           onSelect={() => {
                             setNewPw(generatePassword());

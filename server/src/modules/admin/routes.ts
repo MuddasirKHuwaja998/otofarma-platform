@@ -21,6 +21,7 @@ import bcrypt from 'bcryptjs';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { audit, newToken, sha256 } from '../../lib/platform.js';
 import { avatarUrls } from '../people/avatars.js';
+import { holdsOwner, retireRolesIncludedInOwner } from './owner.js';
 
 const uuid = z.string().uuid();
 
@@ -197,6 +198,8 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
         const [u] = await tx.select({ id: users.id }).from(users).where(eq(users.id, req.params.id));
         if (!u) throw notFound();
         const b = req.body;
+        const alreadyOwner = await holdsOwner(tx, u.id);
+        if (alreadyOwner) throw badRequest(b.role === 'owner' ? 'This person is already Owner' : 'This person is Owner, which already includes everything');
         const [a] = await tx
           .insert(assignments)
           .values({
@@ -211,7 +214,9 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
           })
           .returning();
         await audit(tx, actor, { action: 'assignment.granted', entityType: 'assignment', entityId: a!.id, data: { userId: u.id, ...b } });
-        return a;
+        // Making someone Owner replaces their other roles: one clear access, nothing left to add or remove.
+        const replaced = b.role === 'owner' ? await retireRolesIncludedInOwner(tx, u.id, actor) : [];
+        return { ...a!, replaced };
       });
     },
   );

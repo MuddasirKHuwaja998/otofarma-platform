@@ -14,6 +14,7 @@ import { date, due, isPast, money, relative } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { cn, firstName } from '@/lib/utils';
 import { ClinicalHomeCard, ContractsHomeCard } from './ClinicalPages';
+import { ShopViewHomeCard } from '@/components/shopview/ShopView';
 
 interface Home {
   myActions: { id: string; number: string; name: string; stage: string; status: string; nextActionText: string | null; nextActionDue: string | null }[];
@@ -166,6 +167,7 @@ export function HqHome() {
       </div>
 
       <BuyingHomeCard />
+      <ShopViewHomeCard />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label={t('home.working')} value={data.totals.working} icon={<Briefcase className="size-4" />} tone="var(--accent)" to="/hq/deals" />

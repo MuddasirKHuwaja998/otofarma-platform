@@ -2,7 +2,7 @@ import { and, eq, gt, gte, isNull, lte, or } from 'drizzle-orm';
 import type { ReviewerFocus, Role, ScopeKind } from '@oto/shared';
 import type { Db, Tx } from '../db/client.js';
 import { assignments, sessions, users } from '../db/schema.js';
-import type { ActiveAssignment, Actor } from '../lib/access.js';
+import { withShopView, type ActiveAssignment, type Actor } from '../lib/access.js';
 import { newToken, sha256, todayIn } from '../lib/platform.js';
 
 export const SESSION_COOKIE = 'oto_sid';
@@ -82,7 +82,10 @@ export async function resolveActor(
     await db.update(sessions).set({ lastSeenAt: new Date() }).where(eq(sessions.id, sid));
   }
 
-  const active = await loadActiveAssignments(db, row.user.id, ctx.timeZone);
+  const stored = await loadActiveAssignments(db, row.user.id, ctx.timeZone);
+  const active = withShopView(stored, row.session.shopViewLocationId);
+  // Only an Owner keeps a shop view; for anyone else (or once Owner is removed) it is simply ignored.
+  const shopViewLocationId = active.length > stored.length ? row.session.shopViewLocationId : null;
   return {
     userId: row.user.id,
     name: row.user.name,
@@ -91,7 +94,9 @@ export async function resolveActor(
     sessionId: sid,
     mfaEnabled: row.user.mfaEnabled,
     mfaVerified: row.session.mfaVerified,
-    activeLocationId: row.session.activeLocationId,
+    // In shop view, the opened shop is the one every shop screen works in.
+    activeLocationId: shopViewLocationId ?? row.session.activeLocationId,
+    shopViewLocationId,
     assignments: active,
     ip: ctx.ip,
     requestId: ctx.requestId,

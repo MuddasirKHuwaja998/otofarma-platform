@@ -23,9 +23,15 @@ describe('owner', () => {
   it('is given network-wide in one click and opens every head-office area', async () => {
     const u = (await admin.post('/api/admin/users', { name: 'Socio Proprietario', email: 'socio@demo.otofarma.test', password: 'Proprietario2027!x', assignment: { role: 'deal_manager', scopeKind: 'all' } })).body;
     expect((await admin.post(`/api/admin/users/${u.id}/assignments`, { role: 'owner', scopeKind: 'region', scopeId: '00000000-0000-4000-8000-000000000000' })).status).toBe(400);
-    expect((await admin.post(`/api/admin/users/${u.id}/assignments`, { role: 'owner', scopeKind: 'all' })).status).toBe(200);
+    const made = await admin.post(`/api/admin/users/${u.id}/assignments`, { role: 'owner', scopeKind: 'all' });
+    expect(made.status).toBe(200);
+    // Owner replaces the other roles: one clear access, nothing to remove by hand.
+    expect(made.body.replaced).toEqual(['deal_manager']);
+    expect((await admin.post(`/api/admin/users/${u.id}/assignments`, { role: 'hq_finance', scopeKind: 'all' })).status).toBe(400);
     const owner = await login(t.app, 'socio', 'Proprietario2027!x');
     const s = (await owner.get('/api/auth/session')).body;
+    expect(s.roles).toEqual(['owner']);
+    expect(s.owner).toBe(true);
     expect(s.permissions).toEqual(expect.arrayContaining([...OWNER_PERMISSIONS]));
     for (const path of ['/api/deals', '/api/approvals', '/api/hq/reservations', '/api/hq/sales', '/api/hq/deliveries', '/api/hq/commissions', '/api/hq/commission-rules', '/api/admin/users', '/api/admin/audit', '/api/supply-requests'])
       expect((await owner.get(path)).status, path).toBe(200);

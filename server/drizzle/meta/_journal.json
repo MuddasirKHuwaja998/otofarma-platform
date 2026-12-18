@@ -113,6 +113,13 @@
       "when": 1797603720493,
       "tag": "0015_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797605383583,
+      "tag": "0016_owner_shop_view",
+      "breakpoints": true
     }
   ]
 }

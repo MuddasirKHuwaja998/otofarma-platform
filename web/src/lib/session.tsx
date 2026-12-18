@@ -16,6 +16,10 @@ export interface Session {
   assignments?: Assignment[];
   permissions?: string[];
   panels?: { hq: boolean; centre: boolean };
+  /** Owner: every head-office area, and any shop through shop view. */
+  owner?: boolean;
+  /** The shop the Owner has opened in shop view (they work there as its manager would). */
+  shopView?: { id: string; code: string; name: string; town: string } | null;
   mfa?: { offered?: boolean; enabled: boolean; verified: boolean; enrolmentRequired: boolean };
   demo: boolean;
   demoAccounts?: { email: string; name: string; role: string; roles: string[]; avatarUrl: string | null }[];

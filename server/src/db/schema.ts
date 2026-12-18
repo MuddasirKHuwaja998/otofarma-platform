@@ -14,6 +14,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 /**
@@ -125,6 +126,8 @@ export const sessions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     mfaVerified: boolean('mfa_verified').notNull().default(false),
     activeLocationId: uuid('active_location_id'),
+    /** Owner only: the shop opened in "shop view", where the Owner works exactly as that shop's manager. */
+    shopViewLocationId: uuid('shop_view_location_id').references((): AnyPgColumn => locations.id, { onDelete: 'set null' }),
     ip: text('ip'),
     userAgent: text('user_agent'),
     createdAt: ts('created_at').notNull().defaultNow(),

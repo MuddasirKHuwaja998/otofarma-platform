@@ -19,6 +19,8 @@ export interface ActiveAssignment {
   scopeId: string | null;
   reviewerFocus: ReviewerFocus | null;
   validTo: string | null;
+  /** Owner's shop view: a pass that lives only in this session, never stored as a role. */
+  shopView?: true;
 }
 
 export interface Actor {
@@ -30,6 +32,8 @@ export interface Actor {
   mfaEnabled: boolean;
   mfaVerified: boolean;
   activeLocationId: string | null;
+  /** The shop an Owner has opened in shop view (null otherwise). */
+  shopViewLocationId: string | null;
   assignments: ActiveAssignment[];
   ip: string | null;
   requestId: string;
@@ -39,6 +43,26 @@ export interface DealScopeRef {
   id: string;
   regionId: string | null;
   ownerId: string | null;
+}
+
+/** The Owner role is always network-wide. */
+export function isOwner(actor: { assignments: ActiveAssignment[] }): boolean {
+  return actor.assignments.some((a) => a.role === 'owner' && a.scopeKind === 'all' && !a.shopView);
+}
+
+/**
+ * Shop view: an Owner who opens a shop works there exactly as its manager does (same screens, same rules), for this
+ * session only. Everything they do is recorded under their own name; the shop's staff list and notifications are
+ * unchanged because nothing is stored as a role.
+ */
+export const SHOP_VIEW_ROLE = 'centre_manager' as const;
+
+export function withShopView(assignments: ActiveAssignment[], shopViewLocationId: string | null): ActiveAssignment[] {
+  if (!shopViewLocationId || !isOwner({ assignments })) return assignments;
+  return [
+    ...assignments,
+    { id: `shop-view:${shopViewLocationId}`, role: SHOP_VIEW_ROLE, scopeKind: 'location', scopeId: shopViewLocationId, reviewerFocus: null, validTo: null, shopView: true },
+  ];
 }
 
 /** True when any active assignment grants the permission, whatever its scope. */

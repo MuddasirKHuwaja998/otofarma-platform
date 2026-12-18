@@ -6,11 +6,12 @@ import QRCode from 'qrcode';
 import { z } from 'zod';
 import { CENTRE_ROLES, HQ_ROLES, PERMISSIONS, PRIVILEGED_ROLES, ROLES, roleHas, type Permission } from '@oto/shared';
 import { actorOf, typed, type App, type AppContext } from '../context.js';
-import { assignments, invitations, sessions, users } from '../db/schema.js';
-import type { Actor } from '../lib/access.js';
+import { assignments, invitations, locations, sessions, users } from '../db/schema.js';
+import { isOwner, type Actor } from '../lib/access.js';
 import { badRequest, unauthorized } from '../lib/errors.js';
 import { audit, sha256 } from '../lib/platform.js';
 import { avatarUrls } from '../modules/people/avatars.js';
+import { holdsOwner, retireRolesIncludedInOwner } from '../modules/admin/owner.js';
 import { createSession, destroySession, SESSION_COOKIE } from './session.js';
 
 export const DEMO_PASSWORD = 'Otofarma2026!';
@@ -26,18 +27,24 @@ export function needsMfaEnrolment(actor: Actor, demo: boolean): boolean {
   return actor.assignments.some((a) => PRIVILEGED_ROLES.includes(a.role));
 }
 
-export function sessionPayload(actor: Actor, demo: boolean, avatarUrl: string | null = null, mfaOn = true) {
+type ShopViewInfo = { id: string; code: string; name: string; town: string };
+
+export function sessionPayload(actor: Actor, demo: boolean, avatarUrl: string | null = null, mfaOn = true, shopView: ShopViewInfo | null = null) {
   const permissions = PERMISSIONS.filter((p: Permission) => actor.assignments.some((a) => roleHas(a.role, p)));
-  const roles = [...new Set(actor.assignments.map((a) => a.role))];
+  // The shop-view pass is not a role: the person stays "Owner" everywhere it is shown.
+  const stored = actor.assignments.filter((a) => !a.shopView);
+  const roles = [...new Set(stored.map((a) => a.role))];
   return {
     user: { id: actor.userId, name: actor.name, email: actor.email, locale: actor.locale, avatarUrl },
     roles,
-    assignments: actor.assignments,
+    assignments: stored,
     permissions,
     panels: {
       hq: roles.some((r) => HQ_ROLES.includes(r)),
-      centre: roles.some((r) => CENTRE_ROLES.includes(r)),
+      centre: actor.assignments.some((a) => CENTRE_ROLES.includes(a.role)),
     },
+    owner: isOwner(actor),
+    shopView,
     // With two-step sign-in switched off, nobody is asked for a code, whatever they set up before.
     mfa: mfaOn
       ? { offered: true, enabled: actor.mfaEnabled, verified: actor.mfaVerified, enrolmentRequired: needsMfaEnrolment(actor, demo) }
@@ -87,8 +94,14 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
       }
       return { user: null, demo: config.DEMO_MODE, demoAccounts, demoPassword: config.DEMO_MODE ? DEMO_PASSWORD : null };
     }
-    const photo = await avatarUrls(db, [req.actor.userId]);
-    return sessionPayload(req.actor, config.DEMO_MODE, photo.get(req.actor.userId) ?? null, config.MFA_REQUIRED);
+    const actor = req.actor;
+    const [photo, [shop]] = await Promise.all([
+      avatarUrls(db, [actor.userId]),
+      actor.shopViewLocationId
+        ? db.select({ id: locations.id, code: locations.code, name: locations.name, town: locations.town }).from(locations).where(eq(locations.id, actor.shopViewLocationId))
+        : Promise.resolve([]),
+    ]);
+    return sessionPayload(actor, config.DEMO_MODE, photo.get(actor.userId) ?? null, config.MFA_REQUIRED, shop ?? null);
   });
 
   r.post(
@@ -232,10 +245,12 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
         // The very first person in a new installation runs it, and a "full access" invitation means the same: Owner,
         // which covers every head-office module, including the ones added later.
         const [{ n: others }] = (await tx.select({ n: sql<number>`count(*)::int` }).from(users).where(sql`${users.id} <> ${uid}`)) as [{ n: number }];
-        if (((others === 0 && inv.role === 'hq_admin') || inv.preset === 'full') && inv.role !== 'owner') {
-          await tx.insert(assignments).values({ userId: uid, role: 'owner', scopeKind: 'all', createdBy: inv.invitedBy });
-        }
-        await tx.insert(assignments).values({
+        // Owner covers everything, so it is then the only role they get (one clear role, nothing to add later).
+        const asOwner = (others === 0 && inv.role === 'hq_admin') || inv.preset === 'full' || inv.role === 'owner';
+        if (asOwner) {
+          if (!(await holdsOwner(tx, uid))) await tx.insert(assignments).values({ userId: uid, role: 'owner', scopeKind: 'all', createdBy: inv.invitedBy });
+          await retireRolesIncludedInOwner(tx, uid, null);
+        } else await tx.insert(assignments).values({
           userId: uid,
           role: inv.role,
           scopeKind: inv.scopeKind,

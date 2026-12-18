@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   Bell,
   Boxes,
   Briefcase,
@@ -48,6 +49,7 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Pop
 import { BrandLogo, BrandMark } from './brand';
 import { CommandPalette } from './CommandPalette';
 import { LocationSwitcher } from '../supplies/LocationSwitcher';
+import { ShopViewBanner, useShopView } from '../shopview/ShopView';
 
 interface NavItem {
   to: string;
@@ -59,6 +61,8 @@ interface NavItem {
   badge?: number;
   badgeTone?: 'danger' | 'accent';
   end?: boolean;
+  /** Runs instead of plain navigation (for example: leave the shop view, then go to head office). */
+  onSelect?: () => void;
 }
 
 interface HomeSummary {
@@ -78,8 +82,39 @@ interface NavSection {
 function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavItem[] } {
   const { t } = useTranslation();
   const { data: s } = useSession();
+  const { pathname } = useLocation();
+  const { close } = useShopView();
   const can = (p?: string | string[]) => !p || (Array.isArray(p) ? p : [p]).some((x) => !!s?.permissions?.includes(x));
   const { data: home } = useQuery({ queryKey: ['home'], queryFn: () => get<HomeSummary>('/api/home'), refetchInterval: 60_000, enabled: !!s?.panels?.hq });
+
+  // The shop's own menu, exactly as its staff see it (also for the Owner in shop view).
+  const shop = ([
+    { to: '/centre', label: t('centre.nav.home'), icon: Home, end: true },
+    { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
+    { to: '/centre/vista', label: t('centre.nav.vision'), icon: Eye, permission: 'screening.run' },
+    { to: '/centre/patients', label: t('centre.nav.patients'), icon: UsersRound, permission: 'patient.manage' },
+    { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
+    { to: '/centre/reservations', label: t('centre.nav.reservations'), icon: FilePenLine, permission: 'reservation.manage' },
+    { to: '/centre/sales', label: t('centre.nav.sales'), icon: ShoppingBag, permission: 'reservation.manage' },
+    { to: '/centre/deliveries', label: t('centre.nav.deliveries'), icon: PackageCheck, permission: 'reservation.manage' },
+    { to: '/centre/commissions', label: t('centre.nav.commissions'), icon: CircleDollarSign, permission: 'commission.view' },
+  ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
+  const materials: NavSection = {
+    label: t('centre.nav.materials'),
+    items: [
+      { to: '/centre/requests', label: t('centre.nav.requests'), icon: Inbox },
+      { to: '/centre/stock', label: t('centre.nav.stock'), icon: Boxes },
+      { to: '/centre/listino', label: t('centre.nav.sellingList'), icon: Tags },
+    ],
+  };
+  const inShop = !!s?.panels?.centre && (pathname.startsWith('/centre') || !s?.panels?.hq);
+  if (inShop) {
+    // Head-office people see the way back on top: for the Owner it also closes the shop view.
+    const back: NavItem[] = s?.panels?.hq ? [{ to: '/hq', label: t('nav.headOffice'), icon: ArrowLeft, end: true, onSelect: s.shopView ? () => void close() : undefined }] : [];
+    return { main: [...back, ...shop], sections: [materials], admin: [] };
+  }
+  if (!s?.panels?.hq) return { main: [{ to: '/account', label: t('nav.account'), icon: UserRound, end: true }], sections: [], admin: [] };
+
   const main = ([
     { to: '/hq', label: t('nav.home'), icon: Home, end: true },
     // The simple view first: Miko runs the acquisitions from here; the full board stays one line below.
@@ -116,35 +151,13 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
     { to: '/hq/commissions', label: t('nav.commissions'), icon: CircleDollarSign, permission: 'commission.manage', badge: home?.commissions?.toApprove, badgeTone: 'accent' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   if (finance.length) sections.push({ label: t('nav.financeArea'), items: finance });
-  // Facility staff: their patient work first, then materials for their own shop (navigation by role).
-  if (!s?.panels?.hq) {
-    sections.length = 0;
-    if (s?.panels?.centre) {
-      main.splice(
-        0,
-        main.length,
-        ...([
-          { to: '/centre', label: t('centre.nav.home'), icon: Home, end: true },
-          { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
-          { to: '/centre/vista', label: t('centre.nav.vision'), icon: Eye, permission: 'screening.run' },
-          { to: '/centre/patients', label: t('centre.nav.patients'), icon: UsersRound, permission: 'patient.manage' },
-          { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
-          { to: '/centre/reservations', label: t('centre.nav.reservations'), icon: FilePenLine, permission: 'reservation.manage' },
-          { to: '/centre/sales', label: t('centre.nav.sales'), icon: ShoppingBag, permission: 'reservation.manage' },
-          { to: '/centre/deliveries', label: t('centre.nav.deliveries'), icon: PackageCheck, permission: 'reservation.manage' },
-          { to: '/centre/commissions', label: t('centre.nav.commissions'), icon: CircleDollarSign, permission: 'commission.view' },
-        ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
-      );
-      sections.push({
-        label: t('centre.nav.materials'),
-        items: [
-          { to: '/centre/requests', label: t('centre.nav.requests'), icon: Inbox },
-          { to: '/centre/stock', label: t('centre.nav.stock'), icon: Boxes },
-          { to: '/centre/listino', label: t('centre.nav.sellingList'), icon: Tags },
-        ],
-      });
-    } else main.splice(0, main.length, { to: '/account', label: t('nav.account'), icon: UserRound, end: true });
-  }
+  // The shop side in one line: the Owner opens any shop; someone who also works in a shop goes to theirs.
+  if (s.owner)
+    sections.push({
+      label: t('nav.shopViewArea'),
+      items: [s.shopView ? { to: '/centre', label: s.shopView.name, icon: Store } : { to: '/hq/shop-view', label: t('nav.openShop'), icon: Store }],
+    });
+  else if (s.panels.centre) sections.push({ label: t('nav.yourShop'), items: [{ to: '/centre', label: t('nav.yourShopOpen'), icon: Store }] });
   const admin = ([
     { to: '/hq/users', label: t('nav.users'), icon: Users, permission: 'users.manage' },
     { to: '/hq/settings', label: t('nav.settings'), icon: Settings, permission: 'settings.manage' },
@@ -165,7 +178,11 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
             end={item.end}
             onClick={(e) => {
               if (item.soon) e.preventDefault();
-              else onNavigate?.();
+              else if (item.onSelect) {
+                e.preventDefault();
+                onNavigate?.();
+                item.onSelect();
+              } else onNavigate?.();
             }}
             aria-disabled={item.soon ? true : undefined}
             className={({ isActive }) =>
@@ -218,7 +235,8 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile }: { collapsed: boole
   const { t } = useTranslation();
   const { main, sections, admin } = useNavItems();
   const { data: s } = useSession();
-  const homeLink = s?.panels?.hq ? '/hq' : s?.panels?.centre ? '/centre' : '/account';
+  const { pathname } = useLocation();
+  const homeLink = s?.panels?.centre && (pathname.startsWith('/centre') || !s?.panels?.hq) ? '/centre' : s?.panels?.hq ? '/hq' : '/account';
   return (
     <aside className={cn('flex h-full flex-col border-r border-line bg-surface transition-[width] duration-200', collapsed ? 'w-[68px]' : 'w-[248px]', mobile && 'w-[272px]')}>
       <div className={cn('flex h-16 items-center px-4', collapsed && 'justify-center px-0')}>
@@ -403,7 +421,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { data: session } = useSession();
-  const isCentre = !!session?.panels?.centre && !session?.panels?.hq;
+  // Shop screens show the shop in the header, for staff and for head office people looking at a shop alike.
+  const isCentre = !!session?.panels?.centre && (location.pathname.startsWith('/centre') || !session?.panels?.hq);
 
   useEffect(() => {
     localStorage.setItem('oto-nav', collapsed ? 'collapsed' : 'open');
@@ -469,6 +488,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </header>
         <main id="main" className="scroll-thin flex-1 overflow-y-auto print:overflow-visible">
           <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <ShopViewBanner />
             <Suspense fallback={<PageFallback />}>{children ?? <Outlet />}</Suspense>
           </motion.div>
         </main>

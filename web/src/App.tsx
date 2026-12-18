@@ -151,6 +151,7 @@ const AuditPage = named(() => import("./pages/hq/AuditPage"), "AuditPage");
 const DealPage = named(() => import("./pages/hq/DealPage"), "DealPage");
 const DealsPage = named(() => import("./pages/hq/DealsPage"), "DealsPage");
 const BuyingPage = named(() => import("./pages/hq/BuyingPage"), "BuyingPage");
+const ShopViewPage = named(() => import("./pages/hq/ShopViewPage"), "ShopViewPage");
 const HqHome = named(() => import("./pages/hq/HqHome"), "HqHome");
 const OfferEditorPage = named(
   () => import("./pages/hq/OfferEditorPage"),
@@ -225,7 +226,17 @@ function RequireAuth({
       <Navigate to={data.panels?.centre ? "/centre" : "/account"} replace />
     );
   if (panel === "centre" && !data.panels?.centre)
-    return <Navigate to="/hq" replace />;
+    return (
+      <Navigate
+        to={
+          // The Owner reaches any shop screen by choosing the shop first, then lands on the page they wanted.
+          data.owner
+            ? `/hq/shop-view?next=${encodeURIComponent(location.pathname + location.search)}`
+            : "/hq"
+        }
+        replace
+      />
+    );
   return <>{children}</>;
 }
 
@@ -326,6 +337,7 @@ export function App() {
           >
             <Route index element={<HqHome />} />
             <Route path="buying" element={<BuyingPage />} />
+            <Route path="shop-view" element={<ShopViewPage />} />
             <Route path="deals" element={<DealsPage />} />
             <Route path="deals/:id" element={<DealPage />} />
             <Route path="deals/:id/offers/new" element={<OfferEditorPage />} />

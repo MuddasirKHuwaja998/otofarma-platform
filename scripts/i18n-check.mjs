@@ -242,6 +242,10 @@ const DYNAMIC = {
   // The simple acquisitions view (shared/src/buying.ts).
   'buy.step': [...ENUMS.BUY_STEPS, 'outside'],
   'buy.stepHint': ['registration', 'evaluation', 'mandate', 'financial', 'agreement'],
+  // Shop view: the shop screens explained to the Owner (web/src/components/shopview/ShopView.tsx PAGE_HINTS).
+  'shopView.hint': ['home', 'audiotest', 'vista', 'patients', 'tele', 'reservations', 'sales', 'deliveries', 'commissions', 'requests', 'stock', 'listino'],
+  'shopView.task': ['patients', 'audiotest', 'vista', 'reservations'],
+  'shopView.taskBody': ['patients', 'audiotest', 'vista', 'reservations'],
   'buy.view': ['active', 'attention', 'paused', 'done', 'closed'],
   'buy.empty': ['active', 'attention', 'paused', 'done', 'closed'],
   'buy.move': ['evaluation', 'contacted', 'negotiation', 'mandate_sent', 'mandate_completed', 'financial_review', 'agreement_approved', 'complete'],
