@@ -11,13 +11,16 @@ import {
   RESERVATION_SIDES,
   RESERVATION_STATUSES,
   SERIAL_PATTERN,
+  CONTRACT_SIGNATURES,
+  PRESCRIPTION_SOURCES,
+  requiredContractSignatures,
   type ReservationStatus,
 } from '@oto/shared';
 import { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
-import { locations, patients, reservationDocumentBlobs, reservationDocuments, reservationLines, reservations, screenings, users } from '../../db/schema.js';
+import { locations, patients, reservationDocumentBlobs, reservationDocuments, reservationLines, reservationSignatures, reservations, screenings, users } from '../../db/schema.js';
 import { canOnLocation, locationScopeCondition, requireGlobalPermission, requirePermission, type Actor } from '../../lib/access.js';
 import { AppError, badRequest, blocked, forbidden, notFound } from '../../lib/errors.js';
 import { assertLockVersion, audit, sha256, todayIn } from '../../lib/platform.js';
@@ -43,8 +46,13 @@ import {
   setDeliveryReceiptRequired,
   setRequiredDocs,
   subtotalOf,
+  contractHash,
+  refreshContractSignature,
   type Reservation,
 } from './service.js';
+import { COPY_LABELS, renderOdiensContract } from './contractPdf.js';
+import { contractPdfInput } from './contractData.js';
+import { SignatureInput } from '../care/signature.js';
 
 const MAGIC: Record<string, (b: Buffer) => boolean> = {
   'application/pdf': (b) => b.subarray(0, 4).toString() === '%PDF',
@@ -184,6 +192,11 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
   r.get('/api/centre/reservations/:id', { schema: { params: z.object({ id: uuid }) } }, async (req) => {
     const actor = actorOf(req);
     const { res } = await own(actor, req.params.id);
+    // The patient's details may have been edited since the contract was signed.
+    if (res.contractSignMethod === 'screen' && (await db.transaction((tx) => refreshContractSignature(tx, res.id)))) {
+      const [fresh] = await db.select().from(reservations).where(eq(reservations.id, res.id));
+      return { reservation: await view(fresh!, actor, false) };
+    }
     return { reservation: await view(res, actor, false) };
   });
 
@@ -210,6 +223,16 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       .optional(),
     requirements: z.string().trim().max(2000).nullish(),
     notes: z.string().trim().max(2000).nullish(),
+    // The ODIENS form's own boxes.
+    contract: z
+      .object({
+        prescriptionSource: z.enum(PRESCRIPTION_SOURCES).nullish(),
+        insurance: z.boolean().nullish(),
+        aslPractice: z.boolean().optional(),
+        asl: z.string().trim().max(80).nullish(),
+        audioprosthetist: z.string().trim().max(120).nullish(),
+      })
+      .optional(),
   });
 
   r.patch('/api/centre/reservations/:id', { schema: { params: z.object({ id: uuid }), body: Update } }, async (req) => {
@@ -264,6 +287,14 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       }
       if (b.requirements !== undefined) set.requirements = b.requirements || null;
       if (b.notes !== undefined) set.notes = b.notes || null;
+      if (b.contract) {
+        const c = b.contract;
+        if (c.prescriptionSource !== undefined) set.prescriptionSource = c.prescriptionSource ?? null;
+        if (c.insurance !== undefined) set.insurance = c.insurance ?? null;
+        if (c.aslPractice !== undefined) set.aslPractice = c.aslPractice;
+        if (c.asl !== undefined) set.asl = c.asl || null;
+        if (c.audioprosthetist !== undefined) set.audioprosthetist = c.audioprosthetist || null;
+      }
       const [u] = await tx
         .update(reservations)
         .set({ ...set, updatedAt: new Date(), lockVersion: res.lockVersion + 1 })
@@ -272,6 +303,11 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       if (!u) assertLockVersion(res.lockVersion + 1, res.lockVersion);
       // A contract sent back for changes keeps its estimated commissions in step with the new lines and discount.
       if (u!.status !== 'draft') await syncContract(tx, res.id, { tz: config.TIME_ZONE, actorId: actor.userId });
+      // Changed after the patient signed: the signatures no longer cover it, so the patient signs again.
+      if (await refreshContractSignature(tx, res.id)) {
+        await audit(tx, actor, { action: 'reservation.contract_unsigned', entityType: 'reservation', entityId: res.id, summary: 'Contract changed after signing: to be signed again' });
+        return (await tx.select().from(reservations).where(eq(reservations.id, res.id)))[0]!;
+      }
       return u!;
     });
     return { reservation: await view(updated, actor, false) };
@@ -375,6 +411,8 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     assertLockVersion(res.lockVersion, req.body.lockVersion);
     if (active.status === 'suspended' || active.status === 'closed') throw blocked('This facility is not active', [{ code: 'location_inactive' }]);
     const updated = await db.transaction(async (tx) => {
+      // Patient details edited since the signature count as a change to the contract.
+      if (await refreshContractSignature(tx, res.id)) Object.assign(res, (await tx.select().from(reservations).where(eq(reservations.id, res.id)))[0]);
       const [p] = await tx.select().from(patients).where(eq(patients.id, res.patientId));
       const lines = await tx.select().from(reservationLines).where(eq(reservationLines.reservationId, res.id));
       const docs = await tx.select().from(reservationDocuments).where(eq(reservationDocuments.reservationId, res.id));
@@ -406,6 +444,73 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     });
     return { reservation: await view(updated, actor, false) };
   });
+
+  /**
+   * The patient signs the ODIENS contract on the screen: one signature for each line of the paper (clause 7, all the
+   * conditions, clauses 7 and 10, privacy, and the finance clause when a finance company is used). The contract must be
+   * complete first, so the patient signs what will be sent. It gets its number now, so the signed PDF carries it.
+   */
+  r.post(
+    '/api/centre/reservations/:id/contract-signatures',
+    { schema: { params: z.object({ id: uuid }), body: z.object({ lockVersion: z.number().int(), signatures: z.partialRecord(z.enum(CONTRACT_SIGNATURES), SignatureInput) }) } },
+    async (req) => {
+      const actor = actorOf(req);
+      const { res } = await own(actor, req.params.id);
+      editable(res);
+      assertLockVersion(res.lockVersion, req.body.lockVersion);
+      const updated = await db.transaction(async (tx) => {
+        const [p] = await tx.select().from(patients).where(eq(patients.id, res.patientId));
+        requireReadyPatient(p!);
+        const lines = await tx.select().from(reservationLines).where(eq(reservationLines.reservationId, res.id));
+        // Everything but the documents and the signature itself must be in place.
+        const open = reservationChecks(res, p!, lines, [], []).filter((c) => !(c.code === 'contract' && c.field === 'signature'));
+        if (open.length) throw blocked('Complete the contract before the patient signs', open);
+        const needed = requiredContractSignatures(res.paymentMethod);
+        const missing = needed.filter((k) => !req.body.signatures[k]);
+        if (missing.length) throw badRequest('Every signature line must be signed', { signatures: missing.join(',') });
+        const hash = contractHash(res, lines, p);
+        for (const kind of needed) {
+          const st = req.body.signatures[kind]!;
+          await tx.insert(reservationSignatures).values({ reservationId: res.id, kind, strokes: { width: Math.round(st.width), height: Math.round(st.height), strokes: st.strokes }, contractHash: hash, signedBy: actor.userId });
+        }
+        const number = res.number ?? contractNumber(Number(((await tx.execute(sql`select nextval('contract_number_seq') as n`)).rows[0] as { n: string }).n), todayIn(config.TIME_ZONE).slice(0, 4));
+        const [u] = await tx
+          .update(reservations)
+          .set({ number, contractSignedAt: new Date(), contractSignMethod: 'screen', contractHash: hash, updatedAt: new Date(), lockVersion: res.lockVersion + 1 })
+          .where(and(eq(reservations.id, res.id), eq(reservations.lockVersion, res.lockVersion)))
+          .returning();
+        if (!u) assertLockVersion(res.lockVersion + 1, res.lockVersion);
+        await addEvent(tx, res.id, actor.userId, 'contract_signed', { data: { signatures: needed } });
+        await audit(tx, actor, { action: 'reservation.contract_signed', entityType: 'reservation', entityId: res.id, summary: `Contract ${number} signed on the screen`, data: { signatures: needed, hash: hash.slice(0, 12) } });
+        return u!;
+      });
+      return { reservation: await view(updated, actor, false) };
+    },
+  );
+
+  /** The ODIENS contract as a PDF (4 copies): signed when signed on the screen, blank lines to sign by hand otherwise. */
+  r.get(
+    '/api/:side/reservations/:id/contract.pdf',
+    { schema: { params: z.object({ side: z.enum(['centre', 'hq']), id: uuid }), querystring: z.object({ copy: z.enum(['all', 'patient']).default('all'), download: z.enum(['1']).optional() }) } },
+    async (req, reply) => {
+      const actor = actorOf(req);
+      const [res] = await db.select().from(reservations).where(eq(reservations.id, req.params.id));
+      const [loc] = res ? await db.select().from(locations).where(eq(locations.id, res.locationId)) : [];
+      const allowed = loc && (req.params.side === 'centre' ? canOnLocation(actor, loc, 'reservation.manage') : canReview(actor, loc));
+      if (!res || !loc || !allowed) throw notFound();
+      if (res.contractSignMethod === 'screen') await db.transaction((tx) => refreshContractSignature(tx, res.id));
+      const [fresh] = await db.select().from(reservations).where(eq(reservations.id, res.id));
+      const pdf = await renderOdiensContract(await contractPdfInput(db, fresh!, loc, config.TIME_ZONE), req.query.copy === 'patient' ? [COPY_LABELS[1]!] : COPY_LABELS);
+      await audit(db, actor, { action: 'reservation.contract_printed', entityType: 'reservation', entityId: res.id, summary: `Contract ${res.number ?? '(draft)'} printed`, data: { signed: !!fresh!.contractSignedAt } });
+      const name = `commissione-${(res.number ?? 'bozza').toLowerCase()}${fresh!.contractSignedAt ? '-firmata' : ''}.pdf`;
+      reply
+        .header('content-type', 'application/pdf')
+        .header('content-disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${name}"`)
+        .header('cache-control', 'private, no-store')
+        .header('x-content-type-options', 'nosniff');
+      return reply.send(pdf);
+    },
+  );
 
   r.post('/api/centre/reservations/:id/cancel', { schema: { params: z.object({ id: uuid }), body: z.object({ reason: z.string().trim().min(3).max(500) }) } }, async (req) => {
     const actor = actorOf(req);

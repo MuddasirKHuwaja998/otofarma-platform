@@ -28,7 +28,7 @@ describe('sales register and deliveries', () => {
     const up = await c.patch(`/api/centre/patients/${p.id}`, { lockVersion: p.lockVersion, addressLine: 'Via Toledo', streetNumber: '12', town: 'Napoli', province: 'NA', postcode: '80134' });
     expect(up.status, JSON.stringify(up.body)).toBe(200);
     let r = (await c.post('/api/centre/reservations', { patientId: p.id })).body.reservation;
-    r = (await c.patch(`/api/centre/reservations/${r.id}`, { lockVersion: r.lockVersion, lines, payment })).body.reservation;
+    r = (await c.patch(`/api/centre/reservations/${r.id}`, { lockVersion: r.lockVersion, lines, payment, contract: { prescriptionSource: 'televisita', insurance: false } })).body.reservation;
     const path = `/api/centre/reservations/${r.id}/documents`;
     await c.upload(path, { name: 'c.pdf', content: PDF }, { kind: 'contract' });
     await c.upload(path, { name: 'consent.pdf', content: PDF }, { kind: 'consent' });

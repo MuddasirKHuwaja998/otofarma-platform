@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  Download,
+  FileSignature,
+  PenLine,
+  Sparkles,
+  Upload,
   ArrowLeft,
   ArrowRight,
   Ban,
@@ -38,7 +43,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { grossCents, MULTI_PAGE_DOCS, PAYMENT_METHODS, type ReservationDoc } from '@oto/shared';
+import { grossCents, MULTI_PAGE_DOCS, ODIENS_OFFER, PAYMENT_METHODS, SIGNATURE_TEXTS, type ContractSignature, type ReservationDoc } from '@oto/shared';
 import { EAR_COLOR } from '@/components/care/Audiogram';
 import { prepareFile, uploadDocument, type PreparedFile } from '@/components/care/capture';
 import { fullName, PatientDialog, PatientInitials } from '@/components/care/patients';
@@ -56,6 +61,7 @@ import {
   LineThumb,
   PaymentBadge,
   PaymentSummary,
+  ContractSummary,
   receiptUrl,
   ReservationLineItem,
   ReservationStatusBadge,
@@ -75,6 +81,7 @@ import { useVatText, VatTag } from '@/components/supplies/products';
 import { QtyStepper } from '@/components/supplies/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { SignaturePad, type Strokes } from '@/components/care/identity';
 import { Field, Input, MoneyInput, Select, Textarea } from '@/components/ui/input';
 import { Checkbox, Skeleton } from '@/components/ui/misc';
 import { Dialog, useConfirm } from '@/components/ui/overlay';
@@ -292,7 +299,7 @@ function Header({ r, actions }: { r: Reservation; actions?: ReactNode }) {
 // ---------------------------------------------------------------------------
 // Wizard
 
-const STEPS = ['patient', 'products', 'payment', 'documents', 'summary'] as const;
+const STEPS = ['patient', 'products', 'payment', 'contract', 'documents', 'summary'] as const;
 /** The page scrolls inside <main>, not the window. */
 const scrollTop = () => document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
 type Step = (typeof STEPS)[number];
@@ -301,6 +308,7 @@ function stepOf(c: ResCheck): Step {
   if (c.code === 'patient' || c.code === 'patient_invalid') return 'patient';
   if (c.code === 'lines_none') return 'products';
   if (c.code === 'payment' || c.code === 'payment_invalid') return 'payment';
+  if (c.code === 'contract') return 'contract';
   return 'documents';
 }
 
@@ -404,7 +412,7 @@ function Wizard({ r }: { r: Reservation }) {
 
       {/* Steps */}
       <nav aria-label={t('res.stepsLabel')} className="card p-2">
-        <ol className="grid grid-cols-5 gap-1">
+        <ol className="grid grid-cols-6 gap-1">
           {STEPS.map((s, i) => {
             const issues = issuesBy(s);
             const done = s !== 'summary' && issues === 0 && (s !== 'products' || r.lines.length > 0);
@@ -439,7 +447,8 @@ function Wizard({ r }: { r: Reservation }) {
         <motion.div key={step} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
           {step === 'patient' && <PatientStep r={r} />}
           {step === 'products' && <ProductsStep r={r} />}
-          {step === 'payment' && <PaymentStep r={r} onNext={() => go('documents')} />}
+          {step === 'payment' && <PaymentStep r={r} onNext={() => go('contract')} />}
+          {step === 'contract' && <ContractStep r={r} go={go} />}
           {step === 'documents' && <DocumentsStep r={r} />}
           {step === 'summary' && <SummaryStep r={r} go={go} />}
         </motion.div>
@@ -536,7 +545,9 @@ function ChecksList({ r, go, compact }: { r: Reservation; go: (s: Step) => void;
             ? t('res.check.docRejected', { doc: t(`res.docKind.${c.field}`) })
             : c.code === 'payment'
               ? t(`res.check.payment.${c.field}`)
-              : t(`res.check.${c.code}`);
+              : c.code === 'contract'
+                ? t(`res.check.contract.${c.field}`)
+                : t(`res.check.${c.code}`);
   const shown = compact ? r.checks.slice(0, 5) : r.checks;
   return (
     <div className="grid gap-2">
@@ -653,8 +664,68 @@ function ProductsStep({ r }: { r: Reservation }) {
     setLines(next);
   };
 
+  // The ODIENS offer, as on the form: N. 02 or N. 01 hearing aids, ENDO or RETRO (right or left for one).
+  const offer = { endo: catalogue?.find((i) => i.code === ODIENS_OFFER.codes.endo), retro: catalogue?.find((i) => i.code === ODIENS_OFFER.codes.retro) };
+  const aidLines = r.lines.filter((l) => l.kind === 'hearing_aid');
+  const offerStyle = aidLines.length && aidLines.every((l) => l.code === ODIENS_OFFER.codes.endo) ? 'endo' : aidLines.length && aidLines.every((l) => l.code === ODIENS_OFFER.codes.retro) ? 'retro' : null;
+  const offerCount = offerStyle ? aidLines.reduce((n, l) => n + (l.side === 'both' ? 2 : 1), 0) : 0;
+  const setOffer = (count: 1 | 2, style: 'endo' | 'retro', side: 'right' | 'left' = 'right') => {
+    const item = offer[style];
+    if (!item) return;
+    const ears: DraftLine[] = count === 2 ? (['right', 'left'] as const).map((sd) => ({ itemId: item.id, kind: 'hearing_aid' as const, side: sd, quantity: 1 })) : [{ itemId: item.id, kind: 'hearing_aid', side, quantity: 1 }];
+    setLines([...ears, ...lines.filter((l) => l.kind === 'accessory')]);
+  };
+  const singleSide = offerCount === 1 ? (aidLines[0]?.side as 'right' | 'left') : 'right';
+
   return (
     <>
+      {offer.endo && offer.retro && (
+        <StepCard icon={Sparkles} title={t('res.odiens.title')} body={t('res.odiens.body')}>
+          <div className="grid gap-4">
+            <div className="grid gap-2 sm:grid-cols-2">
+              {([2, 1] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  disabled={save.isPending}
+                  onClick={() => setOffer(n, offerStyle ?? 'retro', singleSide)}
+                  aria-pressed={offerCount === n}
+                  className={cn('flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors', offerCount === n ? 'border-accent bg-accent-soft ring-2 ring-accent/20' : 'border-line bg-surface hover:bg-surface-2')}
+                >
+                  <span className="grid">
+                    <span className="text-[14px] font-semibold">{t(n === 2 ? 'res.odiens.two' : 'res.odiens.one')}</span>
+                    <span className="text-[12px] text-muted">{t(n === 2 ? 'res.odiens.twoHint' : 'res.odiens.oneHint')}</span>
+                  </span>
+                  <span className="text-[17px] font-semibold tabular-nums">{money(ODIENS_OFFER.unitCents * n)}</span>
+                </button>
+              ))}
+            </div>
+            {offerCount > 0 && (
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="flex items-center gap-2" role="group" aria-label={t('res.odiens.style')}>
+                  <span className="text-[13px] font-medium">{t('res.odiens.style')}</span>
+                  {(['endo', 'retro'] as const).map((st) => (
+                    <Button key={st} size="sm" variant={offerStyle === st ? 'primary' : 'secondary'} disabled={save.isPending} onClick={() => setOffer(offerCount as 1 | 2, st, singleSide)}>
+                      {t(`res.odiens.${st}`)}
+                    </Button>
+                  ))}
+                </div>
+                {offerCount === 1 && (
+                  <div className="flex items-center gap-2" role="group" aria-label={t('res.odiens.side')}>
+                    <span className="text-[13px] font-medium">{t('res.odiens.side')}</span>
+                    {(['right', 'left'] as const).map((sd) => (
+                      <Button key={sd} size="sm" variant={singleSide === sd ? 'primary' : 'secondary'} disabled={save.isPending} onClick={() => setOffer(1, offerStyle ?? 'retro', sd)}>
+                        {t(`res.odiens.${sd}`)}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <p className="text-[12.5px] text-muted">{t('res.odiens.note')}</p>
+          </div>
+        </StepCard>
+      )}
       <StepCard icon={Headphones} title={t('res.aidsTitle')} body={t('res.aidsBody')}>
         {kit ? (
           <EarSlot side="both" line={kit} busy={save.isPending} onPick={() => setPicker({ mode: 'kit' })} onRemove={() => putAid('both', null)} />
@@ -989,7 +1060,7 @@ function PaymentStep({ r, onNext }: { r: Reservation; onNext: () => void }) {
         <div className="grid gap-5">
           <fieldset className="grid gap-2">
             <legend className="mb-2 text-[13px] font-medium">{t('res.payMethod')}</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {PAYMENT_METHODS.map((m) => (
                 <button
                   key={m}
@@ -1065,6 +1136,202 @@ function PaymentStep({ r, onNext }: { r: Reservation; onNext: () => void }) {
 }
 
 // ---- Step 4: documents
+
+// ---- Step 4: the ODIENS contract (Miko, December 2026): the form's boxes, then the patient signs on the screen
+
+function ContractStep({ r, go }: { r: Reservation; go: (s: Step) => void }) {
+  const { t } = useTranslation();
+  const save = useSave(r);
+  const c = r.contract;
+  const [asl, setAsl] = useState(c.asl ?? '');
+  const [audio, setAudio] = useState(c.audioprosthetist ?? '');
+  const [book, setBook] = useState(false);
+  const setC = (patch: Partial<Reservation['contract']>) => save.mutate({ contract: patch });
+  const choice = (on: boolean) => cn('rounded-xl border px-3 py-3 text-center text-[13px] font-medium transition-colors', on ? 'border-accent bg-accent-soft text-accent-text ring-2 ring-accent/20' : 'border-line bg-surface hover:bg-surface-2');
+  // Everything else must be complete before the patient signs (documents aside).
+  const before = r.checks.filter((k) => !(k.code === 'contract' && k.field === 'signature') && k.code !== 'doc' && k.code !== 'doc_rejected');
+  const signed = c.signMethod === 'screen' && !!c.signedAt;
+  const paper = r.documents.some((d) => d.kind === 'contract' && d.reviewStatus !== 'rejected');
+  return (
+    <>
+      <StepCard icon={FileText} title={t('res.contract.formTitle')} body={t('res.contract.formBody')}>
+        <div className="grid gap-5">
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-[13px] font-medium">{t('res.contract.prescription')}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(['televisita', 'cliente'] as const).map((v) => (
+                <button key={v} type="button" disabled={!r.can.edit} aria-pressed={c.prescriptionSource === v} className={choice(c.prescriptionSource === v)} onClick={() => setC({ prescriptionSource: v })}>
+                  {t(`res.contract.prescriptionValue.${v}`)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-[13px] font-medium">{t('res.contract.insurance')}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[false, true].map((v) => (
+                <button key={String(v)} type="button" disabled={!r.can.edit} aria-pressed={c.insurance === v} className={choice(c.insurance === v)} onClick={() => setC({ insurance: v })}>
+                  {t(v ? 'res.contract.insuranceYes' : 'res.contract.insuranceNo')}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('res.contract.asl')} hint={t('res.contract.aslHint')}>
+              {(id) => <Input id={id} value={asl} disabled={!r.can.edit} onChange={(e) => setAsl(e.target.value)} onBlur={() => asl !== (c.asl ?? '') && setC({ asl })} placeholder="ASL Napoli 1 Centro" maxLength={80} />}
+            </Field>
+            <Field label={t('res.contract.audioprosthetist')} hint={t('res.contract.audioprosthetistHint')}>
+              {(id) => <Input id={id} value={audio} disabled={!r.can.edit} onChange={(e) => setAudio(e.target.value)} onBlur={() => audio !== (c.audioprosthetist ?? '') && setC({ audioprosthetist: audio })} maxLength={120} />}
+            </Field>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Checkbox id="asl-practice" checked={c.aslPractice} onCheckedChange={(v) => r.can.edit && setC({ aslPractice: v })} label={t('res.contract.aslPractice')} />
+            <label htmlFor="asl-practice" className="text-[13.5px]">
+              {t('res.contract.aslPractice')}
+            </label>
+          </div>
+        </div>
+      </StepCard>
+
+      <StepCard
+        icon={PenLine}
+        title={t('res.contract.signTitle')}
+        body={signed ? t('res.contract.signedBody', { date: dateTime(c.signedAt!) }) : t('res.contract.signBody')}
+        actions={
+          <Button variant="secondary" size="sm" asChild>
+            <a href={c.pdfUrl} target="_blank" rel="noreferrer">
+              <Download />
+              {signed ? t('res.contract.downloadSigned') : t('res.contract.preview')}
+            </a>
+          </Button>
+        }
+      >
+        {signed ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-success/40 bg-success-soft px-4 py-3">
+            <CheckCircle2 className="size-5 text-success" />
+            <span className="min-w-0 flex-1 text-[13.5px] font-medium">{t('res.contract.signedLines', { count: c.requiredSignatures.length })}</span>
+            <Button variant="secondary" size="sm" asChild>
+              <a href={`${c.pdfUrl}?copy=patient`} target="_blank" rel="noreferrer">
+                <Printer />
+                {t('res.contract.patientCopy')}
+              </a>
+            </Button>
+          </div>
+        ) : before.length ? (
+          <div className="grid gap-3">
+            <p className="text-[13px] text-muted">{t('res.contract.completeFirst')}</p>
+            <ChecksList r={{ ...r, checks: before }} go={go} compact />
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            <Button variant="primary" size="lg" className="justify-self-start" disabled={!r.can.edit} onClick={() => setBook(true)}>
+              <PenLine />
+              {t('res.contract.signNow', { count: c.requiredSignatures.length })}
+            </Button>
+            <div className="grid gap-2 rounded-xl border border-line bg-surface-2 p-4">
+              <p className="flex items-center gap-2 text-[13px] font-semibold">
+                <Printer className="size-4 text-accent-text" />
+                {t('res.contract.paperTitle')}
+              </p>
+              <p className="text-[12.5px] text-muted">{paper ? t('res.contract.paperDone') : t('res.contract.paperBody')}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" asChild>
+                  <a href={c.pdfUrl} target="_blank" rel="noreferrer">
+                    <Download />
+                    {t('res.contract.downloadToPrint')}
+                  </a>
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => go('documents')}>
+                  <Upload />
+                  {t('res.contract.uploadSigned')}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </StepCard>
+      <SignatureBook r={r} open={book} onOpenChange={setBook} />
+    </>
+  );
+}
+
+/** One signature line at a time, with the form's own words above the pad (as the patient would read them on paper). */
+function SignatureBook({ r, open, onOpenChange }: { r: Reservation; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const kinds = r.contract.requiredSignatures;
+  const [i, setI] = useState(0);
+  const [sigs, setSigs] = useState<Partial<Record<ContractSignature, Strokes>>>({});
+  const [padKey, setPadKey] = useState(0);
+  const kind = kinds[Math.min(i, kinds.length - 1)]!;
+  const send = useMutation({
+    meta: { silent: true },
+    mutationFn: () => post<{ reservation: Reservation }>(`/api/centre/reservations/${r.id}/contract-signatures`, { lockVersion: qc.getQueryData<Reservation>(['reservation', r.id])?.lockVersion ?? r.lockVersion, signatures: sigs }),
+    onSuccess: (x) => {
+      qc.setQueryData(['reservation', r.id], x.reservation);
+      toast.success(t('res.contract.saved'));
+      onOpenChange(false);
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
+  });
+  const last = i === kinds.length - 1;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (o) {
+          setI(0);
+          setSigs({});
+          setPadKey((k) => k + 1);
+        }
+        onOpenChange(o);
+      }}
+      title={t('res.contract.bookTitle')}
+      description={t('res.contract.bookStep', { n: i + 1, total: kinds.length })}
+      size="lg"
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => (i === 0 ? onOpenChange(false) : (setI(i - 1), setPadKey((k) => k + 1)))}>
+            {i === 0 ? t('common.cancel') : t('common.back')}
+          </Button>
+          {last ? (
+            <Button variant="primary" disabled={!sigs[kind]} loading={send.isPending} onClick={() => send.mutate()}>
+              <FileSignature />
+              {t('res.contract.saveSignatures')}
+            </Button>
+          ) : (
+            <Button variant="primary" disabled={!sigs[kind]} onClick={() => (setI(i + 1), setPadKey((k) => k + 1))}>
+              {t('common.next')}
+              <ArrowRight />
+            </Button>
+          )}
+        </>
+      }
+    >
+      {open && (
+        <div className="grid gap-4">
+          <div className="flex gap-1.5" aria-hidden>
+            {kinds.map((k, j) => (
+              <span key={k} className={cn('h-1.5 flex-1 rounded-full', j < i || sigs[k] ? 'bg-accent' : j === i ? 'bg-accent/40' : 'bg-surface-3')} />
+            ))}
+          </div>
+          <div className="grid gap-1">
+            <p className="text-[15px] font-semibold">{t(`res.contract.sig.${kind}`)}</p>
+            <p className="text-[12.5px] text-muted">{t(`res.contract.sigHint.${kind}`)}</p>
+          </div>
+          <div className="max-h-48 overflow-y-auto rounded-xl border border-line bg-surface-2 px-4 py-3 text-[12.5px] leading-relaxed" lang="it">
+            {SIGNATURE_TEXTS[kind].map((p, j) => (
+              <p key={j} className={cn(j > 0 && 'mt-2')}>
+                {p}
+              </p>
+            ))}
+          </div>
+          <SignaturePad key={`${kind}-${padKey}`} onChange={(st) => setSigs((x) => ({ ...x, [kind]: st ?? undefined }))} height={170} />
+        </div>
+      )}
+    </Dialog>
+  );
+}
 
 function DocumentsStep({ r }: { r: Reservation }) {
   const { t } = useTranslation();
@@ -1397,6 +1664,7 @@ function SummaryStep({ r, go }: { r: Reservation; go: (s: Step) => void }) {
     { step: 'patient', icon: UserRound, title: t('res.step.patient'), body: <ContractPatientCard r={r} /> },
     { step: 'products', icon: Headphones, title: t('res.step.products'), body: <><LinesList lines={r.lines} /><Totals r={r} /></> },
     { step: 'payment', icon: Wallet, title: t('res.step.payment'), body: <PaymentSummary r={r} /> },
+    { step: 'contract', icon: FileSignature, title: t('res.step.contract'), body: <ContractSummary r={r} /> },
   ];
   return (
     <>
@@ -1585,6 +1853,13 @@ function ReservationDetail({ r }: { r: Reservation }) {
               {t('res.step.payment')}
             </h2>
             <PaymentSummary r={r} />
+          </section>
+          <section className="card p-[var(--pad-card)]">
+            <h2 className="mb-3 flex items-center gap-2 text-[15px] font-semibold">
+              <FileSignature className="size-4 text-accent-text" />
+              {t('res.step.contract')}
+            </h2>
+            <ContractSummary r={r} />
           </section>
           <section className="card p-[var(--pad-card)]">
             <h2 className="mb-3 flex items-center gap-2 text-[15px] font-semibold">

@@ -126,7 +126,7 @@ describe('hearing-aid reservations and the contracts office', () => {
     expect(first.status).toBe(422);
     const codes = first.body.error.details.map((d: { code: string; field?: string }) => `${d.code}:${d.field ?? ''}`);
     // Identity and codice fiscale were complete from registration; the address is what the contract still needs.
-    expect(codes).toEqual(expect.arrayContaining(['patient:addressLine', 'payment:method', 'doc:contract', 'doc:id_front', 'doc:consent']));
+    expect(codes).toEqual(expect.arrayContaining(['patient:addressLine', 'payment:method', 'contract:prescription', 'contract:insurance', 'contract:signature', 'doc:id_front', 'doc:consent']));
     expect(codes).not.toContain('patient:taxCode');
 
     const pd = (await anna.get(`/api/centre/patients/${patientId}`)).body.patient;
@@ -140,7 +140,7 @@ describe('hearing-aid reservations and the contracts office', () => {
     });
     expect(up.status, JSON.stringify(up.body)).toBe(200);
 
-    const pay = await anna.patch(`/api/centre/reservations/${resId}`, { lockVersion: lock, payment: { method: 'installments', financingProvider: 'Finanziaria', installmentsCount: 10, installmentCents: 15000, initialDepositCents: 20000 } });
+    const pay = await anna.patch(`/api/centre/reservations/${resId}`, { lockVersion: lock, payment: { method: 'installments', financingProvider: 'Finanziaria', installmentsCount: 10, installmentCents: 15000, initialDepositCents: 20000 }, contract: { prescriptionSource: 'televisita', insurance: true } });
     expect(pay.body.reservation.payment).toMatchObject({ method: 'installments', installmentsCount: 10, financingStatus: 'not_requested', balanceCents: 170000 });
     lock = pay.body.reservation.lockVersion;
 

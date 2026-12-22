@@ -57,11 +57,12 @@ describe('shops and materials requests', () => {
     expect(dupCode.status).toBe(400);
     const restock = await warehouse.post(`/api/items/${mouseId}/stock`, { mode: 'add', quantity: 10, reason: 'Fornitore' });
     expect(restock.body.warehouseStock).toBe(10);
-    // The demo seed already carries part of the Listino Otofarma 2026 (12 products) for the reservations demo.
+    // The demo seed already carries part of the Listino Otofarma 2026 (12 products) for the reservations demo, and every
+    // installation has the two ODIENS offer hearing aids of the contract form.
     const items = await admin.get('/api/items');
     const mouse = items.body.items.find((i: { id: string }) => i.id === mouseId);
     expect(mouse.salePriceCents).toBeNull(); // materials have no selling price
-    expect(items.body.totals).toMatchObject({ active: 15, products: 13, supplies: 2 });
+    expect(items.body.totals).toMatchObject({ active: 17, products: 15, supplies: 2 });
     // Warehouse staff can keep stock but not edit the catalogue.
     expect((await warehouse.patch(`/api/items/${mouseId}`, { name: 'Mouse USB' })).status).toBe(403);
     // Stock never goes below zero.
@@ -90,7 +91,8 @@ describe('shops and materials requests', () => {
 
   it('shows the shop its selling list with prices', async () => {
     const res = await shopUser.get('/api/centre/catalogue?kind=product');
-    expect(res.body.items).toHaveLength(13);
+    expect(res.body.items).toHaveLength(15);
+    expect(res.body.items.filter((i: { code: string }) => i.code.startsWith('ODIENS-'))).toHaveLength(2);
     const bat = res.body.items.find((i: { name: string }) => i.name === 'Batterie 312');
     expect(bat).toMatchObject({ salePriceCents: 650, availability: 'available' });
     expect(bat.warehouseStock).toBeUndefined();

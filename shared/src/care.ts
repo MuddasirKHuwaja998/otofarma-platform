@@ -77,8 +77,39 @@ export const RESERVATION_NEXT: Partial<Record<ReservationStatus, ReservationStat
 export const RESERVATION_SIDES = ['right', 'left', 'both'] as const;
 export type ReservationSide = (typeof RESERVATION_SIDES)[number];
 
-export const PAYMENT_METHODS = ['cash', 'bank_transfer', 'cheque', 'installments', 'other'] as const;
+/** "installments" is the ODIENS form's Finanziaria; PagoDil and PagoLight are the two pay-later services on the form. */
+export const PAYMENT_METHODS = ['cash', 'bank_transfer', 'cheque', 'installments', 'pagodil', 'pagolight', 'other'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** Paid through a finance company: the patient also signs the form's finance clause. */
+export const FINANCED_METHODS: readonly PaymentMethod[] = ['installments', 'pagodil', 'pagolight'];
+
+/**
+ * The ODIENS "Commissione di prenotazione e acquisto apparecchi acustici" (Miko, December 2026): the shop's contract
+ * with the patient. The offer on the form: each hearing aid €1,500 (N. 01 €1,500, N. 02 €3,000), VAT 4%, in-ear
+ * (ENDO) or behind-the-ear (RETRO); the model is chosen later by the audioprotesista from the prescription.
+ */
+export const ODIENS_OFFER = { unitCents: 150_000, vatRate: 4, codes: { endo: 'ODIENS-ENDO', retro: 'ODIENS-RETRO' } } as const;
+
+/** Where the prescription comes from, as ticked on the form. */
+export const PRESCRIPTION_SOURCES = ['televisita', 'cliente'] as const;
+export type PrescriptionSource = (typeof PRESCRIPTION_SOURCES)[number];
+
+/** In-ear or behind-the-ear, from a product's form factor. */
+export function earStyle(formFactor: string | null | undefined): 'endo' | 'retro' | null {
+  if (!formFactor) return null;
+  return formFactor === 'cic' || formFactor === 'endo' ? 'endo' : 'retro';
+}
+
+/**
+ * The patient's signatures on the form, one for each signature line of the paper: clause 7 (personalisation), all
+ * conditions (art. 1341 c.c.), clauses 7 and 10 specifically (art. 1342), data processing, and the finance clause
+ * when a finance company is used.
+ */
+export const CONTRACT_SIGNATURES = ['clause7', 'conditions', 'clauses7and10', 'privacy', 'financing'] as const;
+export type ContractSignature = (typeof CONTRACT_SIGNATURES)[number];
+export function requiredContractSignatures(paymentMethod: string | null | undefined): ContractSignature[] {
+  return CONTRACT_SIGNATURES.filter((k) => k !== 'financing' || FINANCED_METHODS.includes(paymentMethod as PaymentMethod));
+}
 
 export const FINANCING_STATUSES = ['not_requested', 'pending', 'approved', 'rejected'] as const;
 export const PAYMENT_STATUSES = ['unpaid', 'deposit', 'paid'] as const;

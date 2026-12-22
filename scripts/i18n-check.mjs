@@ -242,6 +242,12 @@ const DYNAMIC = {
   // The simple acquisitions view (shared/src/buying.ts).
   'buy.step': [...ENUMS.BUY_STEPS, 'outside'],
   'buy.stepHint': ['registration', 'evaluation', 'mandate', 'financial', 'agreement'],
+  // The ODIENS contract (web/src/pages/centre/ReservationPages.tsx ContractStep and SignatureBook).
+  'res.contract.sig': ['clause7', 'conditions', 'clauses7and10', 'privacy', 'financing'],
+  'res.contract.sigHint': ['clause7', 'conditions', 'clauses7and10', 'privacy', 'financing'],
+  'res.contract.prescriptionValue': ['televisita', 'cliente'],
+  'res.check.contract': ['prescription', 'insurance', 'signature'],
+  'res.odiens': ['endo', 'retro', 'right', 'left'],
   // Patient identity and signed form (web/src/components/care/identity.tsx).
   'identity.sexValue': ['M', 'F'],
   'identity.signedBy': ['screen', 'paper'],

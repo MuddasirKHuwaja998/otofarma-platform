@@ -1,3 +1,4 @@
+import type { ContractSignature } from '@oto/shared';
 import {
   AlertTriangle,
   Ban,
@@ -19,6 +20,7 @@ import {
   Truck,
   XCircle,
   type LucideIcon,
+  FileSignature,
 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -91,7 +93,7 @@ export interface ReservationEvent {
 }
 
 export interface Check {
-  code: 'patient' | 'patient_invalid' | 'lines_none' | 'payment' | 'payment_invalid' | 'doc' | 'doc_rejected';
+  code: 'patient' | 'patient_invalid' | 'lines_none' | 'payment' | 'payment_invalid' | 'contract' | 'doc' | 'doc_rejected';
   field?: string;
 }
 
@@ -145,6 +147,18 @@ export interface Reservation {
   };
   requirements: string | null;
   notes: string | null;
+  /** The ODIENS form's own boxes and the patient's signatures. */
+  contract: {
+    prescriptionSource: 'televisita' | 'cliente' | null;
+    insurance: boolean | null;
+    aslPractice: boolean;
+    asl: string | null;
+    audioprosthetist: string | null;
+    signedAt: string | null;
+    signMethod: 'screen' | 'paper' | null;
+    requiredSignatures: ContractSignature[];
+    pdfUrl: string;
+  };
   requestMessage: string | null;
   shipping: { carrier: string | null; tracking: string | null; expectedDeliveryOn: string | null; shippedAt: string | null };
   delivery: {
@@ -372,6 +386,37 @@ export function Totals({ r, compact }: { r: Pick<Reservation, 'subtotalCents' | 
         </>
       )}
     </dl>
+  );
+}
+
+/** The ODIENS contract at a glance: the form's boxes, whether the customer signed, and the PDF. */
+export function ContractSummary({ r }: { r: Pick<Reservation, 'contract' | 'documents'> }) {
+  const { t } = useTranslation();
+  const c = r.contract;
+  const signed = c.signMethod === 'screen' && !!c.signedAt;
+  const paper = r.documents.some((d) => d.kind === 'contract');
+  const rows: [string, ReactNode][] = [
+    [t('res.contract.prescription'), c.prescriptionSource ? t(`res.contract.prescriptionValue.${c.prescriptionSource}`) : '—'],
+    [t('res.contract.insurance'), c.insurance === null ? '—' : t(c.insurance ? 'res.contract.insuranceYes' : 'res.contract.insuranceNo')],
+  ];
+  if (c.aslPractice || c.asl) rows.push([t('res.contract.asl'), [c.aslPractice ? t('res.contract.aslPractice') : null, c.asl].filter(Boolean).join(' · ')]);
+  if (c.audioprosthetist) rows.push([t('res.contract.audioprosthetist'), c.audioprosthetist]);
+  rows.push([t('res.contract.signTitle'), signed ? t('res.contract.signedBody', { date: dateTime(c.signedAt!) }) : paper ? t('res.contract.paperDone') : '—']);
+  return (
+    <div className="grid gap-3">
+      <dl className="grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-[auto_minmax(0,1fr)]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted">{k}</dt>
+            <dd className="font-medium">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <a href={c.pdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 justify-self-start text-[13px] font-medium text-accent-text hover:underline">
+        <FileSignature className="size-4" />
+        {signed ? t('res.contract.downloadSigned') : t('res.contract.preview')}
+      </a>
+    </div>
   );
 }
 

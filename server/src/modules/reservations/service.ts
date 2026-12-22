@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   DEFAULT_REQUIRED_DOCS,
   DELIVERY_DOC,
@@ -8,11 +9,12 @@ import {
   grossCents,
   isDeliveryDelayed,
   isValidCodiceFiscale,
+  requiredContractSignatures,
   type ReservationDoc,
   type ReservationStatus,
 } from '@oto/shared';
 import type { Tx } from '../../db/client.js';
-import { appSettings, items, locations, patients, reservationDocuments, reservationEvents, reservationLines, reservations, screenings } from '../../db/schema.js';
+import { appSettings, items, locations, patients, reservationDocuments, reservationEvents, reservationLines, reservationSignatures, reservations, screenings } from '../../db/schema.js';
 import { canOnLocation, type Actor } from '../../lib/access.js';
 import { badRequest } from '../../lib/errors.js';
 import { todayIn } from '../../lib/platform.js';
@@ -91,12 +93,51 @@ export function reservationChecks(r: Reservation, p: PatientRow, lines: Line[], 
     if (!r.installmentCents) out.push({ code: 'payment', field: 'installmentCents' });
   }
   if (r.depositReceivedCents > r.totalCents) out.push({ code: 'payment_invalid', field: 'deposit' });
+  // The ODIENS form: where the prescription comes from, and insurance yes or no, are ticked on every contract.
+  if (!r.prescriptionSource) out.push({ code: 'contract', field: 'prescription' });
+  if (r.insurance === null || r.insurance === undefined) out.push({ code: 'contract', field: 'insurance' });
   const contractDocs = docs.filter((d) => d.kind !== DELIVERY_DOC);
+  // Signed on the screen, the generated contract carries the signatures and the privacy consent: nothing to upload.
+  const eSigned = r.contractSignMethod === 'screen' && !!r.contractSignedAt;
+  const paperContract = contractDocs.some((d) => d.kind === 'contract' && d.reviewStatus !== 'rejected');
+  if (!eSigned && !paperContract && required.includes('contract')) out.push({ code: 'contract', field: 'signature' });
   for (const kind of required) {
+    if (kind === 'contract' && !eSigned && !paperContract) continue; // asked for once, as the signature above
+    if (eSigned && (kind === 'contract' || kind === 'consent')) continue;
     if (!contractDocs.some((d) => d.kind === kind && d.reviewStatus !== 'rejected')) out.push({ code: 'doc', field: kind });
   }
   for (const d of contractDocs) if (d.reviewStatus === 'rejected') out.push({ code: 'doc_rejected', field: d.kind });
   return out;
+}
+
+/** Fingerprint of the contract the patient signs: products, prices, payment, the form's choices and the patient. */
+export function contractHash(r: Reservation, lines: Line[], p: PatientRow | null | undefined): string {
+  const v = JSON.stringify({
+    lines: [...lines].sort((a, b) => a.sort - b.sort).map((l) => [l.code, l.kind, l.side, l.quantity, l.unitCents]),
+    totals: [r.subtotalCents, r.discountCents, r.totalCents],
+    pay: [r.paymentMethod, r.paymentOther, r.financingProvider, r.installmentsCount, r.installmentCents, r.initialDepositCents, r.depositReceivedCents],
+    form: [r.prescriptionSource, r.insurance, r.aslPractice, r.asl, r.audioprosthetist],
+    patient: p ? [p.lastName, p.firstName, p.taxCode, p.birthDate, p.birthPlace, p.addressLine, p.streetNumber, p.town, p.province, p.postcode, p.phone, p.email] : null,
+  });
+  return createHash('sha256').update(v).digest('hex');
+}
+
+/** After a change, a contract signed on the screen whose content differs is no longer signed (the patient signs again). */
+export async function refreshContractSignature(tx: Tx, id: string): Promise<boolean> {
+  const [r] = await tx.select().from(reservations).where(eq(reservations.id, id));
+  if (!r || r.contractSignMethod !== 'screen' || !r.contractSignedAt) return false;
+  const [lines, [p]] = await Promise.all([tx.select().from(reservationLines).where(eq(reservationLines.reservationId, id)), tx.select().from(patients).where(eq(patients.id, r.patientId))]);
+  if (contractHash(r, lines, p) === r.contractHash) return false;
+  await tx.update(reservations).set({ contractSignedAt: null, contractSignMethod: null }).where(eq(reservations.id, id));
+  return true;
+}
+
+/** The signatures of the contract as it stands (latest of each line, for the current content). */
+export async function currentContractSignatures(tx: Tx, r: Reservation) {
+  if (r.contractSignMethod !== 'screen' || !r.contractSignedAt || !r.contractHash) return [];
+  const rows = await tx.select().from(reservationSignatures).where(and(eq(reservationSignatures.reservationId, r.id), eq(reservationSignatures.contractHash, r.contractHash))).orderBy(desc(reservationSignatures.signedAt));
+  const seen = new Set<string>();
+  return rows.filter((x) => (seen.has(x.kind) ? false : (seen.add(x.kind), true)));
 }
 
 export function patientSnapshot(p: PatientRow) {
@@ -256,6 +297,17 @@ export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts
     },
     requirements: r.requirements,
     notes: r.notes,
+    contract: {
+      prescriptionSource: r.prescriptionSource,
+      insurance: r.insurance,
+      aslPractice: r.aslPractice,
+      asl: r.asl,
+      audioprosthetist: r.audioprosthetist,
+      signedAt: r.contractSignedAt,
+      signMethod: r.contractSignMethod,
+      requiredSignatures: requiredContractSignatures(r.paymentMethod),
+      pdfUrl: opts.hq ? `/api/hq/reservations/${r.id}/contract.pdf` : `/api/centre/reservations/${r.id}/contract.pdf`,
+    },
     requestMessage: r.requestMessage,
     shipping: { carrier: r.shippingCarrier, tracking: r.shippingTracking, expectedDeliveryOn: r.expectedDeliveryOn, shippedAt: r.shippedAt },
     delivery: {

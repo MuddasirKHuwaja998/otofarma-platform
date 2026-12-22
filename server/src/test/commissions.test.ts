@@ -29,7 +29,7 @@ describe('commissions', () => {
     const p = (await c.post('/api/centre/patients', { ...patientBody(first, last, `+39 333 ${String(Math.floor(Math.random() * 9_000_000) + 1_000_000)}`, 70) })).body.patient;
     await c.patch(`/api/centre/patients/${p.id}`, { lockVersion: p.lockVersion, addressLine: 'Via Toledo', streetNumber: '12', town: 'Napoli', province: 'NA', postcode: '80134' });
     let r = (await c.post('/api/centre/reservations', { patientId: p.id })).body.reservation;
-    r = (await c.patch(`/api/centre/reservations/${r.id}`, { lockVersion: r.lockVersion, lines, payment: { method: 'cash' } })).body.reservation;
+    r = (await c.patch(`/api/centre/reservations/${r.id}`, { lockVersion: r.lockVersion, lines, payment: { method: 'cash' }, contract: { prescriptionSource: 'televisita', insurance: false } })).body.reservation;
     const path = `/api/centre/reservations/${r.id}/documents`;
     await c.upload(path, { name: 'c.pdf', content: PDF }, { kind: 'contract' });
     await c.upload(path, { name: 'consent.pdf', content: PDF }, { kind: 'consent' });

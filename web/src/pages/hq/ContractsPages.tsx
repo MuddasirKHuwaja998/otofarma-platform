@@ -38,6 +38,7 @@ import {
   EventTimeline,
   LinesList,
   PaymentSummary,
+  ContractSummary,
   ReceiptDocs,
   receiptUrl,
   ReservationLineItem,
@@ -629,6 +630,9 @@ function PaymentCard({ r, onSave, saving }: { r: Reservation; onSave: (b: Record
         ) : (
           <PaymentSummary r={r} />
         )}
+        <div className="mt-4 border-t border-line pt-4">
+          <ContractSummary r={r} />
+        </div>
       </div>
     </section>
   );

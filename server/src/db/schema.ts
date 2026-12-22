@@ -985,6 +985,24 @@ export const calibrationProfiles = pgTable('calibration_profiles', {
  * Every signature of a patient's form, kept for the record: a signature drawn on the screen (its strokes), or the
  * paper form signed by hand and uploaded. A new one is needed when the patient's identity details change.
  */
+/** Each signature line of the ODIENS contract signed on the screen, kept for the record (also after a change). */
+export const reservationSignatures = pgTable(
+  'reservation_signatures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    strokes: jsonb('strokes').$type<{ width: number; height: number; strokes: [number, number][][] }>().notNull(),
+    /** Fingerprint of the contract as signed: products, prices, payment, insurance, patient. */
+    contractHash: text('contract_hash').notNull(),
+    signedBy: uuid('signed_by').references(() => users.id),
+    signedAt: ts('signed_at').notNull().defaultNow(),
+  },
+  (t) => [index('reservation_signatures_idx').on(t.reservationId, t.signedAt)],
+);
+
 export const patientSignatures = pgTable(
   'patient_signatures',
   {
@@ -1151,6 +1169,16 @@ export const reservations = pgTable(
     paymentNotes: text('payment_notes'),
     requirements: text('requirements'),
     notes: text('notes'),
+    // The ODIENS form (Miko, December 2026): prescription, insurance, ASL, audioprotesista, and the signed contract.
+    prescriptionSource: text('prescription_source'),
+    insurance: boolean('insurance'),
+    aslPractice: boolean('asl_practice').notNull().default(false),
+    asl: text('asl'),
+    audioprosthetist: text('audioprosthetist'),
+    /** Signed on the screen (all signature lines) or uploaded signed on paper; cleared when the contract changes. */
+    contractSignedAt: ts('contract_signed_at'),
+    contractSignMethod: text('contract_sign_method').$type<'screen' | 'paper'>(),
+    contractHash: text('contract_hash'),
     /** What head office asked the facility to fix, while the status is docs_required. */
     requestMessage: text('request_message'),
     shippingCarrier: text('shipping_carrier'),

@@ -167,6 +167,9 @@ export async function seedReservationDemo(tx: Tx, c: ReservationSeedContext) {
         patientId: p.id,
         screeningId,
         status: v.status,
+        // The ODIENS form's boxes (demo: prescription from a televisit, insurance on every other contract).
+        prescriptionSource: 'televisita',
+        insurance: p.code.charCodeAt(p.code.length - 1) % 2 === 0,
         patientSnapshot: number
           ? { code: p.code, firstName: p.firstName, lastName: p.lastName, birthDate: p.birthDate, birthPlace: p.birthPlace, taxCode: p.taxCode, addressLine: p.addressLine, streetNumber: p.streetNumber, town: p.town, province: p.province, postcode: p.postcode, phone: p.phone, email: p.email }
           : null,
