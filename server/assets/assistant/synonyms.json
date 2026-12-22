@@ -28,7 +28,9 @@
   "test per l udito",
   "esame per l udito",
   "test per udito",
-  "udito"
+  "udito",
+  "hearing check",
+  "ear test"
  ],
  "vistatest": [
   "vista test",
@@ -54,7 +56,10 @@
   "lista test",
   "occhi",
   "test per la vista",
-  "esame per la vista"
+  "esame per la vista",
+  "eye exam",
+  "sight test",
+  "eye check"
  ],
  "teleaudiologia": [
   "teleaudiologia",
@@ -105,7 +110,6 @@
   "modulo odiens",
   "prenotazione",
   "prenotazioni",
-  "prenotare",
   "reservation",
   "reservations",
   "ordine apparecchio",
@@ -364,7 +368,13 @@
   "viene a costare",
   "vengono a costare",
   "spendere",
-  "spesa"
+  "spesa",
+  "how much",
+  "how much is",
+  "how much does",
+  "costs",
+  "pricing",
+  "fee"
  ],
  "pagamento": [
   "pagamento",
@@ -1189,5 +1199,21 @@
   "non ricordo",
   "non mi ricordo",
   "forgot"
+ ],
+ "appuntamento": [
+  "appuntamento",
+  "appuntamenti",
+  "agenda",
+  "calendario",
+  "prenotare un appuntamento",
+  "prenotare un test",
+  "prenotazione online",
+  "prenotazioni dei pazienti",
+  "fissare un appuntamento",
+  "fissare",
+  "booking",
+  "appointment",
+  "appointments",
+  "calendar"
  ]
 }

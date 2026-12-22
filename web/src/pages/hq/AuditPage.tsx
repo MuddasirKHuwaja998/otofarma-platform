@@ -21,10 +21,23 @@ interface AuditRow {
   ip: string | null;
 }
 
-const TYPES = ['deal', 'offer_version', 'diligence_item', 'document', 'party', 'deal_site', 'user', 'assignment', 'invitation', 'approval_rule', 'checklist_template', 'doc_template', 'region', 'brand', 'audit'];
+const TYPES = ['user', 'patient', 'reservation', 'screening', 'vision_screening', 'tele_consult', 'appointment', 'telemed_charge', 'location', 'supply_request', 'commission', 'deal', 'offer_version', 'diligence_item', 'document', 'party', 'deal_site', 'assignment', 'invitation', 'approval_rule', 'checklist_template', 'doc_template', 'region', 'brand', 'audit'];
+
+/** "patient.record_viewed" → "Paziente · scheda aperta"; an unknown code reads as words ("item.starter added"). */
+function useActionLabel() {
+  const { t, i18n } = useTranslation();
+  return (code: string) => {
+    const [area = '', ...rest] = code.split('.');
+    const verb = rest.join('_');
+    const a = i18n.exists(`auditArea.${area}`) ? t(`auditArea.${area}`) : area.replace(/_/g, ' ');
+    const v = i18n.exists(`auditVerb.${verb}`) ? t(`auditVerb.${verb}`) : verb.replace(/_/g, ' ');
+    return v ? `${a} · ${v}` : a;
+  };
+}
 
 export function AuditPage() {
   const { t } = useTranslation();
+  const label = useActionLabel();
   const [entityType, setEntityType] = useState('');
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['audit', entityType],
@@ -40,7 +53,7 @@ export function AuditPage() {
         <Filter className="size-4 text-subtle" />
         <Select value={entityType} onChange={(e) => setEntityType(e.target.value)} className="w-auto min-w-[200px]" aria-label={t('audit.type')}>
           <option value="">{t('audit.allTypes')}</option>
-          {TYPES.map((x) => <option key={x} value={x}>{t(`entity.${x}`)}</option>)}
+          {TYPES.map((x) => <option key={x} value={x}>{t(`entity.${x}`, { defaultValue: x.replace(/_/g, ' ') })}</option>)}
         </Select>
       </div>
       {isLoading ? (
@@ -50,7 +63,7 @@ export function AuditPage() {
       ) : (
         <div className="card overflow-hidden">
           <div className="scroll-thin overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="w-full min-w-[900px] text-sm">
               <thead className="border-b border-line bg-surface-2/60 text-left text-xs text-subtle">
                 <tr>
                   <th className="px-4 py-3 font-semibold">{t('audit.when')}</th>
@@ -72,9 +85,12 @@ export function AuditPage() {
                       )}
                       {r.ip && <span className="mt-0.5 block font-mono text-[11px] text-subtle">{r.ip}</span>}
                     </td>
-                    <td className="px-4 py-[var(--row-y)]"><Badge tone={r.action.includes('failed') || r.action.includes('revoked') ? 'danger' : r.action.includes('approved') ? 'success' : 'neutral'}>{r.action}</Badge></td>
-                    <td className="px-4 py-[var(--row-y)] text-muted">{t(`entity.${r.entityType}`, { defaultValue: r.entityType.replace(/_/g, ' ') })}{r.summary ? ` · ${r.summary}` : ''}</td>
-                    <td className="max-w-[320px] px-4 py-[var(--row-y)]">
+                    <td className="px-4 py-[var(--row-y)]">
+                      <Badge tone={r.action.includes('failed') || r.action.includes('revoked') ? 'danger' : r.action.includes('approved') ? 'success' : 'neutral'}>{label(r.action)}</Badge>
+                      <span className="mt-1 block font-mono text-[10.5px] text-subtle" translate="no">{r.action}</span>
+                    </td>
+                    <td className="min-w-[280px] px-4 py-[var(--row-y)] text-muted">{t(`entity.${r.entityType}`, { defaultValue: r.entityType.replace(/_/g, ' ') })}{r.summary ? ` · ${r.summary}` : ''}</td>
+                    <td className="w-[220px] max-w-[260px] px-4 py-[var(--row-y)]">
                       {r.data && <code className="block truncate rounded bg-surface-2 px-2 py-1 text-[11.5px] text-muted" title={JSON.stringify(r.data)}>{JSON.stringify(r.data)}</code>}
                     </td>
                   </tr>

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { CENTRE_ROLES, DEAL_MODELS, DOC_CLASSES, MILESTONES, OFFER_KINDS, REVIEWER_FOCUS, ROLES, SCOPE_KINDS, roleHas, type Role } from '@oto/shared';
+import { CENTRE_ROLES, DEAL_MODELS, DOC_CLASSES, MILESTONES, OFFER_KINDS, REVIEWER_FOCUS, ROLES, SCOPE_KINDS, roleHas, type Role, tidyName } from '@oto/shared';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import {
   approvalRules,
@@ -22,6 +22,9 @@ import { badRequest, notFound } from '../../lib/errors.js';
 import { audit, newToken, sha256 } from '../../lib/platform.js';
 import { avatarUrls } from '../people/avatars.js';
 import { holdsOwner, retireRolesIncludedInOwner } from './owner.js';
+
+/** A staff member's name, tidied as it is saved ("muddsir_khuwaja" → "Muddsir Khuwaja", "ANNA FERRARO" → "Anna Ferraro"). */
+const PersonName = z.string().trim().min(2).max(120).transform((v) => tidyName(v) || v);
 
 const uuid = z.string().uuid();
 
@@ -93,7 +96,7 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
     '/api/admin/users',
     {
       schema: {
-        body: withAccess(z.object({ name: z.string().trim().min(2).max(120), email: z.string().trim().email().max(200), password: PASSWORD_RULE })),
+        body: withAccess(z.object({ name: PersonName, email: z.string().trim().email().max(200), password: PASSWORD_RULE })),
       },
     },
     async (req) => {
@@ -150,7 +153,7 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
     {
       schema: {
         params: z.object({ id: uuid }),
-        body: z.object({ name: z.string().trim().min(2).max(120).optional(), status: z.enum(['active', 'disabled']).optional() }),
+        body: z.object({ name: PersonName.optional(), status: z.enum(['active', 'disabled']).optional() }),
       },
     },
     async (req) => {
@@ -268,7 +271,7 @@ export function registerAdminRoutes(app: App, ctx: AppContext) {
     '/api/admin/invitations',
     {
       schema: {
-        body: withAccess(z.object({ email: z.string().trim().email().max(200), name: z.string().trim().min(2).max(120) })),
+        body: withAccess(z.object({ email: z.string().trim().email().max(200), name: PersonName })),
       },
     },
     async (req) => {

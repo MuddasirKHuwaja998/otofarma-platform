@@ -1,0 +1,350 @@
+[
+ {
+  "id": "agenda.overview",
+  "area": "agenda",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "L’Agenda del negozio",
+  "q": [
+   "agenda",
+   "dove vedo gli appuntamenti",
+   "calendario del negozio",
+   "appuntamenti di oggi",
+   "chi viene oggi",
+   "chi arriva domani",
+   "lista appuntamenti",
+   "calendar",
+   "agenda appuntamenti",
+   "prenotazioni dei pazienti per i test"
+  ],
+  "a": "In **Agenda** (nel menu, sotto Dashboard) vedi gli appuntamenti del negozio giorno per giorno: quelli prenotati da voi e quelli fatti dai pazienti con il **link del negozio** (con l’etichetta **Dal link**). In alto scegli il giorno della settimana; per ogni appuntamento hai **È arrivato**, **Sposta**, **Annulla**.",
+  "go": {
+   "to": "/centre/agenda",
+   "label": "Apri l’Agenda"
+  },
+  "rel": [
+   "agenda.new",
+   "agenda.link",
+   "agenda.arrived"
+  ]
+ },
+ {
+  "id": "agenda.new",
+  "area": "agenda",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Prenotare un appuntamento",
+  "q": [
+   "come prenoto un appuntamento",
+   "nuovo appuntamento",
+   "fissare un appuntamento per un paziente",
+   "prenotare un test per domani",
+   "il cliente chiama per prenotare",
+   "segnare un appuntamento",
+   "book an appointment",
+   "prenotare il test dell'udito a un cliente",
+   "mettere un appuntamento in agenda"
+  ],
+  "a": "**Agenda → Nuovo appuntamento**: scegli il **servizio** (test dell’udito o della vista € 20, test + consulto € 49, consulto dopo un test + € 29, apparecchi: prova o consegna), il **giorno**, uno degli **orari liberi**, poi nome, cognome e telefono (o **Scegli un paziente registrato**) → **Prenota**.",
+  "go": {
+   "to": "/centre/agenda",
+   "label": "Apri l’Agenda"
+  },
+  "rel": [
+   "agenda.overview",
+   "agenda.hours",
+   "telemed.prices"
+  ]
+ },
+ {
+  "id": "agenda.link",
+  "area": "agenda",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Il link per far prenotare i pazienti",
+  "q": [
+   "link per i pazienti",
+   "come fanno i pazienti a prenotare da soli",
+   "prenotazione online",
+   "link di prenotazione",
+   "qr code per prenotare",
+   "prenotare dal tablet",
+   "mettere il tablet in negozio per le prenotazioni",
+   "il paziente può prenotare da casa",
+   "booking link",
+   "pagina di prenotazione"
+  ],
+  "a": "In **Agenda → Link per i pazienti** trovi il link del negozio: **Copia** e mandalo (WhatsApp, social, sito), stampa il **codice QR** per la vetrina, oppure **Apri sul tablet del negozio**: il paziente sceglie servizio, giorno e orario, scrive nome e telefono e prenota. Sul tablet la pagina torna pronta da sola per la persona dopo. Le prenotazioni compaiono in Agenda con **Dal link**.",
+  "go": {
+   "to": "/centre/agenda",
+   "label": "Apri l’Agenda"
+  },
+  "rel": [
+   "agenda.hours",
+   "agenda.overview"
+  ]
+ },
+ {
+  "id": "agenda.hours",
+  "area": "agenda",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Orari del negozio per gli appuntamenti",
+  "q": [
+   "come cambio gli orari",
+   "orari di apertura per le prenotazioni",
+   "il sabato siamo chiusi",
+   "durata degli appuntamenti",
+   "ogni quanti minuti un appuntamento",
+   "due operatori contemporaneamente",
+   "spegnere il link di prenotazione",
+   "opening hours",
+   "pausa pranzo nelle prenotazioni",
+   "orario di chiusura",
+   "cambiare orario di chiusura",
+   "chiudiamo prima il sabato",
+   "giorno di chiusura",
+   "siamo chiusi il lunedì",
+   "orari del negozio",
+   "ferie del negozio",
+   "chiusura per ferie",
+   "giorni festivi",
+   "siamo aperti a natale",
+   "apriamo di turno",
+   "prenotazioni a pasquetta",
+   "il negozio è chiuso per festa"
+  ],
+  "a": "**Agenda → Orari**: per ogni giorno metti mattina e pomeriggio (o **Chiuso**), scegli **Un appuntamento ogni** 15–60 minuti e **Pazienti alla volta** (2 se avete due operatori). Nei **giorni festivi nazionali** (Natale, Pasquetta, 1 maggio…) il negozio è chiuso alle prenotazioni: se aprite di turno, togli la spunta **Chiuso nei giorni festivi nazionali**. Lì puoi anche spegnere il link per i pazienti. Ogni negozio decide i suoi orari.",
+  "go": {
+   "to": "/centre/agenda",
+   "label": "Apri l’Agenda"
+  },
+  "rel": [
+   "agenda.link"
+  ]
+ },
+ {
+  "id": "agenda.arrived",
+  "area": "agenda",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Il paziente è arrivato",
+  "q": [
+   "il paziente è arrivato cosa faccio",
+   "è arrivato il cliente con appuntamento",
+   "collegare il paziente all'appuntamento",
+   "appuntamento dal link senza scheda",
+   "iniziare il test dall'appuntamento",
+   "patient arrived"
+  ],
+  "a": "In **Agenda** premi **È arrivato**. Se ha prenotato dal link e non ha ancora la scheda, premi **Collega il paziente**: cercalo o registralo (dati, consensi, firma). Poi **Apri il paziente** e fai il test: il prezzo si collega da solo all’appuntamento (€ 49 se aveva prenotato test + consulto).",
+  "go": {
+   "to": "/centre/agenda",
+   "label": "Apri l’Agenda"
+  },
+  "rel": [
+   "patients.register",
+   "telemed.pay"
+  ]
+ },
+ {
+  "id": "agenda.move",
+  "area": "agenda",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Spostare o annullare un appuntamento",
+  "q": [
+   "spostare un appuntamento",
+   "cambiare orario dell'appuntamento",
+   "annullare un appuntamento",
+   "il paziente ha disdetto",
+   "il paziente non è venuto",
+   "disdetta",
+   "reschedule",
+   "cancel appointment",
+   "il paziente non si è presentato",
+   "non si è presentato all'appuntamento",
+   "segnare assente",
+   "ho prenotato la persona sbagliata",
+   "ho sbagliato appuntamento",
+   "cancellare una prenotazione",
+   "disdire un appuntamento"
+  ],
+  "a": "In **Agenda**, sull’appuntamento: **Sposta** (scegli un altro giorno e un orario libero), **Annulla** (l’orario torna libero) oppure **Non si è presentato**.",
+  "go": {
+   "to": "/centre/agenda",
+   "label": "Apri l’Agenda"
+  },
+  "rel": [
+   "agenda.overview"
+  ]
+ },
+ {
+  "id": "telemed.pay",
+  "area": "charges",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Incassare il prezzo del test",
+  "q": [
+   "come segno che ha pagato",
+   "incassare il test",
+   "il paziente ha pagato",
+   "pagamento del test in contanti",
+   "pagato con carta",
+   "dove segno l'incasso",
+   "prezzi e incassi",
+   "cosa c'è da incassare",
+   "annullare un incasso",
+   "mark as paid"
+  ],
+  "a": "Sotto il risultato del test (o in **Telemedicina → Prezzi e incassi**) premi **Incassato in contanti**, **Incassato con carta** o **Altro**. Se hai sbagliato, **Annulla l’incasso**. In **Prezzi e incassi** vedi cosa c’è da incassare, l’incassato di oggi e del mese.",
+  "go": {
+   "to": "/centre/incassi",
+   "label": "Apri Prezzi e incassi"
+  },
+  "rel": [
+   "telemed.prices",
+   "telemed.consult_addon"
+  ]
+ },
+ {
+  "id": "telemed.consult_addon",
+  "area": "charges",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Consulto con il medico dopo il test",
+  "q": [
+   "il paziente vuole parlare con il medico dopo il test",
+   "aggiungere il consulto",
+   "consulto con il medico 29 euro",
+   "test più consulto 49",
+   "era test e consulto insieme",
+   "prezzo del consulto",
+   "parlare con un dottore dal vivo",
+   "doctor consultation price"
+  ],
+  "a": "Sotto il risultato del test: **Aggiungi consulto con il medico · + € 29**, poi **Prenota il consulto** (in Teleaudiologia). Se il paziente aveva prenotato **test + consulto insieme**, il prezzo è **€ 49** in tutto (succede da solo se l’appuntamento era così, oppure premi “Era test + consulto prenotato insieme?”). Prezzi IVA inclusa.",
+  "rel": [
+   "telemed.prices",
+   "tele.request"
+  ]
+ },
+ {
+  "id": "hq.telemed_takings",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Incassi della telemedicina per negozio",
+  "q": [
+   "incassi della telemedicina",
+   "quanto hanno incassato i negozi con i test",
+   "quanti test hanno fatto i negozi",
+   "report telemedicina",
+   "totale test del mese",
+   "telemedicine takings"
+  ],
+  "a": "In **Ufficio finanza → Telemedicina: incassi** vedi, mese per mese e negozio per negozio: test (€ 20), test + consulto (€ 49), consulti aggiunti (+ € 29), totale, incassato e da incassare.",
+  "go": {
+   "to": "/hq/telemedicina",
+   "label": "Apri Telemedicina: incassi"
+  },
+  "rel": [
+   "hq.commissions"
+  ]
+ },
+ {
+  "id": "agenda.print",
+  "area": "agenda",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Stampare la giornata",
+  "q": [
+   "stampare agenda",
+   "stampare gli appuntamenti di oggi",
+   "lista degli appuntamenti su carta",
+   "stampa la giornata",
+   "print the calendar"
+  ],
+  "a": "In **Agenda** scegli il giorno e premi **Stampa la giornata** (dal computer o dal tablet): esce la lista degli appuntamenti con orari, servizi e telefoni, senza pulsanti né menu.",
+  "go": {
+   "to": "/centre/agenda",
+   "label": "Apri l’Agenda"
+  },
+  "rel": [
+   "agenda.overview"
+  ]
+ },
+ {
+  "id": "agenda.notify",
+  "area": "agenda",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Avviso di una prenotazione online",
+  "q": [
+   "come so se un paziente ha prenotato online",
+   "notifica prenotazione",
+   "mi arriva un avviso quando prenotano",
+   "nuova prenotazione dal link",
+   "chi ha prenotato dal sito"
+  ],
+  "a": "Quando un paziente prenota con il **link del negozio**, nella **campanella** in alto arriva **Prenotazione online: nome, giorno e ora**. Toccala: si apre l’**Agenda** su quel giorno, dove l’appuntamento ha l’etichetta **Dal link**. Il paziente, dal suo telefono, può aggiungerlo al suo calendario.",
+  "go": {
+   "to": "/centre/agenda",
+   "label": "Apri l’Agenda"
+  },
+  "rel": [
+   "agenda.link",
+   "agenda.arrived"
+  ]
+ },
+ {
+  "id": "telemed.waive",
+  "area": "charges",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Non far pagare un test",
+  "q": [
+   "test gratis",
+   "non far pagare",
+   "test in omaggio",
+   "test di prova non pagare",
+   "annullare il prezzo del test",
+   "ho aggiunto il consulto per errore",
+   "togliere il prezzo",
+   "il paziente non deve pagare"
+  ],
+  "a": "Sotto il risultato del test (o in **Prezzi e incassi**) premi **Non far pagare** e scrivi il motivo (per esempio “test di prova”, “omaggio”, “consulto aggiunto per errore”). Resta nello storico come **Non pagato**, con il motivo. Se ti sei sbagliato premi **Ripristina** e torna da incassare.",
+  "go": {
+   "to": "/centre/incassi",
+   "label": "Apri Prezzi e incassi"
+  },
+  "rel": [
+   "telemed.pay",
+   "telemed.prices"
+  ]
+ }
+]

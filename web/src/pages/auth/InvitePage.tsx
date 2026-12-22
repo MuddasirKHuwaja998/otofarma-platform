@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/misc';
 import { ApiError, get, post } from '@/lib/api';
+import { firstName } from '@/lib/utils';
 import { AuthLayout } from './AuthLayout';
 
 export function InvitePage() {
@@ -49,7 +50,7 @@ export function InvitePage() {
         </>
       ) : (
         <>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">{t('invite.title', { name: data.name.split(' ')[0] })}</h1>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">{t('invite.title', { name: firstName(data.name) })}</h1>
           <p className="mt-1.5 text-sm text-muted">{t('invite.body', { role: t(`role.${data.role}`), email: data.email })}</p>
           <form onSubmit={submit} className="mt-8 grid gap-4">
             <Field label={t('invite.password')} hint={t('invite.passwordHint')}>

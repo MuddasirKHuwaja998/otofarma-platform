@@ -160,6 +160,10 @@ const ApprovalsPage = named(
   "ApprovalsPage",
 );
 const AuditPage = named(() => import("./pages/hq/AuditPage"), "AuditPage");
+const AgendaPage = named(() => import("./pages/centre/AgendaPage"), "AgendaPage");
+const ChargesPage = named(() => import("./pages/centre/ChargesPage"), "ChargesPage");
+const TelemedSummaryPage = named(() => import("./pages/hq/TelemedSummaryPage"), "TelemedSummaryPage");
+const PublicBookingPage = named(() => import("./pages/public/PublicBookingPage"), "PublicBookingPage");
 const AssistantQuestionsPage = named(() => import("./pages/hq/AssistantQuestionsPage"), "AssistantQuestionsPage");
 const DealPage = named(() => import("./pages/hq/DealPage"), "DealPage");
 const DealsPage = named(() => import("./pages/hq/DealsPage"), "DealsPage");
@@ -292,6 +296,15 @@ export function App() {
       <Suspense fallback={<ShellFallback />}>
         <Routes>
           <Route path="/" element={<Landing />} />
+          {/* A shop's booking page for patients (and the shop's tablet): no sign-in. */}
+          <Route
+            path="/prenota/:slug"
+            element={
+              <PublicPage>
+                <PublicBookingPage />
+              </PublicPage>
+            }
+          />
           {/* The public client form: no sign-in, for shop owners. */}
           <Route
             path="/modulo"
@@ -379,6 +392,7 @@ export function App() {
             <Route path="sales" element={<SalesHqPage />} />
             <Route path="deliveries" element={<DeliveriesHqPage />} />
             <Route path="commissions" element={<CommissionsHqPage />} />
+            <Route path="telemedicina" element={<TelemedSummaryPage />} />
             <Route path="commissions/payments" element={<CommissionPaymentsHqPage />} />
             <Route path="commissions/rules" element={<CommissionRulesHqPage />} />
             <Route path="*" element={<NotFound />} />
@@ -400,6 +414,8 @@ export function App() {
             <Route path="tele" element={<TelePage />} />
             <Route path="tele/:id" element={<TelePage />} />
             <Route path="vista" element={<VisionPage />} />
+            <Route path="agenda" element={<AgendaPage />} />
+            <Route path="incassi" element={<ChargesPage />} />
             <Route path="vista/:id" element={<VisionPage />} />
             <Route path="reservations" element={<ReservationsPage />} />
             <Route path="reservations/:id" element={<ReservationsPage />} />

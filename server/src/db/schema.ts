@@ -1449,3 +1449,91 @@ export const assistantMessages = pgTable(
   },
   (t) => [index('assistant_messages_outcome_idx').on(t.outcome, t.createdAt), index('assistant_messages_normalized_idx').on(t.normalized)],
 );
+
+/**
+ * Telemedicine charges (Miko, December 2026): every screening test costs €20; a live consultation with the doctor
+ * afterwards +€29; or both booked together €49. Staff collect at the counter and mark it paid; head office sees the
+ * totals per shop. Amounts in cents.
+ */
+export const telemedCharges = pgTable(
+  'telemed_charges',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id),
+    /** hearing_test, vision_test, hearing_bundle, vision_bundle, consult. */
+    service: text('service').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    screeningId: uuid('screening_id').references(() => screenings.id),
+    visionId: uuid('vision_id').references(() => visionScreenings.id),
+    /** The test charge a consultation was added to. */
+    parentId: uuid('parent_id').references((): AnyPgColumn => telemedCharges.id),
+    appointmentId: uuid('appointment_id').references((): AnyPgColumn => appointments.id),
+    /** due, paid, cancelled. */
+    status: text('status').notNull().default('due'),
+    paidAt: ts('paid_at'),
+    paidMethod: text('paid_method'),
+    paidBy: uuid('paid_by').references(() => users.id),
+    note: text('note'),
+    createdBy: uuid('created_by').references(() => users.id),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('telemed_charges_location_idx').on(t.locationId, t.createdAt),
+    uniqueIndex('telemed_charges_screening_uq').on(t.screeningId),
+    uniqueIndex('telemed_charges_vision_uq').on(t.visionId),
+    uniqueIndex('telemed_charges_parent_uq').on(t.parentId),
+  ],
+);
+
+/** A shop's calendar settings: opening hours, slot length, how many people at once, and its public booking link. */
+export const bookingSettings = pgTable('booking_settings', {
+  locationId: uuid('location_id')
+    .primaryKey()
+    .references(() => locations.id),
+  hours: jsonb('hours').$type<Record<string, [string, string][]>>().notNull(),
+  slotMinutes: integer('slot_minutes').notNull().default(30),
+  capacity: integer('capacity').notNull().default(1),
+  /** The shop's own link: /prenota/<slug>. */
+  publicSlug: text('public_slug').notNull().unique(),
+  linkEnabled: boolean('link_enabled').notNull().default(true),
+  /** Closed on Italian national holidays (Christmas, Easter Monday, 1 May…) unless the shop opens then by rota. */
+  closedOnHolidays: boolean('closed_on_holidays').notNull().default(true),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** An appointment in a shop's calendar, booked by staff or by the patient through the shop's link. */
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    service: text('service').notNull(),
+    startsAt: ts('starts_at').notNull(),
+    endsAt: ts('ends_at').notNull(),
+    /** booked, arrived, done, no_show, cancelled. */
+    status: text('status').notNull().default('booked'),
+    patientId: uuid('patient_id').references(() => patients.id),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull(),
+    phone: text('phone').notNull(),
+    email: text('email'),
+    note: text('note'),
+    /** staff or link. */
+    source: text('source').notNull(),
+    consentAt: ts('consent_at'),
+    cancelReason: text('cancel_reason'),
+    createdBy: uuid('created_by').references(() => users.id),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('appointments_location_start_idx').on(t.locationId, t.startsAt), index('appointments_patient_idx').on(t.patientId)],
+);

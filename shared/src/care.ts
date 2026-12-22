@@ -115,11 +115,20 @@ export const FINANCING_STATUSES = ['not_requested', 'pending', 'approved', 'reje
 export const PAYMENT_STATUSES = ['unpaid', 'deposit', 'paid'] as const;
 
 /** Document upload fields, each independent; the multi-page ones accept several files. */
-export const RESERVATION_DOCS = ['contract', 'id_front', 'id_back', 'tax_front', 'tax_back', 'ear_right', 'ear_left', 'consent', 'other'] as const;
+export const RESERVATION_DOCS = ['contract', 'id_front', 'id_back', 'tax_front', 'tax_back', 'prescription', 'ear_right', 'ear_left', 'consent', 'other'] as const;
 export type ReservationDoc = (typeof RESERVATION_DOCS)[number];
-export const MULTI_PAGE_DOCS: readonly ReservationDoc[] = ['contract', 'consent', 'other'];
+export const MULTI_PAGE_DOCS: readonly ReservationDoc[] = ['contract', 'prescription', 'consent', 'other'];
 /** Required unless head office changes the list under Settings. */
 export const DEFAULT_REQUIRED_DOCS: ReservationDoc[] = ['contract', 'id_front', 'id_back', 'tax_front', 'tax_back', 'consent'];
+/**
+ * Documents whose need depends on the contract, not on the Settings list: the medical prescription is required
+ * whenever the form says the customer brought one ("Fornita dal cliente", Miko, December 2026).
+ */
+export const CONDITIONAL_DOCS: readonly ReservationDoc[] = ['prescription'];
+export function docsRequiredFor(required: readonly ReservationDoc[], prescriptionSource: string | null | undefined): ReservationDoc[] {
+  const base = required.filter((d) => !CONDITIONAL_DOCS.includes(d));
+  return prescriptionSource === 'cliente' ? RESERVATION_DOCS.filter((d) => base.includes(d) || d === 'prescription') : base;
+}
 
 export const DOC_REVIEW_STATUSES = ['pending', 'accepted', 'rejected'] as const;
 

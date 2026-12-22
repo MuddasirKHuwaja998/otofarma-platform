@@ -25,6 +25,7 @@ import {
   type VisionResults,
 } from '@oto/shared';
 import { z } from 'zod';
+import { chargeForTest } from '../telemed/charges.js';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
 import { appSettings, locations, patients, visionScreenings } from '../../db/schema.js';
@@ -267,6 +268,7 @@ export function registerVisionRoutes(app: App, ctx: AppContext) {
     const u = await db.transaction(async (tx) => {
       const [x] = await tx.update(visionScreenings).set({ status: 'completed', findings, outcome, completedAt: new Date(), updatedAt: new Date() }).where(eq(visionScreenings.id, row.id)).returning();
       await audit(tx, actor, { action: 'vision.completed', entityType: 'vision_screening', entityId: row.id, summary: `VISTATEST ${row.number} completed at ${active.name}: ${outcome}`, data: { outcome, trial: row.trial, tests: Object.keys(row.results) } });
+      await chargeForTest(tx, actor, { kind: 'vision', testId: row.id, patientId: row.patientId, locationId: row.locationId });
       return x!;
     });
     return { screening: await visionView(db, u, { hq: false }, tz) };

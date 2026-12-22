@@ -380,7 +380,7 @@
  {
   "id": "general.blank",
   "area": "general",
-  "title": "Pagina bianca o bloccata",
+  "title": "Pagina bianca, bloccata o lenta",
   "q": [
    "la pagina è diventata bianca",
    "schermo bianco",
@@ -393,9 +393,19 @@
    "crash",
    "si è piantato tutto",
    "vedo tutto vuoto",
-   "blank screen"
+   "blank screen",
+   "non funziona niente",
+   "non funziona nulla",
+   "è tutto bloccato",
+   "si è bloccato tutto",
+   "non va niente",
+   "non ho internet",
+   "la connessione è lenta",
+   "il sito è lento",
+   "la piattaforma non risponde",
+   "errore di rete"
   ],
-  "a": "Premi **Ricarica la pagina** (o aggiorna il browser). Dopo un aggiornamento della piattaforma la pagina si ricarica da sola una volta: è normale. Quello che avevi salvato non si perde. Se succede ancora, fai uno screenshot e dì alla sede cosa stavi facendo.",
+  "a": "Prima controlla che il dispositivo sia **connesso a internet** (Wi-Fi o dati). Poi premi **Ricarica la pagina** (o aggiorna il browser). Dopo un aggiornamento della piattaforma la pagina si ricarica da sola una volta: è normale. Quello che avevi salvato non si perde. Se il server è lento compare l’avviso “Il server sta rispondendo lentamente”: aspetta qualche secondo. Se succede ancora, fai uno screenshot e dì alla sede cosa stavi facendo.",
   "rel": [
    "general.slow"
   ]

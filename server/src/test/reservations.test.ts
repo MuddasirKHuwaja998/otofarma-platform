@@ -164,8 +164,22 @@ describe('hearing-aid reservations and the contracts office', () => {
     expect(view.documents.filter((d: { kind: string }) => d.kind === 'tax_back')).toHaveLength(1);
     expect(view.documents.find((d: { kind: string }) => d.kind === 'id_back').qualityFlags).toEqual(['blurry']);
     expect(view.checks).toEqual([]);
+    expect(view.requiredDocs).not.toContain('prescription'); // prescription from the televisit: nothing to upload
 
-    const sent = await anna.post(`/api/centre/reservations/${resId}/submit`, { lockVersion: view.lockVersion });
+    // The customer brought a prescription: it must be uploaded before the contract is sent (Miko), every page.
+    const withRx = (await anna.patch(`/api/centre/reservations/${resId}`, { lockVersion: view.lockVersion, contract: { prescriptionSource: 'cliente' } })).body.reservation;
+    expect(withRx.requiredDocs).toContain('prescription');
+    expect(withRx.checks).toEqual([{ code: 'doc', field: 'prescription' }]);
+    const early = await anna.post(`/api/centre/reservations/${resId}/submit`, { lockVersion: withRx.lockVersion });
+    expect(early.status).toBe(422);
+    expect(early.body.error.details).toEqual([{ code: 'doc', field: 'prescription' }]);
+    expect((await anna.upload(path, { name: 'rx-1.jpg', content: JPG }, { kind: 'prescription', width: '1600', height: '2200' })).status).toBe(201);
+    expect((await anna.upload(path, { name: 'rx-2.pdf', content: PDF }, { kind: 'prescription' })).status).toBe(201);
+    const ready = (await anna.get(`/api/centre/reservations/${resId}`)).body.reservation;
+    expect(ready.documents.filter((d: { kind: string }) => d.kind === 'prescription').map((d: { page: number }) => d.page)).toEqual([1, 2]);
+    expect(ready.checks).toEqual([]);
+
+    const sent = await anna.post(`/api/centre/reservations/${resId}/submit`, { lockVersion: ready.lockVersion });
     expect(sent.status, JSON.stringify(sent.body)).toBe(200);
     expect(sent.body.reservation).toMatchObject({ status: 'submitted', number: expect.stringMatching(/^CT-\d{4}-\d{5}$/), can: { edit: false, cancel: true } });
     expect(sent.body.reservation.patientSnapshot).toMatchObject({ taxCode: patientBody('Mario', 'Rossi', '', 71).taxCode, province: 'NA' });
@@ -186,6 +200,16 @@ describe('hearing-aid reservations and the contracts office', () => {
     // Facilities and other head-office staff see nothing of it.
     expect((await bruno.get(`/api/centre/reservations/${resId}`)).status).toBe(404);
     expect((await marco.get(`/api/hq/reservations/${resId}`)).status).toBe(403);
+    // Finance opens the contract behind a commission: read-only, no identity documents, no actions, no file access.
+    const lorenzo = await login(t.app, 'lorenzo');
+    const fin = await lorenzo.get(`/api/hq/reservations/${resId}`);
+    expect(fin.status).toBe(200);
+    expect(fin.body.reservation.documents).toEqual([]);
+    expect(fin.body.reservation.can).toMatchObject({ review: false, hqCancel: false, payment: false, advance: [] });
+    expect((await lorenzo.get(`/api/hq/reservations/${resId}/contract.pdf`)).status).toBe(200);
+    expect((await lorenzo.get('/api/hq/reservations')).status).toBe(403);
+    const someDoc = (await federica.get(`/api/hq/reservations/${resId}`)).body.reservation.documents[0];
+    expect((await lorenzo.get(`/api/reservation-documents/${someDoc.id}`)).status).toBe(404);
 
     const list = await federica.get('/api/hq/reservations');
     expect(list.body.items.map((x: { id: string }) => x.id)).toContain(resId);
@@ -299,7 +323,8 @@ describe('hearing-aid reservations and the contracts office', () => {
 
     // Required documents: only head office changes them; "other" is never required.
     expect((await anna.put('/api/reservations/settings', { requiredDocs: ['contract'] })).status).toBe(403);
-    const s = await federica.put('/api/reservations/settings', { requiredDocs: ['contract', 'id_front', 'ear_right', 'other'] });
+    // The prescription is not on this list: it is required by the contract itself when the customer brought one.
+    const s = await federica.put('/api/reservations/settings', { requiredDocs: ['contract', 'id_front', 'ear_right', 'prescription', 'other'] });
     expect(s.body).toEqual({ requiredDocs: ['contract', 'id_front', 'ear_right'], deliveryReceiptRequired: true });
     const fresh = (await anna.post('/api/centre/reservations', { patientId })).body.reservation;
     expect(fresh.requiredDocs).toEqual(['contract', 'id_front', 'ear_right']);

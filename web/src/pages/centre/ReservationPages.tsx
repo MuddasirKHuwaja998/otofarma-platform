@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { m as motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useBottomBar } from '../../lib/bottomBar';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -338,6 +339,8 @@ function useSave(r: Reservation) {
 }
 
 function Wizard({ r }: { r: Reservation }) {
+  const bar = useRef<HTMLDivElement>(null);
+  useBottomBar(bar); // Oto's robot sits above Indietro / Avanti, not on top of them
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const qc = useQueryClient();
@@ -479,14 +482,14 @@ function Wizard({ r }: { r: Reservation }) {
       </div>
 
       {/* Bottom bar: stays in view while the step scrolls */}
-      <div className="sticky bottom-0 z-20 -mx-4 -mb-6 border-t border-line bg-surface/95 backdrop-blur print:hidden sm:-mx-6 lg:-mx-8 lg:-mb-8">
+      <div ref={bar} className="sticky bottom-0 z-20 -mx-4 -mb-6 border-t border-line bg-surface/95 backdrop-blur print:hidden sm:-mx-6 lg:-mx-8 lg:-mb-8">
         <div className="flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Button variant="ghost" onClick={() => go(STEPS[Math.max(0, idx - 1)]!)} disabled={idx === 0}>
             <ArrowLeft />
             <span className="hidden sm:inline">{t('common.back')}</span>
           </Button>
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] flex-1 text-center leading-tight lg:hidden">
-            <span className="text-[11px] text-subtle">{t('res.total')}</span>
+            <span className="text-[11px] text-subtle">{t('res.totalVat')}</span>
             <span className="font-semibold tabular-nums">{money(r.totalCents)}</span>
           </div>
           <p className="hidden flex-1 text-center text-[12.5px] text-subtle lg:block">{t('res.autosaved')}</p>
@@ -515,11 +518,12 @@ function StepCard({ icon: Icon, title, body, children, actions }: { icon: Lucide
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text">
           <Icon className="size-[18px]" />
         </span>
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] flex-1 gap-0.5">
+        {/* A minimum width for the text, so on a phone the buttons move to their own line instead of squeezing it. */}
+        <div className="grid min-w-[13rem] grid-cols-[minmax(0,1fr)] flex-1 basis-[13rem] gap-0.5">
           <h2 className="text-[16px] font-semibold">{title}</h2>
           {body && <p className="text-[13px] text-muted">{body}</p>}
         </div>
-        {actions}
+        {actions && <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:pl-12">{actions}</div>}
       </header>
       <div className="p-[var(--pad-card)]">{children}</div>
     </section>
@@ -697,7 +701,10 @@ function ProductsStep({ r }: { r: Reservation }) {
                     <span className="text-[14px] font-semibold">{t(n === 2 ? 'res.odiens.two' : 'res.odiens.one')}</span>
                     <span className="text-[12px] text-muted">{t(n === 2 ? 'res.odiens.twoHint' : 'res.odiens.oneHint')}</span>
                   </span>
-                  <span className="text-[17px] font-semibold tabular-nums">{money(ODIENS_OFFER.unitCents * n)}</span>
+                  <span className="grid shrink-0 text-right">
+                    <span className="text-[17px] font-semibold tabular-nums">{money(ODIENS_OFFER.unitCents * n)}</span>
+                    <span className="text-[11px] text-subtle">{t('res.odiens.vatIncluded')}</span>
+                  </span>
                 </button>
               ))}
             </div>
@@ -1166,6 +1173,13 @@ function ContractStep({ r, go }: { r: Reservation; go: (s: Step) => void }) {
                 </button>
               ))}
             </div>
+            {c.prescriptionSource === 'cliente' && (
+              // The customer brought a prescription: it must be uploaded (Miko). The same slot is in Documents.
+              <div className="mt-2 grid gap-2">
+                <p className="text-[12.5px] text-muted">{t('res.contract.prescriptionUpload')}</p>
+                <DocSlot r={r} kind="prescription" required />
+              </div>
+            )}
           </fieldset>
           <fieldset className="grid gap-2">
             <legend className="mb-2 text-[13px] font-medium">{t('res.contract.insurance')}</legend>
@@ -1212,7 +1226,7 @@ function ContractStep({ r, go }: { r: Reservation; go: (s: Step) => void }) {
             <CheckCircle2 className="size-5 text-success" />
             <span className="min-w-0 flex-1 text-[13.5px] font-medium">{t('res.contract.signedLines', { count: c.requiredSignatures.length })}</span>
             <Button variant="secondary" size="sm" asChild>
-              <a href={`${c.pdfUrl}?copy=patient`} target="_blank" rel="noreferrer">
+              <a href={c.pdfUrl} target="_blank" rel="noreferrer">
                 <Printer />
                 {t('res.contract.patientCopy')}
               </a>

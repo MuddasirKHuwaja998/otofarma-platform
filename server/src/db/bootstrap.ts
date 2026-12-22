@@ -1,4 +1,4 @@
-import { ITALIAN_REGIONS } from '@oto/shared';
+import { ITALIAN_REGIONS, tidyName } from '@oto/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { AppConfig } from '../config.js';
 import { newToken, sha256 } from '../lib/platform.js';
@@ -32,6 +32,9 @@ export async function bootstrap(db: Db, config: AppConfig, log: Log): Promise<vo
       if (!has) await tx.insert(docTemplates).values({ kind, name: t.name, body: t.body });
     }
     await ensureDefaultIntakeLink(tx);
+    // Names saved before they were tidied on entry ("muddsir_khuwaja", "ANNA FERRARO") read as names everywhere.
+    const fixed = await tidyStaffNames(tx);
+    if (fixed) log(`Tidied ${fixed} staff name(s).`);
   });
 
   const [{ n: userCount }] = (await db.select({ n: sql<number>`count(*)::int` }).from(users)) as [{ n: number }];
@@ -67,4 +70,22 @@ export async function bootstrap(db: Db, config: AppConfig, log: Log): Promise<vo
   }
   log('================================================================================');
   log('');
+}
+
+/** Rewrites staff and invitation names that look like usernames, emails or capitals; names typed with care stay. */
+async function tidyStaffNames(tx: Parameters<Parameters<Db['transaction']>[0]>[0]): Promise<number> {
+  let n = 0;
+  const looksRaw = sql`(name ~ '[_@0-9]' or name = lower(name) or name = upper(name) or name ~ '\\s{2,}' or name <> btrim(name))`;
+  for (const u of await tx.select({ id: users.id, name: users.name }).from(users).where(looksRaw)) {
+    const tidy = tidyName(u.name);
+    if (tidy && tidy !== u.name) {
+      await tx.update(users).set({ name: tidy }).where(eq(users.id, u.id));
+      n++;
+    }
+  }
+  for (const i of await tx.select({ id: invitations.id, name: invitations.name }).from(invitations).where(and(isNull(invitations.acceptedAt), looksRaw))) {
+    const tidy = tidyName(i.name);
+    if (tidy && tidy !== i.name) await tx.update(invitations).set({ name: tidy }).where(eq(invitations.id, i.id));
+  }
+  return n;
 }

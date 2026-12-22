@@ -80,14 +80,25 @@ if (canSpeak()) window.speechSynthesis.onvoiceschanged = () => (voice = null);
 
 /** Plain words for the voice: no formatting, no emoji, arrows read as "poi". */
 export function speakable(text: string): string {
+  const num = String.raw`(\d+(?:[.,]\d+)*)`;
   return text
     .replace(/\*\*/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/^\s*(\d+)\.\s+/gm, '$1: ')
     .replace(/\s*→\s*/g, ', poi ')
     .replace(/:\s*\n/g, ': ')
     .replace(/\p{Extended_Pictographic}/gu, '')
-    .replace(/^\s*[-•]\s+/gm, '')
-    .replace(/^\s*(\d+)\.\s+/gm, '$1: ')
-    .replace(/€\s?([\d.]+)/g, '$1 euro')
+    .replace(new RegExp(String.raw`\+\s?€\s?${num}`, 'g'), 'più $1 euro')
+    .replace(new RegExp(String.raw`€\s?${num}`, 'g'), '$1 euro')
+    .replace(new RegExp(String.raw`${num}\s?€`, 'g'), '$1 euro')
+    .replace(/\s\+\s/g, ' e ')
+    .replace(/\s=\s/g, ': ')
+    // Names written in capitals are read as words, not spelled out.
+    .replace(/\bAUDIOTEST\b/g, 'Audiotest')
+    .replace(/\bVISTATEST\b/g, 'Vistatest')
+    .replace(/\bODIENS\b/g, 'Odiens')
+    .replace(/\bN\.\s?0?(\d)\b/g, 'numero $1')
+    .replace(/\b(\d)\)\s/g, '$1: ')
     .replace(/\bDX\b/g, 'destro')
     .replace(/\bSX\b/g, 'sinistro')
     .replace(/\n+/g, '. ')

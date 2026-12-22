@@ -7,6 +7,7 @@ import {
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
   RESERVATION_DOCS,
+  docsRequiredFor,
   RESERVATION_NEXT,
   RESERVATION_SIDES,
   RESERVATION_STATUSES,
@@ -21,7 +22,10 @@ import type { FastifyRequest } from 'fastify';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
 import { locations, patients, reservationDocumentBlobs, reservationDocuments, reservationLines, reservationSignatures, reservations, screenings, users } from '../../db/schema.js';
-import { canOnLocation, locationScopeCondition, requireGlobalPermission, requirePermission, type Actor } from '../../lib/access.js';
+import { canOnLocation, hasPermission, locationScopeCondition, requireGlobalPermission, requirePermission, type Actor } from '../../lib/access.js';
+
+/** Finance (commissions) may open the contract behind a commission, read-only and without the identity documents. */
+const canReadAsFinance = (actor: Actor, loc: { id: string; regionId: string | null }) => canOnLocation(actor, loc, 'commission.manage');
 import { AppError, badRequest, blocked, forbidden, notFound } from '../../lib/errors.js';
 import { assertLockVersion, audit, sha256, todayIn } from '../../lib/platform.js';
 import { patientBrief, requireCentre, requireReadyPatient, uuid } from '../care/common.js';
@@ -50,7 +54,7 @@ import {
   refreshContractSignature,
   type Reservation,
 } from './service.js';
-import { COPY_LABELS, renderOdiensContract } from './contractPdf.js';
+import { renderOdiensContract } from './contractPdf.js';
 import { contractPdfInput } from './contractData.js';
 import { SignatureInput } from '../care/signature.js';
 
@@ -416,7 +420,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       const [p] = await tx.select().from(patients).where(eq(patients.id, res.patientId));
       const lines = await tx.select().from(reservationLines).where(eq(reservationLines.reservationId, res.id));
       const docs = await tx.select().from(reservationDocuments).where(eq(reservationDocuments.reservationId, res.id));
-      const checks = reservationChecks(res, p!, lines, docs, await requiredDocs(tx));
+      const checks = reservationChecks(res, p!, lines, docs, docsRequiredFor(await requiredDocs(tx), res.prescriptionSource));
       if (checks.length) throw blocked('Some details are still missing', checks);
       const number = res.number ?? contractNumber(Number(((await tx.execute(sql`select nextval('contract_number_seq') as n`)).rows[0] as { n: string }).n), todayIn(config.TIME_ZONE).slice(0, 4));
       const now = new Date();
@@ -488,19 +492,19 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     },
   );
 
-  /** The ODIENS contract as a PDF (4 copies): signed when signed on the screen, blank lines to sign by hand otherwise. */
+  /** The ODIENS contract as a one-page PDF: signed when signed on the screen, blank lines to sign by hand otherwise. */
   r.get(
     '/api/:side/reservations/:id/contract.pdf',
-    { schema: { params: z.object({ side: z.enum(['centre', 'hq']), id: uuid }), querystring: z.object({ copy: z.enum(['all', 'patient']).default('all'), download: z.enum(['1']).optional() }) } },
+    { schema: { params: z.object({ side: z.enum(['centre', 'hq']), id: uuid }), querystring: z.object({ copy: z.string().max(20).optional(), download: z.enum(['1']).optional() }) /* copy: old links, ignored */ } },
     async (req, reply) => {
       const actor = actorOf(req);
       const [res] = await db.select().from(reservations).where(eq(reservations.id, req.params.id));
       const [loc] = res ? await db.select().from(locations).where(eq(locations.id, res.locationId)) : [];
-      const allowed = loc && (req.params.side === 'centre' ? canOnLocation(actor, loc, 'reservation.manage') : canReview(actor, loc));
+      const allowed = loc && (req.params.side === 'centre' ? canOnLocation(actor, loc, 'reservation.manage') : canReview(actor, loc) || canReadAsFinance(actor, loc));
       if (!res || !loc || !allowed) throw notFound();
       if (res.contractSignMethod === 'screen') await db.transaction((tx) => refreshContractSignature(tx, res.id));
       const [fresh] = await db.select().from(reservations).where(eq(reservations.id, res.id));
-      const pdf = await renderOdiensContract(await contractPdfInput(db, fresh!, loc, config.TIME_ZONE), req.query.copy === 'patient' ? [COPY_LABELS[1]!] : COPY_LABELS);
+      const pdf = await renderOdiensContract(await contractPdfInput(db, fresh!, loc, config.TIME_ZONE));
       await audit(db, actor, { action: 'reservation.contract_printed', entityType: 'reservation', entityId: res.id, summary: `Contract ${res.number ?? '(draft)'} printed`, data: { signed: !!fresh!.contractSignedAt } });
       const name = `commissione-${(res.number ?? 'bozza').toLowerCase()}${fresh!.contractSignedAt ? '-firmata' : ''}.pdf`;
       reply
@@ -656,18 +660,19 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     },
   );
 
-  const hqLoad = async (actor: Actor, id: string) => {
-    requirePermission(actor, 'reservation.review');
+  const hqLoad = async (actor: Actor, id: string, opts: { read?: boolean } = {}) => {
+    if (!(opts.read && hasPermission(actor, 'commission.manage'))) requirePermission(actor, 'reservation.review');
     const [res] = await db.select().from(reservations).where(eq(reservations.id, id));
     if (!res || res.status === 'draft') throw notFound();
     const [loc] = await db.select({ id: locations.id, regionId: locations.regionId, name: locations.name }).from(locations).where(eq(locations.id, res.locationId));
-    if (!loc || !canReview(actor, loc)) throw notFound();
+    // Finance reads the contracts it pays commissions on; only the contracts office acts on them.
+    if (!loc || !(canReview(actor, loc) || (opts.read && canReadAsFinance(actor, loc)))) throw notFound();
     return { res, loc };
   };
 
   r.get('/api/hq/reservations/:id', { schema: { params: z.object({ id: uuid }) } }, async (req) => {
     const actor = actorOf(req);
-    const { res } = await hqLoad(actor, req.params.id);
+    const { res } = await hqLoad(actor, req.params.id, { read: true });
     await audit(db, actor, { action: 'patient.record_viewed', entityType: 'reservation', entityId: res.id, summary: `Reservation ${res.number} opened by head office` });
     return { reservation: await view(res, actor, true) };
   });
@@ -859,7 +864,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
     return { requiredDocs: docs, deliveryReceiptRequired: receipt };
   });
 
-  r.put('/api/reservations/settings', { schema: { body: z.object({ requiredDocs: z.array(z.enum(RESERVATION_DOCS)).max(9), deliveryReceiptRequired: z.boolean().optional() }) } }, async (req) => {
+  r.put('/api/reservations/settings', { schema: { body: z.object({ requiredDocs: z.array(z.enum(RESERVATION_DOCS)).max(RESERVATION_DOCS.length), deliveryReceiptRequired: z.boolean().optional() }) } }, async (req) => {
     const actor = actorOf(req);
     requireGlobalPermission(actor, 'reservation.review');
     return db.transaction(async (tx) => {
@@ -880,7 +885,7 @@ export function registerReservationRoutes(app: App, ctx: AppContext) {
       const actor = actorOf(req);
       const [res] = await db.select().from(reservations).where(eq(reservations.id, req.params.id));
       const [loc] = res ? await db.select().from(locations).where(eq(locations.id, res.locationId)) : [];
-      if (!res || !loc || (!canOnLocation(actor, loc, 'reservation.manage') && !canReview(actor, loc))) throw notFound();
+      if (!res || !loc || (!canOnLocation(actor, loc, 'reservation.manage') && !canReview(actor, loc) && !canReadAsFinance(actor, loc))) throw notFound();
       if (!RECEIPT_STATUSES.includes(res.status as ReservationStatus)) throw blocked('The receipt is printed once the hearing aids have been shipped', [{ code: 'reservation_status' }]);
       const [p] = await db.select().from(patients).where(eq(patients.id, res.patientId));
       const lines = await db.select().from(reservationLines).where(eq(reservationLines.reservationId, res.id)).orderBy(asc(reservationLines.sort));

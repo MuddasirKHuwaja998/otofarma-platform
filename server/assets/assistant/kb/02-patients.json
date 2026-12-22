@@ -139,7 +139,10 @@
    "non trovo il comune di nascita",
    "la paziente è nata in romania",
    "nato in un altro paese",
-   "nata in germania come la inserisco"
+   "nata in germania come la inserisco",
+   "nato all'estero",
+   "stato estero di nascita",
+   "paziente straniero"
   ],
   "a": "Nel campo **Luogo di nascita** scrivi le prime lettere e scegli dall’elenco: ci sono tutti i **comuni italiani** e gli **Stati esteri** (per chi è nato all’estero scegli lo Stato, per esempio “Pakistan”). L’elenco tiene conto della data di nascita, quindi trovi anche i comuni di allora.",
   "rel": [
@@ -219,7 +222,11 @@
    "caricare la firma su carta",
    "il paziente non sa usare il tablet",
    "paper signature",
-   "alternativa alla firma elettronica"
+   "alternativa alla firma elettronica",
+   "firmare su carta",
+   "firma a penna",
+   "stampo e faccio firmare",
+   "firma sul foglio"
   ],
   "a": "Al passaggio **Firma** tocca **“Il paziente non può firmare sullo schermo? Firma su carta”** → **Scarica la scheda da stampare**, falla firmare e poi carica la **foto o la scansione**. Finché la scheda firmata non è caricata, il paziente **non può fare test né contratti**.",
   "rel": [

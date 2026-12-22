@@ -148,6 +148,20 @@
       "when": 1797936690558,
       "tag": "0020_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797940209930,
+      "tag": "0021_telemed_bookings",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797949403433,
+      "tag": "0022_holidays",
+      "breakpoints": true
     }
   ]
 }

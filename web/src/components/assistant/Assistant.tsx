@@ -1,4 +1,5 @@
 import { AnimatePresence, m as motion } from 'motion/react';
+import { greetName } from '@oto/shared';
 import { ArrowRight, Mic, RotateCcw, Send, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -120,7 +121,7 @@ export function Assistant() {
   const field = useRef<HTMLTextAreaElement>(null);
   const greeted = useRef(false);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const firstName = s?.user?.name.split(/\s+/)[0] ?? '';
+  const firstName = greetName(s?.user?.name);
   const voiceOk = canListen();
 
   // A small "Ciao Miko! Serve aiuto?" once per session, a few seconds after arriving.
@@ -283,7 +284,7 @@ export function Assistant() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6 }}
             onClick={() => void openChat()}
-            className="fixed bottom-[104px] right-5 z-40 max-w-[230px] rounded-2xl rounded-br-md border border-line bg-surface px-3.5 py-2.5 text-left text-[13.5px] shadow-lg"
+            className="oto-tip fixed bottom-[104px] print:hidden right-5 z-40 max-w-[230px] rounded-2xl rounded-br-md border border-line bg-surface px-3.5 py-2.5 text-left text-[13.5px] shadow-lg"
           >
             {firstName ? t('assistant.tipName', { name: firstName }) : t('assistant.tip')}
           </motion.button>
@@ -296,7 +297,7 @@ export function Assistant() {
           onClick={() => void openChat()}
           aria-label={t('assistant.open')}
           title={t('assistant.open')}
-          className="group fixed bottom-3 right-3 z-40 grid size-[88px] place-items-center rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-accent/40 sm:bottom-4 sm:right-4"
+          className="oto-fab group fixed bottom-3 print:hidden right-3 z-40 grid size-[88px] place-items-center rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-accent/40 sm:bottom-4 sm:right-4"
         >
           <img src={reduced ? '/assistant/oto-bot.png' : '/assistant/oto-bot.webp'} alt="" width={88} height={88} loading="lazy" decoding="async" draggable={false} className="size-[88px] select-none object-contain drop-shadow-[0_6px_14px_rgba(16,33,63,0.22)]" />
         </button>
@@ -311,7 +312,7 @@ export function Assistant() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.98 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-x-2 bottom-2 z-40 flex h-[min(640px,calc(100dvh-16px))] flex-col overflow-hidden rounded-[20px] border border-line bg-surface shadow-2xl sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[min(620px,calc(100dvh-32px))] sm:w-[390px]"
+            className="fixed inset-x-2 bottom-2 z-40 flex h-[min(640px,calc(100dvh-16px))] print:hidden flex-col overflow-hidden rounded-[20px] border border-line bg-surface shadow-2xl sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[min(620px,calc(100dvh-32px))] sm:w-[390px]"
           >
             <header className="flex items-center gap-2.5 border-b border-line bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_12%,var(--surface)),var(--surface)_80%)] px-3.5 py-2.5">
               <div className="relative">

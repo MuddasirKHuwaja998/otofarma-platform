@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  CalendarDays,
+  Euro,
   ArrowRight,
   AudioLines,
   BarChart3,
@@ -205,6 +207,7 @@ export function FacilityHome() {
             {data.can.audiotest && <TeleTile icon={Eye} title={t('facility.telemed.vista')} body={t('facility.telemed.vistaBody')} to="/centre/vista?new=1" />}
             {data.can.tele && <TeleTile icon={Video} title={t('facility.telemed.tele')} body={t('facility.telemed.teleBody')} to="/centre/tele" />}
           </div>
+          <TodayStrip />
         </section>
       )}
 
@@ -487,5 +490,24 @@ function ListCard({ title, icon: Icon, to, empty, children }: { title: string; i
       </header>
       <div className="grid gap-0.5 p-2">{children.length ? children : <p className="px-3 py-8 text-center text-sm text-muted">{empty}</p>}</div>
     </section>
+  );
+}
+
+/** Under the Telemedicina tiles: today's appointments and the prices (test €20, with the doctor €49). */
+function TodayStrip() {
+  const { t } = useTranslation();
+  const { data } = useQuery({ queryKey: ['agenda', 'base'], queryFn: () => get<{ today: string; items: { status: string }[] }>('/api/centre/agenda?days=1') });
+  const n = data?.items.filter((a) => !['cancelled', 'no_show'].includes(a.status)).length;
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <Link to="/centre/agenda" className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-medium hover:bg-surface-2">
+        <CalendarDays className="size-4 text-accent-text" />
+        {n === undefined ? t('facility.telemed.agenda') : t('facility.telemed.agendaToday', { count: n })}
+      </Link>
+      <Link to="/centre/incassi" className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-medium hover:bg-surface-2">
+        <Euro className="size-4 text-accent-text" />
+        {t('facility.telemed.prices', { test: money(2000), bundle: money(4900) })}
+      </Link>
+    </div>
   );
 }

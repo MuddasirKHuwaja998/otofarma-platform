@@ -38,18 +38,30 @@ export interface SmallTalkMatch {
 }
 
 /** A greeting at the start ("ciao, come registro…"): returns the rest of the message. */
-export function stripGreeting(text: string): { greeted: boolean; rest: string } {
+export function stripGreeting(text: string): { greeted: boolean; rest: string; word: string | null } {
   let f = fold(text);
   let greeted = false;
+  let word: string | null = null;
   const greet = smallTalkRules().find((r) => r.id === 'greet')!;
   // "Ehi ciao", "ciao buongiorno": take every greeting off the front.
   for (let i = 0; i < 3; i++) {
     const m = greet.patterns.map((re) => f.match(re)).find((x) => x && x.index === 0 && x[0].length);
     if (!m) break;
     greeted = true;
+    word ??= replyGreeting(m[0]);
     f = f.slice(m[0].length).trim();
   }
-  return { greeted, rest: f };
+  return { greeted, rest: f, word };
+}
+
+/** Greet back the way the person greeted ("buongiorno" → "Buongiorno", "ciao" → "Ciao"), else by the time of day. */
+function replyGreeting(said: string): string | null {
+  const f = said.trim();
+  if (/\bbuongiorno|\bbuon giorno|\bgood morning/.test(f)) return 'Buongiorno';
+  if (/\bbuonasera|\bbuona sera|\bgood evening/.test(f)) return 'Buonasera';
+  if (/\bbuon pomeriggio|\bgood afternoon/.test(f)) return 'Buon pomeriggio';
+  if (/\b(ciao|salve|hey|hi|hello|ehi|ehila)\b/.test(f)) return 'Ciao';
+  return null;
 }
 
 /** The small-talk rule a message is, if any. Rules marked "alone" only count when nothing else is asked. */
@@ -79,6 +91,6 @@ export function fillSmallTalk(line: string, name: string, now = new Date()): str
   const time = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(now);
   const date = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Rome' }).format(now);
   let s = line.replace(/\{greeting\}/g, greetingNow(now)).replace(/\{time\}/g, time).replace(/\{date\}/g, date);
-  s = name ? s.replace(/\{name\}/g, name) : s.replace(/\s*\{name\}/g, '').replace(/,\s*([!.?])/g, '$1');
+  s = name ? s.replace(/\{name\}/g, name) : s.replace(/\s*\{name\}/g, '').replace(/,\s*([,:!.?])/g, '$1');
   return s.replace(/\s+([,.:!?])/g, '$1').trim();
 }

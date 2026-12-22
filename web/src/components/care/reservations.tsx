@@ -453,7 +453,7 @@ export function PaymentBadge({ status }: { status: 'unpaid' | 'deposit' | 'paid'
 // ---------------------------------------------------------------------------
 // Documents
 
-export const DOC_ORDER: ReservationDoc[] = ['contract', 'id_front', 'id_back', 'tax_front', 'tax_back', 'consent', 'ear_right', 'ear_left', 'other'];
+export const DOC_ORDER: ReservationDoc[] = ['contract', 'id_front', 'id_back', 'tax_front', 'tax_back', 'prescription', 'consent', 'ear_right', 'ear_left', 'other'];
 
 export function DocReviewBadge({ d }: { d: Pick<ReservationDocument, 'reviewStatus'> }) {
   const { t } = useTranslation();
@@ -512,7 +512,7 @@ export function DocViewer({ d, onClose, actions }: { d: ReservationDocument | nu
       open={!!d}
       onOpenChange={(o) => !o && onClose()}
       size="xl"
-      title={d ? `${t(`res.docKind.${d.kind}`)}${d.page > 1 || ['contract', 'consent', 'other', 'delivery'].includes(d.kind) ? ` · ${t('res.doc.page', { n: d.page })}` : ''}` : ''}
+      title={d ? `${t(`res.docKind.${d.kind}`)}${d.page > 1 || ['contract', 'prescription', 'consent', 'other', 'delivery'].includes(d.kind) ? ` · ${t('res.doc.page', { n: d.page })}` : ''}` : ''}
       description={d ? `${d.uploadedByName ?? ''} · ${dateTime(d.createdAt)}${d.width ? ` · ${d.width}×${d.height}` : ''} · ${bytes(d.sizeBytes)}` : undefined}
       footer={
         d && (

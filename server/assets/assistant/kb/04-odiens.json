@@ -111,7 +111,11 @@
    "solo un orecchio",
    "destro o sinistro",
    "scegliere il prodotto",
-   "choose the hearing aids"
+   "choose the hearing aids",
+   "il paziente vuole due apparecchi",
+   "prende un solo apparecchio",
+   "quanti apparecchi prende",
+   "due apparecchi o uno"
   ],
   "a": "Al passaggio **Apparecchi**, nel riquadro **Offerta ODIENS** scegli:\n- **N. 02 Apparecchi acustici** (destro e sinistro), oppure **N. 01 Apparecchio acustico** con l’orecchio **DX** o **SX**;\n- il tipo **ENDO** o **RETRO**.\nIl totale si calcola da solo.",
   "rel": [
@@ -223,10 +227,17 @@
    "fornita dal cliente",
    "prescription field",
    "la ricetta l'ha portata il cliente",
-   "il cliente ha la ricetta del medico"
+   "il cliente ha la ricetta del medico",
+   "devo caricare la prescrizione",
+   "dove carico la prescrizione",
+   "caricare la ricetta del medico",
+   "foto della prescrizione",
+   "manca la prescrizione",
+   "upload prescription"
   ],
-  "a": "Al passaggio **Commissione**, in **Prescrizione** scegli **Televisita medica** (se la prescrizione viene dalla visita in teleaudiologia) oppure **Fornita dal cliente** (se il paziente la porta lui).",
+  "a": "Al passaggio **Commissione**, in **Prescrizione** scegli **Televisita medica** (se la prescrizione viene dalla visita in teleaudiologia) oppure **Fornita dal cliente** (se il paziente la porta lui). Se è **Fornita dal cliente**, la prescrizione **va caricata**: compare subito sotto la scelta (e anche in **Documenti**, come **Prescrizione medica**) — fotografa ogni pagina o carica un PDF. Senza, il contratto non si può inviare alla sede.",
   "rel": [
+   "odiens.documents",
    "odiens.insurance",
    "odiens.asl"
   ]
@@ -296,7 +307,7 @@
    "odiens.sign_cleared",
    "odiens.pdf"
   ],
-  "more": "Nel dettaglio: quando il contratto è completo, nel passaggio **Commissione** compare **Fai firmare il cliente (N firme)**. Si apre il libretto delle firme: ogni pagina mostra il testo della riga (per esempio “Condizioni generali di vendita”) e un riquadro. Il cliente firma con il dito, tu premi **Avanti** fino all’ultima e poi **Salva le firme**. Da quel momento il contratto ha il suo numero e il PDF firmato in 4 copie. Se cambi qualcosa dopo, le firme si annullano e vanno rifatte."
+  "more": "Nel dettaglio: quando il contratto è completo, nel passaggio **Commissione** compare **Fai firmare il cliente (N firme)**. Si apre il libretto delle firme: ogni pagina mostra il testo della riga (per esempio “Condizioni generali di vendita”) e un riquadro. Il cliente firma con il dito, tu premi **Avanti** fino all’ultima e poi **Salva le firme**. Da quel momento il contratto ha il suo numero e il PDF firmato (una pagina). Se cambi qualcosa dopo, le firme si annullano e vanno rifatte."
  },
  {
   "id": "odiens.sign_missing",
@@ -367,18 +378,23 @@
  {
   "id": "odiens.pdf",
   "area": "odiens",
-  "title": "Il PDF del contratto (4 copie)",
+  "title": "Il PDF del contratto (una pagina)",
   "q": [
    "dove trovo il pdf del contratto",
    "scaricare la commissione firmata",
+   "quante pagine ha il contratto",
    "4 copie",
-   "quattro copie del contratto",
+   "quante copie del contratto",
    "copia per il paziente",
    "stampare il contratto",
    "pdf odiens",
-   "contract pdf"
+   "contract pdf",
+   "il contratto ha troppe pagine",
+   "il pdf del contratto ha 3 pagine",
+   "contratto su una pagina",
+   "una pagina sola"
   ],
-  "a": "Dopo le firme premi **Commissione firmata (PDF)**: escono **4 copie** (ODIENS, paziente, ottica, operatore) con le firme sulle righe giuste. **Copia per il paziente** scarica solo la sua. Prima delle firme puoi vedere l’**Anteprima della commissione**.",
+  "a": "Dopo le firme premi **Commissione firmata (PDF)**: esce **una sola pagina** con le firme sulle righe giuste. **Stampa per il paziente** apre lo stesso PDF da stampare: se serve un’altra copia (paziente, negozio), stampi di nuovo la stessa pagina. Prima delle firme puoi vedere l’**Anteprima della commissione**.",
   "rel": [
    "odiens.preview",
    "general.print"
@@ -419,7 +435,7 @@
    "upload documents",
    "documento d'identità del paziente"
   ],
-  "a": "Al passaggio **Documenti** fotografa con il tablet: **Carta d’identità** fronte e retro e **Tessera sanitaria** fronte e retro, appoggiate e tutte nell’inquadratura. Se il contratto è firmato su carta, carica anche il **Contratto firmato**.",
+  "a": "Al passaggio **Documenti** fotografa con il tablet: **Carta d’identità** fronte e retro e **Tessera sanitaria** fronte e retro, appoggiate e tutte nell’inquadratura. Se il cliente ha portato la **prescrizione medica** (Prescrizione: **Fornita dal cliente**), carica anche quella, tutte le pagine. Se il contratto è firmato su carta, carica anche il **Contratto firmato**.",
   "rel": [
    "odiens.send",
    "odiens.paper"
@@ -709,7 +725,13 @@
    "richieste",
    "rifornimento",
    "chiedi materiale",
-   "order supplies"
+   "order supplies",
+   "come ordino le batterie",
+   "ordinare batterie",
+   "mi servono le batterie",
+   "chiedere merce al magazzino",
+   "ordinare pile per apparecchi",
+   "come faccio un ordine di materiale"
   ],
   "a": "Vai su **Richieste → Chiedi materiale**: scegli cosa ti serve e quanto, poi **Invia**. La sede approva e il **magazzino spedisce**; segui lo stato nella stessa pagina.",
   "go": {
@@ -717,6 +739,36 @@
    "label": "Apri Richieste"
   },
   "rel": [
+   "materials.stock"
+  ]
+ },
+ {
+  "id": "materials.track",
+  "area": "materials",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "A che punto è una richiesta di materiale",
+  "q": [
+   "il magazzino non ha mandato la merce",
+   "non è arrivata la merce",
+   "quando arriva il materiale",
+   "a che punto è la mia richiesta",
+   "stato della richiesta",
+   "la richiesta è ferma",
+   "richiesta approvata ma non arriva",
+   "merce arrivata cosa faccio",
+   "conferma consegna materiale",
+   "where is my order"
+  ],
+  "a": "In **Richieste** ogni richiesta mostra lo stato: **In attesa di decisione** (la sede deve approvare), **Approvata**, **In consegna** (il magazzino l’ha spedita), **Consegnata**. Quando la merce arriva premi **Conferma consegna**: le **Scorte del negozio** si aggiornano. Se una richiesta resta ferma, aprila: vedi chi l’ha approvata e quando, e puoi avvisare la sede.",
+  "go": {
+   "to": "/centre/requests",
+   "label": "Apri Richieste"
+  },
+  "rel": [
+   "materials.request",
    "materials.stock"
   ]
  },

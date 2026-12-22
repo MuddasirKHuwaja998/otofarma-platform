@@ -1,0 +1,1 @@
+ALTER TABLE "booking_settings" ADD COLUMN "closed_on_holidays" boolean DEFAULT true NOT NULL;

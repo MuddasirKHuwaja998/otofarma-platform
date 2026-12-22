@@ -1,3 +1,4 @@
+import { greetName } from '@oto/shared';
 import { brandedEmail, button, factBox, para } from '../../lib/email-layout.js';
 import { BUSINESS_LABELS, SPACE_TYPE_LABELS, label } from '../../lib/labels.js';
 import { escapeHtml as e } from '../../lib/mailer.js';
@@ -127,7 +128,7 @@ export function registrationTeamEmail(i: {
   appUrl: string;
 }) {
   const subject = `Nuova registrazione: ${i.name} (${i.reference})`;
-  const first = i.recipientName.split(' ')[0] || i.recipientName;
+  const first = greetName(i.recipientName) || i.recipientName;
   const typeName = label(BUSINESS_LABELS, i.businessType, 'it');
   const type = typeName && i.businessTypeOther ? `${typeName}: ${i.businessTypeOther}` : typeName;
   const where = [i.town, i.province ? `(${i.province})` : null].filter(Boolean).join(' ') || null;

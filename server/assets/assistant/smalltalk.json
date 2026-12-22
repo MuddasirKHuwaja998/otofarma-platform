@@ -5,9 +5,9 @@
    "^(ciao+|ciaoo+|salve|buongiorno|buon giorno|buonasera|buona sera|buon pomeriggio|buondi|hey|ehi|ehila|ei|hello|hi|hola|bella|we|oh)( oto| bot| assistente| a te| a tutti)?\\b"
   ],
   "replies": [
-   "{greeting} {name}! 👋 Come posso aiutarti con la piattaforma?",
-   "Ciao {name}! 😊 Dimmi pure: cosa ti serve oggi?",
-   "{greeting} {name}! Sono qui: chiedimi di pazienti, test, contratti ODIENS o di qualsiasi sezione."
+   "{greeting}, {name}! 👋 Come posso aiutarti con la piattaforma?",
+   "Ciao, {name}! 😊 Dimmi pure: cosa ti serve oggi?",
+   "{greeting}, {name}! Sono qui: chiedimi di pazienti, test, contratti ODIENS o di qualsiasi sezione."
   ]
  },
  {
@@ -16,9 +16,9 @@
    "\\b(come (va|stai|state|ti va|butta|procede)|tutto (bene|ok|a posto) (con te|da te)?\\??$|how are you|how s it going)\\b"
   ],
   "replies": [
-   "Tutto bene, grazie {name}! 😊 Io sono sempre pronto. E tu come stai?",
+   "Tutto bene, grazie, {name}! 😊 Io sono sempre pronto. E tu come stai?",
    "Benissimo, grazie! Qui la piattaforma gira e io ho voglia di aiutarti. Tu tutto bene?",
-   "Alla grande, grazie per avermelo chiesto {name}! Come va la giornata in negozio?"
+   "Alla grande, grazie per avermelo chiesto, {name}! Come va la giornata in negozio?"
   ]
  },
  {
@@ -96,7 +96,7 @@
   "alone": true,
   "replies": [
    "A presto, {name}! Buon lavoro 👋",
-   "Ciao {name}! Quando ti serve, mi trovi qui in basso a destra.",
+   "Ciao, {name}! Quando ti serve, mi trovi qui in basso a destra.",
    "Buon lavoro! 👋"
   ]
  },

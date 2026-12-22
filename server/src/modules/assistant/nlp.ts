@@ -21,7 +21,7 @@ export function fold(text: string): string {
 export const STOPWORDS = new Set(
   (
     // Italian
-    'a ad al allo ai agli all alla alle anche ancora avere ce c che chi ci cio co col coi come con contro cosa cose cui da dal dallo dai dagli dall dalla dalle de dei del dell della delle dello degli devo deve devi dovrei di do dove e ed ecco era eri ero essere fa faccio fai fare far gli ha hai hanno ho i il in io la le lei li lo loro lui ma me mi mia mie miei mio molto ne nei nel nell nella nelle nello negli no noi nostro nostra o od per perche pero piu po poi posso puoi puo potrei qua qual quale quali qualche quel quella quelle quello quelli questo questa questi queste qui se sei si sia sono sta stai stanno sto su sul sull sulla sulle sullo sui sugli suo sua suoi sue te ti tra tu tua tue tuo tuoi un una uno vi voi vorrei voglio vuoi vuole gia mai sempre allora dunque cioe quindi tipo magari proprio bene ok okay okey ehm uhm boh dimmi dica dici mostrami spiegami spiega aiutami aiuto sapere so sai capire riesco riesci possibile modo serve servono bisogna occorre esattamente esatto per favore favore prego grazie scusa scusami salve ciao va tutto tutta tutti tutte troppo troppa dentro proprio mio miei sistema senti ascolta guarda ehi eh' +
+    'a ad al allo ai agli all alla alle anche ancora avere ce c che chi ci cio co col coi come con contro cosa cose cui da dal dallo dai dagli dall dalla dalle de dei del dell della delle dello degli devo deve devi dovrei di do dove e ed ecco era eri ero essere fa faccio fai fare far gli ha hai hanno ho i il in io la le lei li lo loro lui ma me mi mia mie miei mio molto ne nei nel nell nella nelle nello negli no noi nostro nostra o od per perche pero piu po poi posso puoi puo potrei qua qual quale quali qualche quel quella quelle quello quelli questo questa questi queste qui se sei si sia sono sta stai stanno sto su sul sull sulla sulle sullo sui sugli suo sua suoi sue te ti tra tu tua tue tuo tuoi un una uno vi voi vorrei voglio vuoi vuole gia mai sempre allora dunque cioe quindi tipo magari proprio bene ok okay okey ehm uhm boh dimmi dica dici mostrami spiegami spiega aiutami aiuto sapere so sai capire riesco riesci possibile modo serve servono bisogna occorre esattamente esatto per favore favore prego grazie scusa scusami salve ciao va tutto tutta tutti tutte troppo troppa dentro proprio mio miei sistema senti ascolta guarda ehi eh quanto quanta quanti quante much many' +
     ' ' +
     // English
     'a an and are as at be can could do does for from how i if in into is it its me my of on or please should show tell the this that to use using want what where which who why will with would you your'
@@ -95,6 +95,10 @@ export interface Lexicon {
   vocab: Map<string, number>;
   /** Vocabulary words by first letter, for quick typo correction. */
   byFirst: Map<string, string[]>;
+  /** Stems of the vocabulary: a word with a known stem is a form of a known word, not a typo. */
+  stems?: Set<string>;
+  /** Stem → one-word synonym with that stem, so other forms of the word map to the same meaning. */
+  stemSynonym?: Map<string, string>;
 }
 
 /** Builds the synonym phrases and the vocabulary used for typo correction. */
@@ -122,12 +126,32 @@ export function buildLexicon(synonyms: Record<string, string[]>, texts: string[]
     if (!byFirst.has(k)) byFirst.set(k, []);
     byFirst.get(k)!.push(w);
   }
-  return { phrases, phraseMap: new Map(phrases.map(([f, t]) => [f, t] as [string, string]).reverse()), phraseRe, vocab, byFirst };
+  const stems = new Set([...vocab.keys()].filter((w) => w.length >= 4).map(stem).filter((x) => x.length >= 4));
+  const stemSynonym = new Map<string, string>();
+  for (const [f, tok] of phrases) {
+    if (f.includes(' ') || f.length < 5) continue;
+    const st = stem(f);
+    const seen = stemSynonym.get(st);
+    // Only when every one-word synonym with this stem means the same thing.
+    if (seen === undefined) stemSynonym.set(st, f);
+    else if (phrases.find((p) => p[0] === seen)?.[1] !== tok) stemSynonym.set(st, '');
+  }
+  for (const [k, v] of stemSynonym) if (!v) stemSynonym.delete(k);
+  return { phrases, phraseMap: new Map(phrases.map(([f, t]) => [f, t] as [string, string]).reverse()), phraseRe, vocab, byFirst, stems, stemSynonym };
 }
+
+/** Italian word endings: two words that differ only by these are forms of one word, not a typo. */
+const ENDINGS = /(?:ando|endo|arsi|ato|ata|ati|ate|ito|ita|iti|ite|uto|uta|are|ere|ire|ami|emi|imi|ano|ono|ava|evo|a|e|i|o)$/;
+const rootOf = (w: string) => w.replace(ENDINGS, '');
 
 /** The closest known word, if the typo is small enough to be sure (one letter for short words, two for long ones). */
 export function correctWord(w: string, lex: Lexicon): string {
   if (w.length < 4 || lex.vocab.has(w) || STOPWORDS.has(w) || /^\d/.test(w)) return w;
+  // Another form of a one-word synonym reads as that synonym ("signor" → "signora", a customer).
+  const syn = lex.stemSynonym?.get(stem(w));
+  if (syn) return syn;
+  // A known stem means it is a form of a known word ("presentato", "ordino"): the stemmer handles it.
+  if (lex.stems?.has(stem(w))) return w;
   const max = w.length >= 8 ? 2 : 1;
   let best = w;
   let bestD = max + 1;
@@ -136,7 +160,11 @@ export function correctWord(w: string, lex: Lexicon): string {
   const pools = [lex.byFirst.get(w[0]!) ?? []];
   for (const pool of pools) {
     for (const v of pool) {
-      if (Math.abs(v.length - w.length) > max) continue;
+      // Two letters apart only by changing letters, not by dropping two ("capitale" is not a typo of "capite").
+      if (Math.abs(v.length - w.length) > 1) continue;
+      // Another form of the same word ("presentato" / "presentami") is a different word, not a typo, unless that form
+      // is itself a known synonym ("signor" → "signora", a customer).
+      if (rootOf(v) === rootOf(w) && v !== w && !lex.phraseMap.has(v)) continue;
       // Short words are only corrected for swapped letters ("frima" → "firma"): "vinto" must not become "visto".
       if (w.length < 6 && (v.length !== w.length || [...v].sort().join('') !== [...w].sort().join(''))) continue;
       const d = editDistance(w, v, max);

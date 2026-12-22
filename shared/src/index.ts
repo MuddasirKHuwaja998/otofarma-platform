@@ -14,3 +14,5 @@ export * from './commissions.js';
 export * from './buying.js';
 export * from './codiceFiscale.js';
 export * from './odiensContract.js';
+export * from './booking.js';
+export * from './names.js';

@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
+  CONDITIONAL_DOCS,
   DEFAULT_REQUIRED_DOCS,
+  docsRequiredFor,
   DELIVERY_DOC,
   RESERVATION_DOCS,
   RESERVATION_NEXT,
@@ -33,11 +35,11 @@ const REQUIRED_DOCS_KEY = 'reservations.requiredDocs';
 export async function requiredDocs(tx: Tx): Promise<ReservationDoc[]> {
   const [row] = await tx.select().from(appSettings).where(eq(appSettings.key, REQUIRED_DOCS_KEY));
   const list = Array.isArray(row?.value) ? (row!.value as string[]) : DEFAULT_REQUIRED_DOCS;
-  return RESERVATION_DOCS.filter((d) => list.includes(d) && d !== 'other');
+  return RESERVATION_DOCS.filter((d) => list.includes(d) && d !== 'other' && !CONDITIONAL_DOCS.includes(d));
 }
 
 export async function setRequiredDocs(tx: Tx, list: ReservationDoc[], userId: string) {
-  const value = RESERVATION_DOCS.filter((d) => list.includes(d) && d !== 'other');
+  const value = RESERVATION_DOCS.filter((d) => list.includes(d) && d !== 'other' && !CONDITIONAL_DOCS.includes(d));
   await tx
     .insert(appSettings)
     .values({ key: REQUIRED_DOCS_KEY, value, updatedBy: userId })
@@ -244,7 +246,8 @@ export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts
   const images = itemIds.length ? await itemImageUrls(tx, await tx.select({ id: items.id, imagePath: items.imagePath }).from(items).where(inArray(items.id, itemIds))) : new Map<string, string>();
   const names = await userNames(tx, [r.createdBy, r.submittedBy, r.discountBy, r.approvedBy, r.deliveryConfirmedBy, ...allDocs.flatMap((d) => [d.uploadedBy, d.reviewedBy]), ...events.map((e) => e.actorId)]);
   const editable = r.status === 'draft' || r.status === 'docs_required';
-  const checks = p ? reservationChecks(r, p, lines, docs, required) : [];
+  const need = docsRequiredFor(required, r.prescriptionSource);
+  const checks = p ? reservationChecks(r, p, lines, docs, need) : [];
   const facility = loc ? canOnLocation(actor, loc, 'reservation.manage') : false;
   const review = loc ? canReview(actor, loc) : false;
   const s = r.status as ReservationStatus;
@@ -317,7 +320,7 @@ export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts
       confirmedByName: names.get(r.deliveryConfirmedBy ?? '') ?? null,
       delayed: isDeliveryDelayed(s, r.expectedDeliveryOn, todayIn(opts.timeZone)),
       receiptRequired,
-      documents: receiptDocs.map(docView),
+      documents: opts.hq && !review ? [] : receiptDocs.map(docView),
     },
     cancelReason: r.cancelReason,
     createdByName: names.get(r.createdBy ?? '') ?? null,
@@ -365,9 +368,10 @@ export async function reservationView(tx: Tx, r: Reservation, actor: Actor, opts
       serialLeft: l.serialLeft,
       imageUrl: (l.itemId && images.get(l.itemId)) || null,
     })),
-    documents: docs.map(docView),
+    // Finance opens a contract read-only: the identity documents stay with the shop and the contracts office.
+    documents: opts.hq && !review ? [] : docs.map(docView),
     events: events.map((e) => ({ id: e.id, kind: e.kind, fromStatus: e.fromStatus, toStatus: e.toStatus, body: e.body, data: e.data, actorName: names.get(e.actorId ?? '') ?? null, createdAt: e.createdAt })),
-    requiredDocs: required,
+    requiredDocs: need,
     checks,
     can: {
       edit: editable && facility && !opts.hq,

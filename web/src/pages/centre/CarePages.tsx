@@ -35,6 +35,7 @@ import { toast } from 'sonner';
 import { fullName, PatientDialog, PatientInitials, RegisterPatient } from '@/components/care/patients';
 import { IdentityFields, PatientFormCard, SignNowDialog, identityComplete, identityFromPatient, identityTaxCode, type IdentityValue } from '@/components/care/identity';
 import { ReservationStatusBadge, ReserveCta, useStartReservation } from '@/components/care/reservations';
+import { ChargeCard } from '@/components/telemed/ChargeCard';
 import { VisionOutcomeBadge } from '@/components/vision/vision';
 import { useStartVision } from './VisionPages';
 import { OutcomeBadge, ScreeningResult, TeleStatusBadge } from '@/components/care/result';
@@ -231,6 +232,7 @@ export function ScreeningPage() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {back}
+      <ChargeCard screeningId={s.id} />
       <ScreeningResult
         s={s}
         actions={

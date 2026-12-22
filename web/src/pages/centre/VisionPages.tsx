@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { ChargeCard } from '@/components/telemed/ChargeCard';
 import {
   ASTIG_ANSWERS,
   availableLevels,
@@ -369,7 +370,10 @@ function VisionSession({ id }: { id: string }) {
           </section>
         </>
       ) : (
-        <VisionResultView s={s} />
+        <>
+          {s.status === 'completed' && <ChargeCard visionId={s.id} />}
+          <VisionResultView s={s} />
+        </>
       )}
 
       {run && s.setup && (

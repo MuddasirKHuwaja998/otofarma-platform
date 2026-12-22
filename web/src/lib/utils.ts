@@ -1,26 +1,24 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { greetName, nameInitials, tidyName } from '@oto/shared';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Titles that come before a name ("Dott.ssa Valeria Conte" → "Valeria"). */
-const TITLE = /^(dott\.?(ssa)?|dr\.?|prof\.?(ssa)?|sig\.?(ra)?|ing\.?|avv\.?|arch\.?|rag\.?)$/i;
-
-/** The first name to greet someone with, skipping a title. */
+/** The first name to greet someone with: no title, no underscore ("muddsir_khuwaja" → "Muddsir"). */
 export function firstName(name: string | null | undefined): string {
-  const parts = (name ?? '').split(/\s+/).filter(Boolean);
-  return parts.find((p) => !TITLE.test(p)) ?? parts[0] ?? '';
+  return greetName(name);
 }
 
-export function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join('');
+/** Avatar letters ("Dott.ssa Valeria Conte" → "VC", "muddsir_khuwaja" → "MK"). */
+export function initials(name: string | null | undefined): string {
+  return nameInitials(name);
+}
+
+/** A person's name as it should read on screen ("ANNA FERRARO" → "Anna Ferraro"). */
+export function personName(name: string | null | undefined): string {
+  return tidyName(name);
 }
 
 /** Stable pleasant colour per person, for avatars. */

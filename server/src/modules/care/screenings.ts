@@ -10,6 +10,7 @@ import {
   type Trial,
 } from '@oto/shared';
 import { z } from 'zod';
+import { chargeForTest } from '../telemed/charges.js';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
 import { calibrationProfiles, locations, patients, screeningProtocols, screenings } from '../../db/schema.js';
@@ -236,6 +237,7 @@ export function registerScreeningRoutes(app: App, ctx: AppContext) {
         .returning();
       if (!u) throw blocked('This screening is already closed', [{ code: 'screening_closed' }]);
       await audit(tx, actor, { action: 'screening.completed', entityType: 'screening', entityId: s.id, summary: `AUDIOTEST ${s.number} completed: ${interpretation.outcome}`, data: { outcome: interpretation.outcome, trials: trials.length } });
+      await chargeForTest(tx, actor, { kind: 'hearing', testId: s.id, patientId: s.patientId, locationId: s.locationId });
       return u;
     });
     return { screening: await screeningView(db, updated) };

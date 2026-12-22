@@ -1,5 +1,5 @@
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
-import { PATIENT_CONSENT_VERSION, SEXES, ageOn, codiceFiscaleMatches, computeCodiceFiscale, isValidCodiceFiscale, nameKey, patientMissing, phoneDigits, signatureLooksReal, type Sex } from '@oto/shared';
+import { PATIENT_CONSENT_VERSION, SEXES, tidyName, ageOn, codiceFiscaleMatches, computeCodiceFiscale, isValidCodiceFiscale, nameKey, patientMissing, phoneDigits, signatureLooksReal, type Sex } from '@oto/shared';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
@@ -13,7 +13,13 @@ import { birthPlaceByCode, placeLabel } from './places.js';
 import { activeLocation } from '../supplies/centre.js';
 import { nextSeq, patientCode, patientInLocation, requireCentre, userNames, uuid } from './common.js';
 
-const name = z.string().trim().min(1).max(80);
+/** A patient's first or last name, tidied ("MARIO" or "mario" → "Mario", "d'angelo" → "D'Angelo"); careful spelling stays. */
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .transform((v) => tidyName(v) || v);
 const phone = z
   .string()
   .trim()

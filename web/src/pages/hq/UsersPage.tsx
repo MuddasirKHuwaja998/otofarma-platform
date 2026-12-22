@@ -12,7 +12,7 @@ import { Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, useCon
 import { ApiError, del, get, patch, post } from '@/lib/api';
 import { date, relative } from '@/lib/format';
 import { useMeta, useRefreshPeople, useRefreshSession, useSession } from '@/lib/session';
-import { cn } from '@/lib/utils';
+import { cn, firstName } from '@/lib/utils';
 
 const ROLES = ['owner', 'hq_admin', 'deal_manager', 'hq_approver', 'hq_reviewer', 'network_ops', 'warehouse', 'hq_clinical', 'hq_contracts', 'hq_finance', 'centre_manager', 'centre_staff'];
 
@@ -156,7 +156,7 @@ const pwOk = (p: string) => p.length >= 10 && /[A-Za-z]/.test(p) && /\d/.test(p)
 /** What to send the person: the address, their email and password, ready to paste into WhatsApp or an email. */
 function CredentialsCard({ name, email, password, signInUrl }: { name: string; email: string; password: string; signInUrl: string }) {
   const { t } = useTranslation();
-  const text = t('users.credentialsMessage', { name: name.split(' ')[0], url: signInUrl, email, password });
+  const text = t('users.credentialsMessage', { name: firstName(name), url: signInUrl, email, password });
   return (
     <div className="grid gap-3">
       <div className="flex items-center gap-2 rounded-xl bg-success-soft px-3 py-2.5 text-sm font-medium text-success">

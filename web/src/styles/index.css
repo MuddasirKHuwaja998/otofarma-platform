@@ -198,3 +198,8 @@
   .hover-lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--line-strong); }
   .accent-glow { box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 35%, transparent), 0 12px 32px -12px color-mix(in oklch, var(--accent) 55%, transparent); }
 }
+
+/* Oto and the notifications stay above a bar fixed to the bottom of the screen (lib/bottomBar.ts). */
+html[data-oto-bar] .oto-fab { bottom: calc(var(--oto-bar, 72px) + 10px); }
+html[data-oto-bar] .oto-tip { bottom: calc(var(--oto-bar, 72px) + 104px); }
+html[data-oto-bar] [data-sonner-toaster] { --offset-bottom: calc(var(--oto-bar, 72px) + 112px) !important; --mobile-offset-bottom: calc(var(--oto-bar, 72px) + 104px) !important; }

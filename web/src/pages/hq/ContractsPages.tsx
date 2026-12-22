@@ -28,7 +28,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { RESERVATION_DOCS, SERIAL_PATTERN, type ReservationDoc, type ReservationStatus } from '@oto/shared';
+import { CONDITIONAL_DOCS, RESERVATION_DOCS, SERIAL_PATTERN, type ReservationDoc, type ReservationStatus } from '@oto/shared';
 import { fullName, PatientInitials } from '@/components/care/patients';
 import {
   ContractPatientCard,
@@ -208,13 +208,14 @@ function RequiredDocsDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         <Skeleton className="h-48 rounded-xl" />
       ) : (
         <div className="grid gap-2">
-          {RESERVATION_DOCS.filter((d) => d !== 'other').map((d) => (
+          {RESERVATION_DOCS.filter((d) => d !== 'other' && !CONDITIONAL_DOCS.includes(d)).map((d) => (
             <label key={d} className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5 text-sm hover:bg-surface-2">
               <Checkbox checked={sel.includes(d)} onCheckedChange={(v) => setSel((x) => (v ? [...x, d] : x.filter((k) => k !== d)))} />
               <span>{t(`res.docKind.${d}`)}</span>
             </label>
           ))}
           <p className="mt-2 text-xs text-subtle">{t('contracts.requiredDocsHint')}</p>
+          <p className="text-xs text-subtle">{t('contracts.prescriptionAlways')}</p>
           <div className="mt-3 grid gap-1 border-t border-line pt-4">
             <p className="text-[13px] font-semibold">{t('contracts.deliverySection')}</p>
             <label className="flex cursor-pointer items-start gap-3 rounded-lg px-1 py-1.5 text-sm hover:bg-surface-2">
@@ -235,6 +236,7 @@ function RequiredDocsDialog({ open, onOpenChange }: { open: boolean; onOpenChang
 // One reservation, as the contracts office handles it
 
 function ContractDetail({ id }: { id: string }) {
+  const can = useCan();
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -293,9 +295,10 @@ function ContractDetail({ id }: { id: string }) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <Link to="/hq/reservations" className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted hover:text-fg">
+      {/* Finance opens contracts from its commissions: back goes there. */}
+      <Link to={can('reservation.review') ? '/hq/reservations' : '/hq/commissions'} className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted hover:text-fg">
         <ArrowLeft className="size-4" />
-        {t('nav.contracts')}
+        {can('reservation.review') ? t('nav.contracts') : t('nav.commissions')}
       </Link>
 
       <section className="card flex flex-wrap items-center gap-4 p-5 sm:p-6">
@@ -316,7 +319,7 @@ function ContractDetail({ id }: { id: string }) {
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[11px] text-subtle">{t('res.total')}</p>
+          <p className="text-[11px] text-subtle">{t('res.totalVat')}</p>
           <p className="text-[24px] font-semibold tracking-tight tabular-nums">{money(r.totalCents)}</p>
         </div>
       </section>
@@ -414,6 +417,7 @@ function ContractDetail({ id }: { id: string }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
+          {can('reservation.review') && (
           <Card icon={FileText} title={t('contracts.documents')} subtitle={r.can.review ? t('contracts.documentsHint') : undefined}>
             <DocumentGrid
               docs={r.documents}
@@ -437,6 +441,7 @@ function ContractDetail({ id }: { id: string }) {
               }
             />
           </Card>
+          )}
           <Card icon={Headphones} title={t('res.step.products')}>
             <LinesList lines={r.lines} />
             <div className="mt-3">
@@ -451,7 +456,7 @@ function ContractDetail({ id }: { id: string }) {
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
           <Card icon={UserRound} title={t('res.contractPatient')}>
             <ContractPatientCard r={r} />
-            {r.screening && (
+            {r.screening && can('clinical.view') && (
               <Link to={`/hq/screenings/${r.screening.id}`} className="mt-3 inline-flex text-[13px] font-medium text-accent-text hover:underline">
                 {t('res.linkedScreening', { number: r.screening.number })}
               </Link>

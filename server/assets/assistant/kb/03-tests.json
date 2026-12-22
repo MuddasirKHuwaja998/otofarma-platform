@@ -44,10 +44,16 @@
    "price of the hearing test",
    "quanto costa una visita"
   ],
-  "a": "I prezzi dei servizi di **Telemedicina** (AUDIOTEST, VISTATEST, Teleaudiologia) non sono ancora inseriti nella piattaforma: arriveranno con il listino della sede e poi i totali si calcoleranno da soli. Per ora chiedi alla sede. I prezzi degli apparecchi ODIENS invece ci sono già (€ 1.500 ad apparecchio).",
+  "a": "Prezzi di ogni screening (AUDIOTEST, VISTATEST), **IVA inclusa**:\n- **Test da solo: € 20**\n- **Consulto con il medico dopo il test: + € 29**\n- **Test + consulto prenotati insieme: € 49**\nQuando un test è completato, il prezzo compare sotto il risultato e in **Telemedicina → Prezzi e incassi**, da incassare in negozio.",
   "rel": [
-   "odiens.price"
-  ]
+   "telemed.pay",
+   "telemed.consult_addon",
+   "agenda.link"
+  ],
+  "go": {
+   "to": "/centre/incassi",
+   "label": "Apri Prezzi e incassi"
+  }
  },
  {
   "id": "audiotest.overview",
@@ -352,7 +358,10 @@
    "i risultati sono validi",
    "protocollo non approvato",
    "solo dimostrazione",
-   "risultati solo per formazione"
+   "risultati solo per formazione",
+   "chi approva l'audiotest",
+   "quando sarà approvato il test",
+   "team clinico"
   ],
   "a": "Finché il **team clinico di Otofarma** non approva il protocollo, AUDIOTEST (e VISTATEST) sono in **modalità di prova**: i risultati servono per dimostrazione e formazione. Quando la sede approva il protocollo, la scritta sparisce.",
   "rel": [
@@ -378,6 +387,29 @@
   "rel": [
    "audiotest.trial",
    "hq.clinical"
+  ]
+ },
+ {
+  "id": "audiotest.stuck",
+  "area": "audiotest",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "L’AUDIOTEST non parte o si blocca",
+  "q": [
+   "l'audiotest non parte",
+   "non riesco a iniziare il test dell'udito",
+   "il test dell'udito si è bloccato",
+   "audiotest fermo",
+   "il test dell'udito non va avanti",
+   "il test si è messo in pausa da solo"
+  ],
+  "a": "Controlla: **cuffie collegate** e **volume** alzato. Nel passaggio **Ambiente e volume** il pulsante per andare avanti si attiva quando spunti **Volume impostato come indicato** e, se il rumore non è stato misurato (per esempio microfono non consentito), anche **Confermo che l’ambiente è silenzioso**. Il test si mette **in pausa da solo** se cambi app o spegni lo schermo: premi **Riprendi**. Se la pagina resta ferma, **Ricarica la pagina**: i risultati già registrati non si perdono.",
+  "rel": [
+   "audiotest.no_sound",
+   "audiotest.mic",
+   "audiotest.pause"
   ]
  },
  {
@@ -469,7 +501,9 @@
    "quanto lontano dallo schermo",
    "devo misurare la distanza",
    "distanza per la prova di lettura",
-   "distance from screen"
+   "distance from screen",
+   "a che distanza si siede il paziente",
+   "quanti metri dallo schermo"
   ],
   "a": "Scegli **50 cm, 1 m, 2 m o 3 m** in **Distanza dallo schermo**: con un tablet di solito **2 m**. Misura la distanza con un **metro** (è una delle condizioni da spuntare). La vista da vicino invece si fa sempre a **40 cm**.",
   "rel": [
@@ -683,6 +717,29 @@
   },
   "rel": [
    "vista.guided"
+  ]
+ },
+ {
+  "id": "vista.stuck",
+  "area": "vista",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Il VISTATEST non parte o si blocca",
+  "q": [
+   "il test della vista non parte",
+   "non riesco a iniziare il vistatest",
+   "il pulsante inizia non funziona",
+   "vistatest bloccato",
+   "il vistatest si è fermato",
+   "non va avanti il test della vista"
+  ],
+  "a": "Controlla in ordine: 1) **Taratura**: appoggia una carta sul rettangolo e muovi il cursore finché coincide (finché è **Da tarare** le prove non partono). 2) **Distanza**: se compare “troppo piccola per lo schermo”, scegli una distanza minore. 3) Per andare avanti premi **Prossima** (o **Salta questa prova**). Se la pagina resta ferma, premi **Ricarica la pagina**: le prove già fatte restano salvate e riprendi da dove eri.",
+  "rel": [
+   "vista.calibration",
+   "vista.distance",
+   "vista.resume"
   ]
  },
  {

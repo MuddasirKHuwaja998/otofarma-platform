@@ -47,7 +47,7 @@ export const LINES = {
   clarify: ['Vuoi sapere di una di queste due cose?', 'Ho due risposte possibili: quale ti serve?', 'Intendi questo o quest’altro?'],
   suggest: ['Non sono sicuro di aver capito bene. Forse intendevi:', 'Credo tu stia cercando una di queste:', 'Ci sono vicino, ma voglio essere sicuro. Intendi una di queste?'],
   none: [
-    'Mi dispiace {name}, su questo non ho una risposta sicura e preferisco non inventare.',
+    'Mi dispiace, {name}: su questo non ho una risposta sicura e preferisco non inventare.',
     'Questa non la so ancora, {name}. Non voglio darti un’informazione sbagliata.',
     'Su questo non ho una risposta affidabile, mi spiace.',
   ],
@@ -62,11 +62,12 @@ export const LINES = {
   related: 'Ti può servire anche:',
   next: 'Dopo questo, di solito serve:',
   nothingMore: 'Su questo ti ho detto tutto quello che so. Vuoi chiedermi altro?',
-  answerLead: ['Certo, {name}.', 'Ecco, {name}:', 'Te lo spiego subito, {name}.', '{name}, ecco come fare:'],
+  answerLead: ['Certo, {name}.', 'Ecco, {name}.', 'Te lo spiego subito, {name}.', 'Volentieri, {name}.'],
 } as const;
 
 export function say(line: string, name: string): string {
   let s = name ? line.replace(/\{name\}/g, name) : line.replace(/\{name\},\s*/g, '').replace(/,?\s*\{name\}/g, '');
+  s = s.replace(/,\s*([,:!.?])/g, '$1');
   s = s.replace(/\s+([,.:!?])/g, '$1').trim();
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

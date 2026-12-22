@@ -64,13 +64,14 @@ describe('ODIENS contract', () => {
     expect(after).not.toContain('doc:contract');
     expect(after).not.toContain('doc:consent');
 
-    // The PDF: four copies, for the shop and for head office.
+    // The PDF: one page (Miko), for the shop, the patient and head office alike; old "?copy=" links still work.
     const pdf = await t.app.inject({ method: 'GET', url: `/api/centre/reservations/${r.id}/contract.pdf`, headers: { cookie: anna.cookie } });
     expect(pdf.statusCode).toBe(200);
     expect(pdf.headers['content-disposition']).toContain('-firmata.pdf');
-    expect(pdf.rawPayload.toString('latin1')).toMatch(/\/Count 4/);
-    const one = await t.app.inject({ method: 'GET', url: `/api/centre/reservations/${r.id}/contract.pdf?copy=patient`, headers: { cookie: anna.cookie } });
-    expect(one.rawPayload.toString('latin1')).toMatch(/\/Count 1/);
+    expect(pdf.rawPayload.toString('latin1')).toMatch(/\/Count 1\b/);
+    const old = await t.app.inject({ method: 'GET', url: `/api/centre/reservations/${r.id}/contract.pdf?copy=patient`, headers: { cookie: anna.cookie } });
+    expect(old.statusCode).toBe(200);
+    expect(old.rawPayload.toString('latin1')).toMatch(/\/Count 1\b/);
     expect((await t.app.inject({ method: 'GET', url: `/api/hq/reservations/${r.id}/contract.pdf`, headers: { cookie: federica.cookie } })).statusCode).toBe(200);
 
     // The ID documents, then it can be sent without any paper contract.

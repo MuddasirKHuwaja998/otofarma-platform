@@ -76,6 +76,8 @@ const AREA_RULES: [RegExp, string, string][] = [
   [/^\/centre\/sales/, 'sales', 'Vendite'],
   [/^\/centre\/commissions/, 'commissions', 'Provvigioni'],
   [/^\/centre\/(requests|stock|listino)/, 'materials', 'Materiali'],
+  [/^\/centre\/agenda/, 'agenda', 'Agenda'],
+  [/^\/centre\/incassi/, 'charges', 'Prezzi e incassi'],
   [/^\/centre\/?$/, 'home', 'Dashboard'],
   [/^\/hq/, 'hq', 'Sede'],
   [/^\/account/, 'account', 'Account'],
@@ -99,6 +101,8 @@ const STARTERS: Record<string, string[]> = {
   commissions: ['commissions.shop', 'sales.overview'],
   materials: ['materials.request', 'materials.stock', 'materials.pricelist'],
   account: ['general.password_change', 'general.language', 'general.mfa'],
+  agenda: ['agenda.new', 'agenda.link', 'agenda.hours', 'agenda.arrived'],
+  charges: ['telemed.pay', 'telemed.prices', 'telemed.consult_addon'],
   ownerHq: ['hq.shop_view', 'hq.buying', 'hq.contracts_review', 'hq.users_invite'],
   hq: ['hq.contracts_review', 'hq.users_password', 'hq.commissions', 'hq.screenings'],
 };
@@ -122,7 +126,7 @@ const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list
 export function hello(engine: Engine, person: Person, page?: string | null, now = new Date()): Reply {
   const area = areaOf(page);
   const name = person.firstName;
-  const lines = [`${greetingNow(now)}${name ? ` ${name}` : ''}! 👋 Sono **Oto**, l’assistente della piattaforma.`];
+  const lines = [`${greetingNow(now)}${name ? `, ${name}` : ''}! 👋 Sono **Oto**, l’assistente della piattaforma.`];
   if (person.isOwner) lines.push('Come **Titolare** puoi chiedermi di tutta la sede e anche di come lavora un negozio.');
   else if (person.shopName && person.canCentre) lines.push(`Ti aiuto con il lavoro del negozio **${person.shopName}**: pazienti, test, contratti ODIENS e consegne.`);
   else lines.push('Ti spiego ogni sezione e ti porto alla pagina giusta.');
@@ -232,16 +236,21 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
 
   // A greeting in front of a question: greet back, then answer the question.
   const g = stripGreeting(message);
-  const greet = g.greeted ? `${greetingNow()}${name ? ` ${name}` : ''}! 😊` : '';
+  const greet = g.greeted ? `${g.word ?? greetingNow()}${name ? `, ${name}` : ''}! 😊` : '';
   const text = g.greeted ? g.rest : message;
 
   // Small talk (only when there is no real question in it).
   // Small talk counts only if what is left is not a real question the knowledge base can answer.
   const isQuestion = (rest: string) => {
     const ra = engine.analyse(rest);
-    return ra.tokens.length > 0 && (engine.search(ra, { audience: person.audience, limit: 1 })[0]?.score ?? 0) >= 0.45;
+    const top = engine.search(ra, { audience: person.audience, limit: 1 })[0]?.score ?? 0;
+    // One stray word ("domani") does not make a question; two meaningful words, or one very clear one, do.
+    return ra.tokens.length > 0 && (ra.tokens.length >= 2 ? top >= 0.5 : ra.tokens[0]!.startsWith('_') && top >= 0.8);
   };
-  const st = matchSmallTalk(text, isQuestion);
+  // A clear question about the platform is never taken for small talk ("voglio la piattaforma in inglese").
+  const whole = engine.analyse(text);
+  const clearQuestion = whole.tokens.length >= 2 && (engine.search(whole, { audience: person.audience, limit: 1 })[0]?.score ?? 0) >= THRESHOLDS.sure;
+  const st = clearQuestion ? null : matchSmallTalk(text, isQuestion);
   if (st) {
     if (!isQuestion(st.rest)) {
       const line = fillSmallTalk(pick(st.rule.replies), name);
@@ -251,10 +260,14 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
     }
   }
   if (g.greeted && !fold(text).split(' ').filter(Boolean).length) {
-    return { kind: 'smalltalk', text: fillSmallTalk('{greeting} {name}! 👋 Come posso aiutarti con la piattaforma?', name), feedback: false, options: starters(engine, person, page) };
+    return { kind: 'smalltalk', text: fillSmallTalk(`${g.word ?? '{greeting}'}, {name}! 👋 Come posso aiutarti con la piattaforma?`, name), feedback: false, options: starters(engine, person, page) };
   }
 
   const a = engine.analyse(text);
+  // Only numbers left ("quanto fa 2 più 2"): nothing about the platform to answer.
+  if (a.tokens.length && a.tokens.every((tk) => /^\d+$/.test(tk))) {
+    return { kind: 'out_of_scope', text: [greet, sayOne(LINES.outOfScope, name)].filter(Boolean).join(' '), options: starters(engine, person, page), feedback: false, confidence: 0 };
+  }
   let hits = engine.search(a, { audience: person.audience, area });
   let decision = decide(hits);
 
@@ -263,7 +276,8 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
   // context wins when the question alone is unsure, or when it alone would jump to a different topic.
   if (last && (a.tokens.length <= 3 || FOLLOW_UP_HINT.test(fold(text)))) {
     const a2 = engine.analyse(`${text} ${last.title}`);
-    const hits2 = engine.search(a2, { audience: person.audience, area: last.area });
+    // The previous answer itself is not a candidate: a follow-up asks for something new about the same topic.
+    const hits2 = engine.search(a2, { audience: person.audience, area: last.area }).filter((h) => h.entry.id !== last.id);
     const d2 = decide(hits2);
     const sameTopic = d2.kind === 'answer' && d2.hit.entry.id !== last.id && d2.hit.entry.area === last.area;
     if (d2.kind === 'answer' && d2.hit.entry.id !== last.id && (decision.kind !== 'answer' || (sameTopic && decision.hit.entry.area !== last.area))) {
@@ -271,6 +285,23 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
       decision = d2;
     }
   }
+
+  // One word that several answers fit well ("firma": the patient's or the contract's?) is a choice, not a guess; one
+  // word naming a section ("agenda", "pazienti") gets that section's overview.
+  if (a.tokens.length === 1 && !last) {
+    const strong = hits.filter((h) => h.score >= 0.8);
+    const overview = strong.find((h) => h.entry.id.endsWith('.overview'));
+    if (overview) decision = { kind: 'answer', hit: overview };
+    else if (decision.kind === 'answer' && strong.length >= 3) decision = { kind: 'suggest', options: strong.slice(0, 3) };
+  }
+  // Between two close answers, one meant for this person and one for others (a shop asking about takings: the shop's
+  // page or head office's), the person's own one is the answer.
+  if (decision.kind === 'clarify' && !person.isOwner) {
+    const mine = decision.options.filter((h) => suits(h.entry, person));
+    if (mine.length === 1 && mine[0]!.score >= THRESHOLDS.low) decision = { kind: 'answer', hit: mine[0]! };
+  }
+  // Suggestions meant for this person come first.
+  if (decision.kind === 'suggest' && !person.isOwner) decision.options.sort((x, y) => Number(suits(y.entry, person)) - Number(suits(x.entry, person)));
 
   const corrected = a.corrected;
   switch (decision.kind) {

@@ -42,6 +42,8 @@ import { registerShopViewRoutes } from './modules/shopview/routes.js';
 import { registerPlaceRoutes } from './modules/care/places.js';
 import { registerVisionRoutes } from './modules/care/vision.js';
 import { registerAssistantRoutes } from './modules/assistant/routes.js';
+import { registerAgendaRoutes } from './modules/telemed/agenda.js';
+import { registerTelemedChargeRoutes } from './modules/telemed/charges.js';
 import { registerFacilityDashboard } from './modules/care/dashboard.js';
 import { registerPatientRoutes } from './modules/care/patients.js';
 import { registerScreeningRoutes } from './modules/care/screenings.js';
@@ -188,6 +190,8 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
   registerPlaceRoutes(app);
   registerVisionRoutes(app, ctx);
   registerAssistantRoutes(app, ctx);
+  registerTelemedChargeRoutes(app, ctx);
+  registerAgendaRoutes(app, ctx);
   registerFacilityDashboard(app, ctx);
 
   // Serve the built web app with a single-page fallback.

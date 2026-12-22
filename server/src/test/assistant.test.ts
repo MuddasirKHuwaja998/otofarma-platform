@@ -96,7 +96,7 @@ describe('assistant: understanding', () => {
     expect(respond(engine, shop, 'che tempo fa domani').kind).toBe('out_of_scope');
     const both = respond(engine, shop, 'buongiorno, dove trovo odiens?');
     expect(both.entryId).toBe('odiens.overview');
-    expect(both.text).toMatch(/^(Buongiorno|Buon pomeriggio|Buonasera) Anna/);
+    expect(both.text).toMatch(/^(Buongiorno|Buon pomeriggio|Buonasera), Anna!/);
   });
 
   it('masks personal details typed into a question', () => {
@@ -114,6 +114,21 @@ describe('assistant: API', () => {
     miko = await login(t.app, 'miko');
   });
   afterAll(async () => t.close());
+
+  it('greets people by a clean first name, whatever was typed as their name', async () => {
+    const admin = await login(t.app, 'admin');
+    const made = await admin.post('/api/admin/users', { name: 'muddsir_khuwaja', email: 'muddsir@demo.otofarma.test', password: 'Muddsir2027!xyz', preset: 'full' });
+    expect(made.status, JSON.stringify(made.body)).toBe(200);
+    const me = await login(t.app, 'muddsir', 'Muddsir2027!xyz');
+    expect((await me.get('/api/auth/session')).body.user.name).toBe('Muddsir Khuwaja');
+    const h = await me.get('/api/assistant/hello?page=/hq');
+    expect(h.body.name).toBe('Muddsir');
+    expect(h.body.reply.text).toContain('Muddsir');
+    expect(h.body.reply.text).not.toContain('_');
+    const who = await me.post('/api/assistant/ask', { message: 'chi sono?' });
+    expect(who.body.reply.text).toContain('Muddsir Khuwaja');
+    expect(who.body.reply.text).not.toMatch(/muddsir_|khuwaja\b/);
+  });
 
   it('says hello by name, answers, logs, takes feedback; head office sees what was not answered', async () => {
     const h = await anna.get('/api/assistant/hello?page=/centre');

@@ -1,4 +1,4 @@
-import { CENTRE_ROLES, HQ_ROLES } from '@oto/shared';
+import { CENTRE_ROLES, HQ_ROLES, greetName, tidyName } from '@oto/shared';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
@@ -39,9 +39,10 @@ async function personOf(ctx: AppContext, actor: Actor): Promise<Person> {
     const [l] = await ctx.db.select({ name: locations.name }).from(locations).where(eq(locations.id, actor.activeLocationId));
     shopName = l?.name ?? null;
   }
-  const fullName = actor.name.trim();
+  // "muddsir_khuwaja", an email or capitals become a name to greet ("Muddsir"), never with an underscore.
+  const fullName = tidyName(actor.name) || actor.name.trim();
   return {
-    firstName: fullName.split(/\s+/)[0] ?? '',
+    firstName: greetName(actor.name),
     fullName,
     audience: owner ? 'owner' : canHq ? 'hq' : 'shop',
     isOwner: owner,

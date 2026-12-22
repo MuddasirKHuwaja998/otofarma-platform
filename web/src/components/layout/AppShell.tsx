@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   MessageCircleQuestion,
+  CalendarDays,
+  Euro,
   ArrowLeft,
   Bell,
   Boxes,
@@ -97,6 +99,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
   // highlighted (Miko, December 2026), then contracts and sales, then materials.
   const shop = ([
     { to: '/centre', label: t('centre.nav.home'), icon: Home, end: true },
+    { to: '/centre/agenda', label: t('centre.nav.agenda'), icon: CalendarDays, permission: 'patient.manage' },
     { to: '/centre/patients', label: t('centre.nav.patients'), icon: UsersRound, permission: 'patient.manage' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   const telemedicine: NavSection = {
@@ -106,6 +109,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
       { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
       { to: '/centre/vista', label: t('centre.nav.vision'), icon: Eye, permission: 'screening.run' },
       { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
+      { to: '/centre/incassi', label: t('centre.nav.charges'), icon: Euro, permission: 'screening.run' },
     ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
   };
   const selling: NavSection = {
@@ -167,6 +171,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
   // Head office's finance office: module 06.
   const finance = ([
     { to: '/hq/commissions', label: t('nav.commissions'), icon: CircleDollarSign, permission: 'commission.manage', badge: home?.commissions?.toApprove, badgeTone: 'accent' },
+    { to: '/hq/telemedicina', label: t('nav.telemedMoney'), icon: Euro, permission: 'commission.manage' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   if (finance.length) sections.push({ label: t('nav.financeArea'), items: finance });
   // The shop side in one line: the Owner opens any shop; someone who also works in a shop goes to theirs.

@@ -6,8 +6,9 @@ import { drawSignature } from '../../lib/pdfSignature.js';
 
 /**
  * The ODIENS "Commissione di prenotazione e acquisto apparecchi acustici" (2027 form, with insurance), drawn as on the
- * paper and filled in from the reservation: four copies (ODIENS, patient, shop, operator), each with the patient's
- * signatures on the lines where the paper asks for them. Texts are the form's own, word for word.
+ * paper and filled in from the reservation, on ONE page (Miko, December 2026: one page, not one per copy), with the
+ * patient's signatures on the lines where the paper asks for them. Texts are the form's own, word for word. Whoever
+ * needs another copy prints the same page again.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -17,8 +18,6 @@ const TABO = path.resolve(here, '..', '..', '..', 'assets', 'odiens-tabo.png');
 const INK = '#111111';
 const GREY = '#555555';
 const FILL = '#0b2a6f'; // filled-in values, like a pen
-
-export const COPY_LABELS = ['1 - COPIA ODIENS SRL', '2 - COPIA PAZIENTE', '3 - COPIA PER L’OTTICA', '4 - COPIA OPERATORE'];
 
 export interface OdiensContractInput {
   number: string | null;
@@ -101,7 +100,7 @@ function signLine(doc: Doc, x: number, y: number, w: number, s: SignatureStrokes
   signature(doc, s, cx + 4, y - 3.5, x + w - cx - 8, 10.5);
 }
 
-function page(doc: Doc, d: OdiensContractInput, copy: string) {
+function page(doc: Doc, d: OdiensContractInput) {
   const L = 22;
   const R = doc.page.width - 22;
   const W = R - L;
@@ -359,14 +358,11 @@ function page(doc: Doc, d: OdiensContractInput, copy: string) {
   const notes = [d.notes, extraNotes, signedNote].filter(Boolean).join(' · ');
   doc.font('Helvetica').fontSize(5.8).fillColor(FILL).text(safe(notes), L + 62, fy + 30.6, { width: W - 70, height: 14, ellipsis: true });
 
-  doc.font('Helvetica').fontSize(7).fillColor(INK).text(copy, L, 808, { width: W, align: 'center', lineBreak: false });
 }
 
-export function renderOdiensContract(d: OdiensContractInput, copies: string[] = COPY_LABELS): Promise<Buffer> {
+export function renderOdiensContract(d: OdiensContractInput): Promise<Buffer> {
   return render({ size: 'A4', margin: 0, autoFirstPage: false, info: { Title: `Commissione ODIENS ${d.number ?? ''}`.trim(), Author: 'ODIENS SRL' } }, (doc) => {
-    for (const c of copies) {
-      doc.addPage({ size: 'A4', margin: 0 });
-      page(doc, d, c);
-    }
+    doc.addPage({ size: 'A4', margin: 0 });
+    page(doc, d);
   });
 }
