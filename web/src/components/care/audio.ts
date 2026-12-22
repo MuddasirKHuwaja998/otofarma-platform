@@ -19,7 +19,11 @@ export class TonePlayer {
   /** Must run from a tap or click, so the browser allows sound. */
   async unlock(): Promise<void> {
     const ctx = this.context();
-    if (ctx.state !== 'running') await ctx.resume();
+    if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]);
+  }
+  /** False when the browser has suspended the sound (it needs a tap to come back). */
+  get running(): boolean {
+    return this.ctx?.state === 'running';
   }
 
   /** Plays a tone and resolves when it has finished. */
@@ -54,13 +58,31 @@ export class TonePlayer {
     const entry = { osc, gain };
     this.live.push(entry);
     return new Promise((resolve) => {
-      osc.onended = () => {
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(guard);
         this.live = this.live.filter((x) => x !== entry);
-        osc.disconnect();
-        gain.disconnect();
-        merger.disconnect();
+        try {
+          osc.disconnect();
+          gain.disconnect();
+          merger.disconnect();
+        } catch {
+          /* already disconnected */
+        }
         resolve();
       };
+      osc.onended = finish;
+      // If the browser suspends the sound (screen locked, headphones reconnected), the test never waits forever.
+      const guard = setTimeout(() => {
+        try {
+          osc.stop();
+        } catch {
+          /* already stopped */
+        }
+        finish();
+      }, (end - ctx.currentTime) * 1000 + 700);
     });
   }
 
@@ -97,6 +119,8 @@ export async function measureRoom(opts: { seconds: number; onLevel: (dbfs: numbe
   const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new Ctor();
   try {
+    if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]);
+    if (ctx.state !== 'running') throw new Error('The microphone could not be read');
     const src = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;

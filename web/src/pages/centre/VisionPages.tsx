@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Ban, Check, ChevronRight, CircleCheck, Eye, FlaskConical, Plus, Printer, Ruler, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Ban, Check, ChevronRight, CircleCheck, Eye, FlaskConical, Play, Plus, Printer, Ruler, SkipForward, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -224,7 +224,8 @@ function VisionSession({ id }: { id: string }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const { data: s, isLoading, error } = useQuery({ queryKey: ['vision', id], queryFn: () => get<{ screening: VisionScreening }>(`/api/centre/vision/${id}`).then((x) => x.screening) });
-  const [run, setRun] = useState<{ test: VisionTest; eye?: 'R' | 'L' } | null>(null);
+  const [run, setRun] = useState<{ test: VisionTest; eye?: 'R' | 'L'; guided?: boolean } | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const set = (x: { screening: VisionScreening }) => {
     qc.setQueryData(['vision', id], x.screening);
     void qc.invalidateQueries({ queryKey: ['vision-list'] });
@@ -242,6 +243,25 @@ function VisionSession({ id }: { id: string }) {
 
   if (error) return <p className="card p-8 text-center text-muted">{t('vision.notFound')}</p>;
   if (isLoading || !s) return <Skeleton className="h-[70vh] rounded-[var(--radius)]" />;
+
+  // Every test still to do, in order (one eye, then the other), for the guided sequence.
+  const todo = pendingRuns(s);
+  const nextOf = (after?: { test: VisionTest; eye?: 'R' | 'L' }) => {
+    const key = (x: { test: VisionTest; eye?: 'R' | 'L' }) => `${x.test}:${x.eye ?? ''}`;
+    const skip = new Set(skipped);
+    if (after) skip.add(key(after));
+    return todo.find((x) => !skip.has(key(x))) ?? null;
+  };
+  const startGuided = async (x: { test: VisionTest; eye?: 'R' | 'L' } | null) => {
+    if (!x) return;
+    try {
+      await SetupCtx.current?.();
+      setRun({ ...x, guided: true });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const firstGuided = todo[0] ?? null;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
@@ -276,6 +296,36 @@ function VisionSession({ id }: { id: string }) {
         <>
           <SafetyNote />
           <SetupCard s={s} />
+          <section className="card flex flex-wrap items-center gap-4 border-accent/30 bg-accent-soft/40 p-5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-fg">
+              <Play className="size-5" />
+            </span>
+            <div className="grid min-w-0 flex-1 gap-0.5">
+              <h2 className="text-[16px] font-semibold">{firstGuided ? t('vision.guided.title') : t('vision.guided.allDone')}</h2>
+              <p className="text-[13px] text-muted">
+                {firstGuided ? t('vision.guided.body', { count: todo.length, minutes: Math.max(1, Math.round(todo.reduce((a, x) => a + RUN_MINUTES[x.test], 0))) }) : t('vision.guided.allDoneBody')}
+              </p>
+            </div>
+            {firstGuided ? (
+              <Button variant="primary" size="lg" onClick={() => void startGuided(nextOf())}>
+                <Play />
+                {todo.length < pendingRuns({ ...s, results: {}, done: {} as VisionScreening['done'] }).length ? t('vision.guided.continue') : t('vision.guided.start')}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="lg"
+                disabled={!s.can.complete}
+                loading={complete.isPending}
+                onClick={async () => {
+                  if (await confirm({ title: t('vision.completeQ'), body: t('vision.completeBody'), confirmLabel: t('vision.complete') })) complete.mutate();
+                }}
+              >
+                <CircleCheck />
+                {t('vision.complete')}
+              </Button>
+            )}
+          </section>
           <section className="grid gap-3">
             <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-subtle">{t('vision.testsTitle')}</h2>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -322,7 +372,38 @@ function VisionSession({ id }: { id: string }) {
         <VisionResultView s={s} />
       )}
 
-      {run && s.setup && <VisionRunner s={s} setup={s.setup} test={run.test} eye={run.eye} onClose={() => setRun(null)} />}
+      {run && s.setup && (
+        <VisionRunner
+          key={`${run.test}:${run.eye ?? ''}`}
+          s={s}
+          setup={s.setup}
+          test={run.test}
+          eye={run.eye}
+          onClose={() => {
+            setRun(null);
+            setSkipped([]);
+          }}
+          guided={
+            run.guided
+              ? {
+                  next: nextOf(run),
+                  goNext: (skip) => {
+                    const cur = run;
+                    if (skip) setSkipped((x) => [...x, `${cur.test}:${cur.eye ?? ''}`]);
+                    const n = nextOf(cur);
+                    if (n) void startGuided(n);
+                    else setRun(null);
+                  },
+                  finish: async () => {
+                    setRun(null);
+                    setSkipped([]);
+                    complete.mutate();
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }
@@ -558,7 +639,28 @@ function TestCard({ s, test, n, onRun }: { s: VisionScreening; test: VisionTest;
 
 type Body = Record<string, unknown>;
 
-function VisionRunner({ s, setup, test, eye, onClose }: { s: VisionScreening; setup: VisionSetup; test: VisionTest; eye?: 'R' | 'L'; onClose: () => void }) {
+/** The tests still to do, in the order the guided sequence runs them. */
+function pendingRuns(s: Pick<VisionScreening, 'results' | 'done'>): { test: VisionTest; eye?: 'R' | 'L' }[] {
+  const res = s.results as Record<string, Record<string, unknown> | undefined>;
+  const out: { test: VisionTest; eye?: 'R' | 'L' }[] = [];
+  for (const x of VISION_TESTS) {
+    if (PER_EYE_TESTS.includes(x)) {
+      for (const e of ['R', 'L'] as const) if (!res[x]?.[e]) out.push({ test: x, eye: e });
+    } else if (s.done[x] !== 'done') out.push({ test: x });
+  }
+  return out;
+}
+
+/** Rough minutes per run, to tell the operator how long the rest will take. */
+const RUN_MINUTES: Record<VisionTest, number> = { acuity: 1.5, near: 1.5, astig: 0.5, duo: 0.5, amsler: 0.7, contrast: 1, color: 1 };
+
+interface Guided {
+  next: { test: VisionTest; eye?: 'R' | 'L' } | null;
+  goNext: (skip: boolean) => void;
+  finish: () => void;
+}
+
+function VisionRunner({ s, setup, test, eye, onClose, guided }: { s: VisionScreening; setup: VisionSetup; test: VisionTest; eye?: 'R' | 'L'; onClose: () => void; guided?: Guided }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const t0 = useRef(Date.now());
@@ -587,10 +689,18 @@ function VisionRunner({ s, setup, test, eye, onClose }: { s: VisionScreening; se
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e3e6ee] px-4 py-3">
         <b className="text-[17px]">{title}</b>
         <span className="text-[14px] text-[#556]">{progress}</span>
-        <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[#cfd5e2] bg-white px-4 text-[15px]">
-          <X className="size-4" />
-          {t('vision.run.exit')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {guided && !saved && !save.isPending && (
+            <button type="button" onClick={() => guided.goNext(true)} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[#cfd5e2] bg-white px-4 text-[15px]">
+              <SkipForward className="size-4" />
+              {t('vision.guided.skip')}
+            </button>
+          )}
+          <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border-[1.5px] border-[#cfd5e2] bg-white px-4 text-[15px]">
+            <X className="size-4" />
+            {t('vision.run.exit')}
+          </button>
+        </div>
       </div>
       {saved || save.isPending || save.isError ? (
         <Centered>
@@ -614,9 +724,24 @@ function VisionRunner({ s, setup, test, eye, onClose }: { s: VisionScreening; se
                   </li>
                 ))}
               </ul>
-              <RunBtn primary onClick={onClose}>
-                {t('vision.run.back')}
-              </RunBtn>
+              {guided ? (
+                <div className="flex flex-wrap justify-center gap-3">
+                  {guided.next ? (
+                    <RunBtn primary onClick={() => guided.goNext(false)}>
+                      {t('vision.guided.next', { name: t(`vision.test.${guided.next.test}.title`) + (guided.next.eye ? ` · ${t(`vision.eyeLong.${guided.next.eye}`)}` : '') })}
+                    </RunBtn>
+                  ) : (
+                    <RunBtn primary onClick={guided.finish}>
+                      {t('vision.guided.finish')}
+                    </RunBtn>
+                  )}
+                  <RunBtn onClick={onClose}>{t('vision.guided.overview')}</RunBtn>
+                </div>
+              ) : (
+                <RunBtn primary onClick={onClose}>
+                  {t('vision.run.back')}
+                </RunBtn>
+              )}
             </>
           )}
         </Centered>

@@ -170,12 +170,13 @@ function ReservationList() {
             {t('res.new')}
           </Button>
         </div>
-        <ol className="relative mt-7 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <ol className="relative mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           {(
             [
               ['patient', UserRound],
               ['products', Headphones],
               ['payment', Wallet],
+              ['contract', PenLine],
               ['documents', Camera],
               ['send', Send],
             ] as [string, LucideIcon][]

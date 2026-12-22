@@ -90,4 +90,20 @@ describe('patient identity, codice fiscale and signed form', () => {
     expect(pdf.statusCode).toBe(200);
     expect(pdf.headers['content-disposition']).toContain('firmata');
   });
+
+  it('a signature that slid past the edge of the pad is kept on the edge, not refused, and the PDF is made', async () => {
+    // A finger that leaves the box keeps drawing (pointer capture): points below zero and past the width arrive.
+    const wild = { width: 600, height: 200, strokes: [Array.from({ length: 50 }, (_, i) => [-40 + i * 15, 100 + Math.round(Math.sin(i / 3) * 160)] as [number, number])] };
+    const body = { ...patientBody('Rita', 'Pagano', '+39 333 909 4004', 61), signature: { method: 'screen', strokes: wild } };
+    const r = await anna.post('/api/centre/patients', body);
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.patient.ready).toBe(true);
+    const pdf = await t.app.inject({ method: 'GET', url: `/api/centre/patients/${r.body.patient.id}/form.pdf`, headers: { cookie: anna.cookie } });
+    expect(pdf.statusCode).toBe(200);
+    // A scribble that is not a signature is still refused, with the field named.
+    const dot = { width: 600, height: 200, strokes: [[[10, 10], [11, 11]] as [number, number][]] };
+    const bad = await anna.post('/api/centre/patients', { ...patientBody('Rita', 'Paganello', '+39 333 909 4005', 61), signature: { method: 'screen', strokes: dot } });
+    expect(bad.status).toBe(400);
+    expect(Object.keys(bad.body.error.fields ?? {}).some((k) => k.startsWith('signature'))).toBe(true);
+  });
 });

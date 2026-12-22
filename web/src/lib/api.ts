@@ -1,4 +1,23 @@
 /** Thin API client. Every state-changing call carries the CSRF header the server requires. */
+import { toast } from 'sonner';
+import i18n from './i18n';
+
+// A request that takes long (usually the server waking up after a quiet period) gets a calm notice, so a slow
+// screen is never mistaken for a broken one.
+let pending = 0;
+let slowTimer: ReturnType<typeof setTimeout> | null = null;
+function started() {
+  pending++;
+  if (!slowTimer) slowTimer = setTimeout(() => toast.loading(i18n.t('common.slowServer'), { id: 'slow-server' }), 4500);
+}
+function finished() {
+  pending = Math.max(0, pending - 1);
+  if (pending === 0) {
+    if (slowTimer) clearTimeout(slowTimer);
+    slowTimer = null;
+    toast.dismiss('slow-server');
+  }
+}
 
 export class ApiError extends Error {
   constructor(
@@ -32,6 +51,7 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
   if (opts.idempotencyKey) headers['idempotency-key'] = opts.idempotencyKey;
   let res: Response;
+  started();
   try {
     res = await fetch(path, {
       method: opts.method ?? (opts.body || opts.form ? 'POST' : 'GET'),
@@ -41,10 +61,16 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
       signal: opts.signal,
     });
   } catch (e) {
+    finished();
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError(0, 'network', 'Cannot reach the server. Check your connection and try again.');
   }
-  const text = await res.text();
+  let text = '';
+  try {
+    text = await res.text();
+  } finally {
+    finished();
+  }
   let data: unknown = null;
   if (text) {
     try {

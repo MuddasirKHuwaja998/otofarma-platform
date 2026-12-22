@@ -91,9 +91,9 @@ export const DEFAULT_PROTOCOL: ScreeningProtocol = {
   maxFalseResponses: 2,
   toneMs: 1000,
   pulsed: true,
-  responseWindowMs: 1500,
-  gapMinMs: 1400,
-  gapMaxMs: 3200,
+  responseWindowMs: 1200,
+  gapMinMs: 1000,
+  gapMaxMs: 2400,
 };
 
 /** Hard limits no protocol may exceed. */

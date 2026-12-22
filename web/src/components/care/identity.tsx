@@ -247,21 +247,24 @@ export function SignaturePad({ onChange, height = 200 }: { onChange: (s: Strokes
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<[number, number][][]>([]);
-  const drawing = useRef(false);
+  const drawing = useRef<number | null>(null);
   const [empty, setEmpty] = useState(true);
   const size = useRef({ w: 600, h: height });
 
-  const redraw = () => {
-    const c = canvas.current;
-    if (!c) return;
-    const ctx = c.getContext('2d')!;
+  const pen = (ctx: CanvasRenderingContext2D, c: HTMLCanvasElement) => {
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size.current.w, size.current.h);
     ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = getComputedStyle(c).color || '#10213f';
+  };
+  const redraw = () => {
+    const c = canvas.current;
+    if (!c) return;
+    const ctx = c.getContext('2d')!;
+    pen(ctx, c);
+    ctx.clearRect(0, 0, size.current.w, size.current.h);
     for (const s of strokes.current) {
       if (!s.length) continue;
       ctx.beginPath();
@@ -271,11 +274,28 @@ export function SignaturePad({ onChange, height = 200 }: { onChange: (s: Strokes
       ctx.stroke();
     }
   };
+  // Only the new bit of line is drawn while the patient signs, so long signatures stay smooth on tablets.
+  const segment = (a: [number, number], b: [number, number]) => {
+    const c = canvas.current;
+    if (!c) return;
+    const ctx = c.getContext('2d')!;
+    pen(ctx, c);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0] + (a[0] === b[0] && a[1] === b[1] ? 0.1 : 0), b[1]);
+    ctx.stroke();
+  };
 
   useEffect(() => {
     const c = canvas.current!;
     const fit = () => {
-      const w = c.parentElement!.clientWidth;
+      const w = Math.max(1, c.parentElement!.clientWidth);
+      const old = size.current.w;
+      // A rotated tablet or a resized window: the signature is scaled with the box, never left outside it.
+      if (old > 0 && w !== old && strokes.current.length) {
+        const k = w / old;
+        strokes.current = strokes.current.map((st) => st.map(([x, y]) => [Math.round(x * k * 10) / 10, y] as [number, number]));
+      }
       const dpr = window.devicePixelRatio || 1;
       size.current = { w, h: height };
       c.width = Math.round(w * dpr);
@@ -283,6 +303,7 @@ export function SignaturePad({ onChange, height = 200 }: { onChange: (s: Strokes
       c.style.width = `${w}px`;
       c.style.height = `${height}px`;
       redraw();
+      if (w !== old && strokes.current.length) emit();
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -291,9 +312,12 @@ export function SignaturePad({ onChange, height = 200 }: { onChange: (s: Strokes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [height]);
 
+  /** The point under the finger, kept inside the box (a finger that slides out stays on the edge). */
   const point = (e: React.PointerEvent): [number, number] => {
     const r = canvas.current!.getBoundingClientRect();
-    return [Math.round((e.clientX - r.left) * 10) / 10, Math.round((e.clientY - r.top) * 10) / 10];
+    const x = Math.min(Math.max(e.clientX - r.left, 1), size.current.w - 1);
+    const y = Math.min(Math.max(e.clientY - r.top, 1), size.current.h - 1);
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
   };
   const emit = () => {
     const pts = strokes.current.flat().length;
@@ -305,6 +329,18 @@ export function SignaturePad({ onChange, height = 200 }: { onChange: (s: Strokes
     redraw();
     emit();
   };
+  const end = () => {
+    if (drawing.current === null) return;
+    drawing.current = null;
+    // Very long signatures are thinned out, so they always fit what the server accepts.
+    let all = strokes.current.flat().length;
+    while (all > 5000) {
+      strokes.current = strokes.current.map((st) => (st.length > 4 ? st.filter((_, i) => i % 2 === 0 || i === st.length - 1) : st));
+      all = strokes.current.flat().length;
+    }
+    if (strokes.current.length > 180) strokes.current = strokes.current.filter((st) => st.length > 1).slice(-180);
+    emit();
+  };
 
   return (
     <div className="grid gap-2">
@@ -314,28 +350,26 @@ export function SignaturePad({ onChange, height = 200 }: { onChange: (s: Strokes
           className="block touch-none"
           aria-label={t('identity.signHere')}
           onPointerDown={(e) => {
+            if (drawing.current !== null) return;
+            e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
-            drawing.current = true;
-            strokes.current.push([point(e)]);
-            redraw();
+            drawing.current = e.pointerId;
+            const p = point(e);
+            strokes.current.push([p]);
+            segment(p, p);
           }}
           onPointerMove={(e) => {
-            if (!drawing.current) return;
+            if (drawing.current !== e.pointerId) return;
             const s = strokes.current[strokes.current.length - 1]!;
             const p = point(e);
             const last = s[s.length - 1]!;
-            if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) < 1.5) return;
+            if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) < 1.5 || s.length >= 1900) return;
             s.push(p);
-            redraw();
+            segment(last, p);
           }}
-          onPointerUp={() => {
-            drawing.current = false;
-            emit();
-          }}
-          onPointerCancel={() => {
-            drawing.current = false;
-            emit();
-          }}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onLostPointerCapture={end}
         />
         <span className="pointer-events-none absolute inset-x-8 bottom-10 border-b border-[#c9cfd8]" aria-hidden />
         {empty && <span className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs text-[#8a93a0]">{t('identity.signHere')}</span>}

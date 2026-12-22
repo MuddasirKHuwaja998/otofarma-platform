@@ -10,7 +10,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-import { LazyMotion } from "motion/react";
+import { LazyMotion, domMax } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Toaster, toast } from "sonner";
@@ -20,6 +20,9 @@ import { ApiError } from "./lib/api";
 import i18n from "./lib/i18n";
 import { ThemeProvider, useTheme } from "./lib/theme";
 import { App } from "./App";
+import { installStaleVersionReload } from "./lib/reload";
+
+installStaleVersionReload();
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -65,8 +68,9 @@ declare module "@tanstack/react-query" {
   }
 }
 
-const loadMotionFeatures = () =>
-  import("./lib/motion-features").then((m) => m.default);
+// The animation features ship with the app itself. Loading them later meant that, if that small file failed to
+// arrive (a slow connection, or a page left open across an update), pages stayed invisible: a "blank screen".
+const motionFeatures = domMax;
 
 function ThemedToaster() {
   const { resolvedMode } = useTheme();
@@ -84,7 +88,7 @@ function ThemedToaster() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
-      <LazyMotion features={loadMotionFeatures}>
+      <LazyMotion features={motionFeatures}>
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <ConfirmProvider>

@@ -21,12 +21,24 @@ import { InvitePage } from "./pages/auth/InvitePage";
 import { MfaPage } from "./pages/auth/MfaPage";
 import { SignInPage } from "./pages/auth/SignInPage";
 import { NotFound } from "./pages/NotFound";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { isStaleChunkError, reloadOnce } from "./lib/reload";
 
 // Signed-in screens load on demand, so the sign-in page stays light on slow connections.
 const named = <K extends string>(
   load: () => Promise<Record<K, ComponentType>>,
   name: K,
-) => lazy(() => load().then((m) => ({ default: m[name] })));
+) =>
+  lazy(() =>
+    load().then(
+      (m) => ({ default: m[name] }),
+      (e: unknown) => {
+        // A page left open across a new version: load the new version instead of a blank screen.
+        if (isStaleChunkError(e)) reloadOnce();
+        throw e;
+      },
+    ),
+  );
 const AppShell = named(
   () => import("./components/layout/AppShell"),
   "AppShell",
@@ -275,6 +287,7 @@ export function App() {
   return (
     <BrowserRouter>
       <AuthEvents />
+      <ErrorBoundary full>
       <Suspense fallback={<ShellFallback />}>
         <Routes>
           <Route path="/" element={<Landing />} />
@@ -417,6 +430,7 @@ export function App() {
           />
         </Routes>
       </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

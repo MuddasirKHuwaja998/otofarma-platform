@@ -241,6 +241,11 @@ export function RegisterPatient({ initialName = '', onCancel, onDone }: { initia
       {step === 1 && <ConsentBlock privacy={privacy} health={health} onPrivacy={setPrivacy} onHealth={setHealth} />}
       {step === 2 && <SignatureStep mode={signMode} onMode={setSignMode} onStrokes={setStrokes} />}
       {errors.form && <p className="text-sm text-danger">{errors.form}</p>}
+      {step === 2 && Object.keys(errors).some((k) => k.startsWith('signature')) && (
+        <p role="alert" className="text-sm text-danger">
+          {t('identity.signRetry')}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" onClick={() => (step === 0 ? onCancel() : setStep((s) => (s - 1) as 0 | 1))}>

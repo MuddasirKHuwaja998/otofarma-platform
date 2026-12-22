@@ -51,6 +51,7 @@ import { BrandLogo, BrandMark } from './brand';
 import { CommandPalette } from './CommandPalette';
 import { LocationSwitcher } from '../supplies/LocationSwitcher';
 import { ShopViewBanner, useShopView } from '../shopview/ShopView';
+import { ErrorBoundary } from '../ErrorBoundary';
 
 interface NavItem {
   to: string;
@@ -516,7 +517,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <main id="main" className="scroll-thin flex-1 overflow-y-auto print:overflow-visible">
           <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <ShopViewBanner />
-            <Suspense fallback={<PageFallback />}>{children ?? <Outlet />}</Suspense>
+            <ErrorBoundary resetKey={location.pathname}>
+              <Suspense fallback={<PageFallback />}>{children ?? <Outlet />}</Suspense>
+            </ErrorBoundary>
           </motion.div>
         </main>
       </div>

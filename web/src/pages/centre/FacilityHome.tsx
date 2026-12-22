@@ -10,6 +10,7 @@ import {
   Eye,
   Factory,
   FilePenLine,
+  Plus,
   FileWarning,
   FlaskConical,
   Inbox,
@@ -203,6 +204,34 @@ export function FacilityHome() {
             )}
             {data.can.audiotest && <TeleTile icon={Eye} title={t('facility.telemed.vista')} body={t('facility.telemed.vistaBody')} to="/centre/vista?new=1" />}
             {data.can.tele && <TeleTile icon={Video} title={t('facility.telemed.tele')} body={t('facility.telemed.teleBody')} to="/centre/tele" />}
+          </div>
+        </section>
+      )}
+
+      {/* The ODIENS contract, right under Telemedicina: the way to book hearing aids for a patient. */}
+      {data.can.reservations && !blocked && (
+        <section aria-labelledby="odiens" className="relative overflow-hidden rounded-[var(--radius)] border border-[oklch(0.5_0.13_255/0.35)] bg-[linear-gradient(135deg,oklch(0.5_0.13_255/0.10),var(--surface)_75%)] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[oklch(0.5_0.13_255)] text-white shadow-sm">
+              <FilePenLine className="size-6" />
+            </span>
+            <div className="grid min-w-0 flex-1 gap-0.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[oklch(0.5_0.12_255)] dark:text-[oklch(0.8_0.08_255)]">{t('facility.odiens.kicker')}</p>
+              <h2 id="odiens" className="text-[17px] font-semibold tracking-[-0.01em]">{t('facility.odiens.title')}</h2>
+              <p className="text-[13px] text-muted">{t('facility.odiens.body')}</p>
+              <p className="text-[12px] text-subtle">{t('facility.odiens.steps')}</p>
+            </div>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              <Button variant="primary" asChild className="flex-1 sm:flex-none">
+                <Link to="/centre/reservations?new=1">
+                  <Plus />
+                  {t('facility.odiens.new')}
+                </Link>
+              </Button>
+              <Button variant="secondary" asChild className="flex-1 sm:flex-none">
+                <Link to="/centre/reservations">{t('facility.odiens.list')}</Link>
+              </Button>
+            </div>
           </div>
         </section>
       )}

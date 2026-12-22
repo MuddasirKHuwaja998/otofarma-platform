@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { SignatureStrokes } from '@oto/shared';
+import { drawSignature } from '../../lib/pdfSignature.js';
 import { ACCENT, BAND, footers, header, INK, MUTED, render, RULE, safe, shortDate, SUBTLE } from '../sales/pdf.js';
 
 /**
@@ -105,21 +106,7 @@ export function renderPatientForm(input: PatientFormInput): Promise<Buffer> {
     const top = y + 12;
     doc.roundedRect(left, top, boxW, boxH, 6).lineWidth(1).strokeColor(RULE).stroke();
     const s = input.signature?.strokes;
-    if (s && s.width > 0 && s.height > 0) {
-      // Fit the strokes into the box, keeping their proportions.
-      const pad = 10;
-      const scale = Math.min((boxW - pad * 2) / s.width, (boxH - pad * 2) / s.height);
-      const ox = left + pad + (boxW - pad * 2 - s.width * scale) / 2;
-      const oy = top + pad + (boxH - pad * 2 - s.height * scale) / 2;
-      doc.save().lineWidth(1.4).strokeColor('#10213f').lineCap('round').lineJoin('round');
-      for (const stroke of s.strokes) {
-        if (!stroke.length) continue;
-        doc.moveTo(ox + stroke[0]![0] * scale, oy + stroke[0]![1] * scale);
-        for (const [px, py] of stroke.slice(1)) doc.lineTo(ox + px * scale, oy + py * scale);
-        doc.stroke();
-      }
-      doc.restore();
-    }
+    drawSignature(doc, s, left + 4, top + 4, boxW - 8, boxH - 8, { pad: 8, lineWidth: 1.4 });
     const sideX = left + boxW + 18;
     const sideW = width - boxW - 18;
     doc.font('Helvetica').fontSize(8).fillColor(SUBTLE).text('DATA', sideX, y, { characterSpacing: 0.6 });

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APPROVE_7_10, APPROVE_ALL, CONDITIONS, FINANCE_CLAUSE, PRIVACY, type ContractSignature, type SignatureStrokes } from '@oto/shared';
 import { render, safe } from '../sales/pdf.js';
+import { drawSignature } from '../../lib/pdfSignature.js';
 
 /**
  * The ODIENS "Commissione di prenotazione e acquisto apparecchi acustici" (2027 form, with insurance), drawn as on the
@@ -79,25 +80,7 @@ function line(doc: Doc, x: number, y: number, w: number, label: string, value: s
 
 /** Draws a signature's strokes fitted into a box, like ink on the line. */
 function signature(doc: Doc, s: SignatureStrokes | undefined, x: number, y: number, w: number, h: number) {
-  if (!s || s.width <= 0 || s.height <= 0) return;
-  const pts = s.strokes.flat();
-  const minX = Math.min(...pts.map((p) => p[0]));
-  const maxX = Math.max(...pts.map((p) => p[0]));
-  const minY = Math.min(...pts.map((p) => p[1]));
-  const maxY = Math.max(...pts.map((p) => p[1]));
-  const sw = Math.max(1, maxX - minX);
-  const sh = Math.max(1, maxY - minY);
-  const scale = Math.min(w / sw, h / sh);
-  const ox = x + (w - sw * scale) / 2;
-  const oy = y + (h - sh * scale) / 2;
-  doc.save().lineWidth(0.8).strokeColor(FILL).lineCap('round').lineJoin('round');
-  for (const st of s.strokes) {
-    if (!st.length) continue;
-    doc.moveTo(ox + (st[0]![0] - minX) * scale, oy + (st[0]![1] - minY) * scale);
-    for (const [px, py] of st.slice(1)) doc.lineTo(ox + (px - minX) * scale, oy + (py - minY) * scale);
-    doc.stroke();
-  }
-  doc.restore();
+  drawSignature(doc, s, x, y, w, h, { color: FILL, lineWidth: 0.8, maxScale: 1.6 });
 }
 
 /** "Firma ......" with the signature drawn over the dotted line. */
@@ -115,7 +98,7 @@ function signLine(doc: Doc, x: number, y: number, w: number, s: SignatureStrokes
   doc.text('Firma', cx, y, { lineBreak: false });
   cx += doc.widthOfString('Firma') + 1;
   doc.save().lineWidth(0.3).strokeColor(GREY).dash(0.6, { space: 0.9 }).moveTo(cx, y + 5.5).lineTo(x + w, y + 5.5).stroke().undash().restore();
-  signature(doc, s, cx + 4, y - 7, x + w - cx - 8, 13);
+  signature(doc, s, cx + 4, y - 3.5, x + w - cx - 8, 10.5);
 }
 
 function page(doc: Doc, d: OdiensContractInput, copy: string) {

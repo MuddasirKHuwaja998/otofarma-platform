@@ -68,6 +68,8 @@ function Runner({ s }: { s: Screening }) {
   const running = useRef(false);
   const pausedRef = useRef(false);
   const continueRef = useRef<(() => void) | null>(null);
+  /** Goes up at every pause: a tone interrupted by a pause is not counted as an answer. */
+  const pauseGen = useRef(0);
 
   useEffect(() => {
     const p = player.current;
@@ -130,9 +132,10 @@ function Runner({ s }: { s: Screening }) {
       }
       lastEar = st.ear;
       setEar(st.ear);
+      const gen = pauseGen.current;
       await sleep(p.gapMinMs + Math.random() * (p.gapMaxMs - p.gapMinMs));
       if (!running.current) return;
-      if (pausedRef.current) continue;
+      if (pausedRef.current || gen !== pauseGen.current) continue;
       win.current = { open: true, pressed: false };
       if (st.catch || st.level === null) await sleep(p.toneMs + p.responseWindowMs);
       else {
@@ -142,6 +145,7 @@ function Runner({ s }: { s: Screening }) {
       const heard = win.current.pressed;
       win.current = { open: false, pressed: false };
       if (!running.current) return;
+      if (gen !== pauseGen.current) continue;
       trials.current.push({ ear: st.ear, freq: st.freq, phase: st.phase, level: st.level, catch: st.catch, heard });
       setProgress(progressOf(cfg, trials.current));
     }
@@ -180,14 +184,39 @@ function Runner({ s }: { s: Screening }) {
     void loop();
   };
 
+  const pauseNow = useCallback(() => {
+    if (pausedRef.current) return;
+    pausedRef.current = true;
+    pauseGen.current += 1;
+    player.current.stopAll();
+    setPaused(true);
+  }, []);
   const togglePause = () => {
-    pausedRef.current = !pausedRef.current;
-    setPaused(pausedRef.current);
+    if (!pausedRef.current) return pauseNow();
+    // The tap that resumes also wakes the sound up again if the browser had suspended it.
+    void player.current.unlock();
+    pausedRef.current = false;
+    setPaused(false);
   };
+
+  // Screen locked, another app opened, the tab hidden: the test pauses by itself and waits for "Resume".
+  useEffect(() => {
+    if (phase !== 'testing') return;
+    const h = () => {
+      if (document.hidden) pauseNow();
+    };
+    document.addEventListener('visibilitychange', h);
+    window.addEventListener('pagehide', h);
+    return () => {
+      document.removeEventListener('visibilitychange', h);
+      window.removeEventListener('pagehide', h);
+    };
+  }, [phase, pauseNow]);
 
   const exit = async () => {
     const wasPaused = pausedRef.current;
     pausedRef.current = true;
+    pauseGen.current += 1;
     const ok = await confirm({ title: t('audiotest.run.exitTitle'), body: t('audiotest.run.exitBody'), confirmLabel: t('audiotest.run.exitConfirm'), danger: true });
     if (!ok) {
       pausedRef.current = wasPaused;
@@ -440,21 +469,32 @@ function RoomAndVolume(props: {
   const [measuring, setMeasuring] = useState(false);
   const [live, setLive] = useState(-100);
   const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
   const measure = async () => {
     setMeasuring(true);
-    abort.current = new AbortController();
+    abort.current?.abort();
+    const ctl = new AbortController();
+    abort.current = ctl;
     try {
-      const median = await measureRoom({ seconds: 4, onLevel: setLive, signal: abort.current.signal });
-      setNoise({ status: noiseStatusFor(median), levelDbfs: Math.round(median * 10) / 10 });
+      // Never wait for ever: a microphone that does not answer counts as "not measured".
+      const median = await Promise.race([
+        measureRoom({ seconds: 3, onLevel: setLive, signal: ctl.signal }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 9000)),
+      ]);
+      if (!ctl.signal.aborted) setNoise({ status: noiseStatusFor(median), levelDbfs: Math.round(median * 10) / 10 });
     } catch {
-      setNoise({ status: 'not_measured', levelDbfs: null });
+      if (!ctl.signal.aborted) setNoise({ status: 'not_measured', levelDbfs: null });
     } finally {
-      setMeasuring(false);
+      if (!ctl.signal.aborted) setMeasuring(false);
     }
   };
+  // The room is measured as soon as this step opens: one tap less for the operator.
+  useEffect(() => {
+    if (!noise) void measure();
+    return () => abort.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const needsConfirm = !noise || noise.status !== 'quiet';
-  const canGo = volumeConfirmed && !measuring && (!needsConfirm || quietConfirmed) && !!noise;
+  const canGo = volumeConfirmed && !measuring && (!needsConfirm || quietConfirmed);
   const meter = Math.max(0, Math.min(100, ((live + 80) / 60) * 100));
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-5 py-8">
@@ -479,10 +519,10 @@ function RoomAndVolume(props: {
               </button>
               {noise && !measuring && <span className={cn('rounded-full px-3 py-1 text-xs font-semibold', noise.status === 'quiet' ? 'bg-[oklch(0.6_0.14_152/0.25)] text-[oklch(0.85_0.12_152)]' : noise.status === 'not_measured' ? 'bg-white/10 text-white/75' : 'bg-[oklch(0.75_0.15_70/0.25)] text-[oklch(0.88_0.12_80)]')}>{t(`audiotest.check.noise.${noise.status}`)}</span>}
             </div>
-            {noise && needsConfirm && (
+            {!measuring && needsConfirm && (
               <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm text-white/85">
                 <Checkbox checked={quietConfirmed} onCheckedChange={setQuietConfirmed} className="mt-0.5 border-white/30 bg-transparent" />
-                {noise.status === 'not_measured' ? t('audiotest.run.confirmQuiet') : t('audiotest.run.confirmNoisy')}
+                {!noise || noise.status === 'not_measured' ? t('audiotest.run.confirmQuiet') : t('audiotest.run.confirmNoisy')}
               </label>
             )}
           </div>
