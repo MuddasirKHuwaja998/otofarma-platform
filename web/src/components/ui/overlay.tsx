@@ -37,13 +37,16 @@ export function Dialog({
         <DialogPrimitive.Content
           className={cn(
             'fixed left-1/2 top-[8vh] z-50 flex max-h-[84vh] w-[calc(100vw-2rem)] -translate-x-1/2 flex-col rounded-2xl border border-line bg-surface shadow-lg outline-none data-[state=open]:animate-pop',
+            // Phones: a sheet from the bottom, full width, reachable with the thumb.
+            'max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:max-h-[92dvh] max-sm:rounded-b-none max-sm:rounded-t-[22px] max-sm:border-x-0 max-sm:border-b-0 max-sm:data-[state=open]:animate-sheet-up',
             size === 'sm' && 'max-w-md',
             size === 'md' && 'max-w-lg',
             size === 'lg' && 'max-w-2xl',
             size === 'xl' && 'max-w-4xl',
           )}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+          <span className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden />
+          <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-3 sm:px-6 sm:py-4">
             <div className="grid gap-1">
               <DialogPrimitive.Title className="text-[17px] font-semibold tracking-[-0.01em]">{title}</DialogPrimitive.Title>
               {description ? (
@@ -58,8 +61,10 @@ export function Dialog({
               </Button>
             </DialogPrimitive.Close>
           </div>
-          <div className="scroll-thin overflow-y-auto px-6 py-5">{children}</div>
-          {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-surface-2/50 px-6 py-3.5 rounded-b-2xl">{footer}</div>}
+          <div className="scroll-thin overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+          {footer && (
+            <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-surface-2/50 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:[&>*]:flex-1 sm:rounded-b-2xl sm:px-6 sm:py-3.5">{footer}</div>
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

@@ -426,6 +426,7 @@ function Wizard({ r }: { r: Reservation }) {
                   type="button"
                   onClick={() => go(s)}
                   aria-current={step === s ? 'step' : undefined}
+                  aria-label={t(`res.step.${s}`)}
                   className={cn('flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2 text-center transition-colors sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left', step === s ? 'bg-accent-soft text-accent-text' : 'text-muted hover:bg-surface-2 hover:text-fg')}
                 >
                   <span
@@ -436,7 +437,7 @@ function Wizard({ r }: { r: Reservation }) {
                   >
                     {done && step !== s ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
                   </span>
-                  <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] leading-tight">
+                  <span className="hidden min-w-0 grid-cols-[minmax(0,1fr)] leading-tight sm:grid">
                     <span className="truncate text-[11.5px] font-semibold sm:text-[13px]">{t(`res.step.${s}`)}</span>
                     {issues > 0 && s !== 'summary' && <span className="hidden text-[11px] font-medium text-[color-mix(in_oklch,var(--warning)_80%,var(--fg))] sm:block">{t('res.toComplete', { count: issues })}</span>}
                   </span>
@@ -445,6 +446,13 @@ function Wizard({ r }: { r: Reservation }) {
             );
           })}
         </ol>
+        {/* Phones: six whole names do not fit; the circles above, and here where you are and what is left. */}
+        <p className="flex items-baseline justify-between gap-2 px-2 pb-1 pt-1.5 text-[13px] sm:hidden">
+          <span className="font-semibold">
+            {t('res.stepOf', { n: STEPS.indexOf(step) + 1, total: STEPS.length })} · {t(`res.step.${step}`)}
+          </span>
+          {step !== 'summary' && issuesBy(step) > 0 && <span className="text-[12px] font-medium text-[color-mix(in_oklch,var(--warning)_80%,var(--fg))]">{t('res.toComplete', { count: issuesBy(step) })}</span>}
+        </p>
       </nav>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">

@@ -7,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { get, post } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
-import { canListen, canSpeak, listen, speak, stopSpeaking, type Recognition } from './speech';
+import { canListen, canSpeak, isSpeaking, listen, primeSpeech, speak, stopSpeaking, type Listening } from './speech';
 
 /**
  * Oto, the platform assistant (December 2026): the animated robot at the bottom right opens a small chat. Typing gets
@@ -110,13 +110,15 @@ export function Assistant() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const micRound = useRef(0);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [muted, setMuted] = useState(() => store.get(MUTE_KEY) === '1');
   const [tip, setTip] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const ctx = useRef<{ last?: string | null; options?: string[] }>({});
-  const rec = useRef<Recognition | null>(null);
+  const rec = useRef<Listening | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const greeted = useRef(false);
@@ -164,6 +166,36 @@ export function Assistant() {
     }
   };
 
+  // While the page scrolls (phones), the robot steps aside; it comes back a moment after scrolling stops.
+  useEffect(() => {
+    const main = document.getElementById('main');
+    if (!main) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      document.documentElement.dataset.scrolling = '1';
+      clearTimeout(timer);
+      timer = setTimeout(() => delete document.documentElement.dataset.scrolling, 900);
+    };
+    main.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      main.removeEventListener('scroll', onScroll);
+      clearTimeout(timer);
+      delete document.documentElement.dataset.scrolling;
+    };
+  }, [location.pathname]);
+
+  // Leaving the page or the app (phone locked, another tab) releases the microphone and the voice.
+  useEffect(() => {
+    const off = () => {
+      if (document.visibilityState !== 'hidden') return;
+      rec.current?.abort();
+      stopSpeaking();
+      setSpeaking(false);
+    };
+    document.addEventListener('visibilitychange', off);
+    return () => document.removeEventListener('visibilitychange', off);
+  }, []);
+
   const close = () => {
     setOpen(false);
     rec.current?.abort();
@@ -172,8 +204,10 @@ export function Assistant() {
   };
 
   const ask = async (body: { message?: string; pick?: string }, shown: string, via: 'text' | 'voice') => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     stopSpeaking();
+    setSpeaking(false);
     setMsgs((m) => [...m, { key: nextKey(), from: 'me', text: shown }]);
     setBusy(true);
     const started = Date.now();
@@ -188,6 +222,7 @@ export function Assistant() {
     } catch {
       setMsgs((m) => [...m, { key: nextKey(), from: 'bot', text: t('assistant.offline') }]);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -207,16 +242,34 @@ export function Assistant() {
       rec.current?.stop();
       return;
     }
+    // The tap unlocks the voice on iPhone for the answer that follows.
+    primeSpeech();
+    const wasSpeaking = isSpeaking();
     stopSpeaking();
     setSpeaking(false);
+    setListening(true);
+    // A phone needs a moment to hand the audio back from the voice to the microphone.
+    if (wasSpeaking) setTimeout(startListening, 250);
+    else startListening();
+  };
+
+  const startListening = () => {
+    // Each press is its own round: a late signal from an earlier one never touches the current one.
+    const round = ++micRound.current;
+    const mine = () => round === micRound.current;
     const r = listen({
-      onPartial: (text) => setInput(text),
+      onPartial: (text) => mine() && setInput(text),
       onFinal: (text) => {
+        if (!mine()) return;
         setInput('');
         void ask({ message: text }, text, 'voice');
       },
       onError: (code) => {
-        if (code === 'aborted') return;
+        if (!mine() || code === 'aborted') return;
+        if (code === 'no-speech') {
+          setMicError(t('assistant.micNoSpeech'));
+          return;
+        }
         setMicError(
           code === 'not-allowed' || code === 'service-not-allowed'
             ? t('assistant.micBlocked')
@@ -226,18 +279,20 @@ export function Assistant() {
                 ? t('assistant.micMissing')
                 : code === 'network'
                   ? t('assistant.micNetwork')
-                  : t('assistant.micError'),
+                  : t('assistant.micRetry'),
         );
       },
       onEnd: () => {
+        if (!mine()) return;
         setListening(false);
         rec.current = null;
       },
     });
-    if (r) {
-      rec.current = r;
-      setListening(true);
-    } else setMicError(t('assistant.micError'));
+    if (r) rec.current = r;
+    else if (mine()) {
+      setListening(false);
+      setMicError(t(canListen() ? 'assistant.micRetry' : 'assistant.micError'));
+    }
   };
 
   const rate = async (msg: Msg, helpful: boolean) => {
@@ -284,7 +339,7 @@ export function Assistant() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6 }}
             onClick={() => void openChat()}
-            className="oto-tip fixed bottom-[104px] print:hidden right-5 z-40 max-w-[230px] rounded-2xl rounded-br-md border border-line bg-surface px-3.5 py-2.5 text-left text-[13.5px] shadow-lg"
+            className="oto-tip fixed right-4 z-40 max-w-[230px] print:hidden sm:right-5 rounded-2xl rounded-br-md border border-line bg-surface px-3.5 py-2.5 text-left text-[13.5px] shadow-lg"
           >
             {firstName ? t('assistant.tipName', { name: firstName }) : t('assistant.tip')}
           </motion.button>
@@ -297,9 +352,9 @@ export function Assistant() {
           onClick={() => void openChat()}
           aria-label={t('assistant.open')}
           title={t('assistant.open')}
-          className="oto-fab group fixed bottom-3 print:hidden right-3 z-40 grid size-[88px] place-items-center rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-accent/40 sm:bottom-4 sm:right-4"
+          className="oto-fab group fixed right-2 z-40 grid place-items-center rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-accent/40 print:hidden sm:right-4"
         >
-          <img src={reduced ? '/assistant/oto-bot.png' : '/assistant/oto-bot.webp'} alt="" width={88} height={88} loading="lazy" decoding="async" draggable={false} className="size-[88px] select-none object-contain drop-shadow-[0_6px_14px_rgba(16,33,63,0.22)]" />
+          <img src={reduced ? '/assistant/oto-bot.png' : '/assistant/oto-bot.webp'} alt="" width={108} height={108} loading="lazy" decoding="async" draggable={false} className="select-none object-contain drop-shadow-[0_6px_14px_rgba(16,33,63,0.22)]" />
         </button>
       )}
 
@@ -353,7 +408,7 @@ export function Assistant() {
             <div ref={list} className="scroll-thin flex-1 space-y-3 overflow-y-auto px-3.5 py-4" aria-live="polite">
               {msgs.map((m) =>
                 m.from === 'me' ? (
-                  <div key={m.key} className="flex justify-end">
+                  <div key={m.key} className="flex justify-end" data-from="me">
                     <p className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-accent px-3.5 py-2 text-[14px] text-accent-fg">{m.text}</p>
                   </div>
                 ) : (

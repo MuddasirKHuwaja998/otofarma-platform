@@ -62,7 +62,22 @@ export function AuditPage() {
         <EmptyState icon={<FileClock className="size-5" />} title={t('audit.empty')} />
       ) : (
         <div className="card overflow-hidden">
-          <div className="scroll-thin overflow-x-auto">
+          {/* Phones: one card per entry instead of a wide table. */}
+          <ul className="divide-y divide-line sm:hidden">
+            {rows.map((r) => (
+              <li key={r.id} className="grid gap-1.5 px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge tone={r.action.includes('failed') || r.action.includes('revoked') ? 'danger' : r.action.includes('approved') ? 'success' : 'neutral'}>{label(r.action)}</Badge>
+                  <span className="shrink-0 text-[12px] text-muted tabular">{dateTime(r.occurredAt)}</span>
+                </div>
+                <p className="text-[13px]">
+                  <span className="font-medium">{r.actorName ?? t('audit.system')}</span>
+                  <span className="text-muted"> · {t(`entity.${r.entityType}`, { defaultValue: r.entityType.replace(/_/g, ' ') })}{r.summary ? ` · ${r.summary}` : ''}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="scroll-thin hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[900px] text-sm">
               <thead className="border-b border-line bg-surface-2/60 text-left text-xs text-subtle">
                 <tr>

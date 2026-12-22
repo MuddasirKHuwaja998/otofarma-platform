@@ -138,10 +138,12 @@
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-fade-in: fade-in 0.35s ease both;
   --animate-pop: pop 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-sheet-up: sheet-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-aurora: aurora 18s ease-in-out infinite alternate;
   @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
   @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   @keyframes pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
   @keyframes aurora {
     0% { transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1); }
     100% { transform: translate3d(6%, 5%, 0) rotate(14deg) scale(1.12); }
@@ -199,7 +201,44 @@
   .accent-glow { box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 35%, transparent), 0 12px 32px -12px color-mix(in oklch, var(--accent) 55%, transparent); }
 }
 
-/* Oto and the notifications stay above a bar fixed to the bottom of the screen (lib/bottomBar.ts). */
-html[data-oto-bar] .oto-fab { bottom: calc(var(--oto-bar, 72px) + 10px); }
-html[data-oto-bar] .oto-tip { bottom: calc(var(--oto-bar, 72px) + 104px); }
-html[data-oto-bar] [data-sonner-toaster] { --offset-bottom: calc(var(--oto-bar, 72px) + 112px) !important; --mobile-offset-bottom: calc(var(--oto-bar, 72px) + 104px) !important; }
+/*
+ * Phones and tablets with touch: fields at 16px (an iPhone zooms the page into any smaller field you tap) and
+ * controls 44px tall, the size a finger hits first time.
+ */
+@media (pointer: coarse) {
+  :root, [data-density='compact'] { --control-h: 2.75rem; }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { font-size: 16px !important; }
+  /* Filter chips and small text links: big enough for a thumb. */
+  #main button.rounded-full.border:not([class*='size-']) { min-height: 40px; }
+  #main a.w-fit, #main button.w-fit { min-height: 40px; }
+}
+
+/*
+ * The robot (Oto): bigger on a computer, smaller on a phone, always above whatever is fixed at the bottom of the
+ * screen: the phone's tab bar, or a page's own bar (lib/bottomBar.ts). Notifications sit above the robot.
+ */
+:root { --oto-size: 108px; --oto-bottom: 16px; --oto-tabbar: 0px; }
+@media (max-width: 1023.98px) {
+  :root { --oto-size: 64px; --oto-tabbar: calc(64px + env(safe-area-inset-bottom)); --oto-bottom: calc(var(--oto-tabbar) + 10px); }
+}
+html[data-oto-bar] { --oto-bottom: calc(var(--oto-bar, 72px) + 10px); }
+@media (max-width: 1023.98px) { html[data-oto-bar] .oto-tabbar { display: none; } }
+.oto-fab { width: var(--oto-size); height: var(--oto-size); bottom: var(--oto-bottom); }
+.oto-fab img { width: var(--oto-size); height: var(--oto-size); }
+.oto-tip { bottom: calc(var(--oto-bottom) + var(--oto-size) + 6px); }
+[data-sonner-toaster] { --offset-bottom: calc(var(--oto-bottom) + var(--oto-size) + 12px) !important; --mobile-offset-bottom: calc(var(--oto-bottom) + var(--oto-size) + 10px) !important; }
+/* Room under the page for the phone's tab bar. */
+@media (max-width: 1023.98px) { .oto-page { padding-bottom: calc(var(--oto-tabbar) + 24px); } html[data-oto-bar] .oto-page { padding-bottom: 1.5rem; } }
+
+/* Phones: the robot steps aside while the page scrolls, so it never sits on what you are reading or tapping. */
+.oto-fab { transition: transform 0.25s ease, opacity 0.25s ease; }
+@media (max-width: 1023.98px) { html[data-scrolling] .oto-fab { transform: translateX(calc(var(--oto-size) + 16px)); opacity: 0; pointer-events: none; } }
+
+/*
+ * Phones: in a row that may wrap (text + buttons), the text keeps a readable width and the buttons move under it,
+ * instead of the text being squeezed into a one-word column.
+ */
+@media (max-width: 639.98px) {
+  #main .flex-wrap > .min-w-0.flex-1 { flex-basis: 12rem; }
+  #main a[href^='tel:'], #main a[href^='mailto:'] { display: inline-flex; align-items: center; min-height: 32px; }
+}

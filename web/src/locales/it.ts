@@ -63,6 +63,10 @@ const it: Translations = {
   },
 
   nav: {
+    short: { home: 'Home', buying: 'Acquisizioni', contracts: 'Contratti', tele: 'Tele', shops: 'Negozi', requests: 'Richieste', commissions: 'Provvigioni', deals: 'Trattative', users: 'Utenti' },
+    mobileTabs: 'Sezioni principali',
+    tests: 'Test',
+    more: 'Altro',
     telemedMoney: 'Telemedicina: incassi',
     assistant: 'Domande all’assistente',
     headOffice: 'Sede',
@@ -304,6 +308,7 @@ const it: Translations = {
     offline: 'Non riesco a raggiungere il server in questo momento. Riprova tra qualche secondo.',
     micBlocked: 'Il microfono è bloccato: consentilo dal lucchetto accanto all’indirizzo del sito.',
     micNoSpeech: 'Non ho sentito nulla. Premi di nuovo il microfono e parla.',
+    micRetry: 'Il microfono si è fermato un attimo. Premilo di nuovo e parla.',
     micMissing: 'Non trovo nessun microfono collegato a questo dispositivo.',
     micNetwork: 'Il riconoscimento della voce non risponde: controlla la connessione e riprova, oppure scrivi.',
     micError: 'Il microfono non è disponibile su questo browser. Scrivi pure la domanda.',
@@ -3563,6 +3568,7 @@ const it: Translations = {
     },
   },
   res: {
+    stepOf: 'Passo {{n}} di {{total}}',
     odiens: {
       vatIncluded: 'IVA 4% inclusa',
       title: 'Offerta ODIENS',

@@ -66,6 +66,10 @@ const en = {
   },
 
   nav: {
+    short: { home: 'Home', buying: 'Buying', contracts: 'Contracts', tele: 'Tele', shops: 'Shops', requests: 'Requests', commissions: 'Commissions', deals: 'Deals', users: 'Users' },
+    mobileTabs: 'Main sections',
+    tests: 'Tests',
+    more: 'More',
     telemedMoney: 'Telemedicine: takings',
     assistant: 'Assistant questions',
     headOffice: 'Head office',
@@ -307,6 +311,7 @@ const en = {
     offline: 'I can’t reach the server right now. Try again in a few seconds.',
     micBlocked: 'The microphone is blocked: allow it from the padlock next to the site address.',
     micNoSpeech: 'I didn’t hear anything. Press the microphone again and speak.',
+    micRetry: 'The microphone stopped for a moment. Press it again and speak.',
     micMissing: 'I can’t find a microphone on this device.',
     micNetwork: 'Voice recognition isn’t responding: check the connection and try again, or type.',
     micError: 'The microphone isn’t available in this browser. Type your question instead.',
@@ -3566,6 +3571,7 @@ const en = {
     },
   },
   res: {
+    stepOf: 'Step {{n}} of {{total}}',
     odiens: {
       vatIncluded: '4% VAT included',
       title: 'ODIENS offer',

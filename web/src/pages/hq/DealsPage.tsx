@@ -206,7 +206,7 @@ export function DealsPage() {
       return null;
     }
   })();
-  const view = (params.get('view') as 'board' | 'list') || (storedView as 'board' | 'list') || 'board';
+  const view = (params.get('view') as 'board' | 'list') || (storedView as 'board' | 'list') || (typeof window !== 'undefined' && window.innerWidth < 640 ? 'list' : 'board');
   const [q, setQ] = useState(params.get('q') ?? '');
   const [newOpen, setNewOpen] = useState(params.get('new') === '1');
   const [inviteOpen, setInviteOpen] = useState(params.get('invito') === '1');

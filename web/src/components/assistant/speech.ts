@@ -34,36 +34,131 @@ function ctor(): RecognitionCtor | null {
 export const canListen = () => typeof window !== 'undefined' && !!ctor() && window.isSecureContext;
 export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
-/** Starts listening in Italian; calls back with the words heard so far and, at the end, the final sentence. */
-export function listen(handlers: { onPartial: (text: string) => void; onFinal: (text: string) => void; onError: (code: string) => void; onEnd: () => void }): Recognition | null {
+/** What the caller holds while listening: stop (keep what was heard) or abort (drop it). */
+export interface Listening {
+  stop: () => void;
+  abort: () => void;
+}
+
+/** The one recognition running on the page: browsers allow only one, and a second start fails silently. */
+let active: { rec: Recognition; finish: (keep: boolean) => void } | null = null;
+
+/**
+ * Starts listening in Italian; calls back with the words heard so far and, at the end, the final sentence. Built to
+ * work every time, not only the first: any earlier recognition is closed first; the end is reported exactly once,
+ * even when the browser never sends its own "end" (the button would otherwise stay stuck on "listening"); the words
+ * heard so far count when the person stops before the browser marks them final (common on phones); a start refused
+ * because the last one is still closing is tried again once.
+ */
+export function listen(handlers: { onPartial: (text: string) => void; onFinal: (text: string) => void; onError: (code: string) => void; onEnd: () => void }): Listening | null {
   const C = ctor();
   if (!C) return null;
-  const r = new C();
-  r.lang = 'it-IT';
-  r.interimResults = true;
-  r.continuous = false;
-  r.maxAlternatives = 1;
+  active?.rec.abort();
+  active?.finish(false);
+
   let finalText = '';
-  r.onresult = (e) => {
-    let interim = '';
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const res = e.results[i]!;
-      if (res.isFinal) finalText += res[0].transcript;
-      else interim += res[0].transcript;
-    }
-    handlers.onPartial((finalText + ' ' + interim).trim());
-  };
-  r.onerror = (e) => handlers.onError(e.error);
-  r.onend = () => {
-    if (finalText.trim()) handlers.onFinal(finalText.trim());
+  let interim = '';
+  let ended = false;
+  let watch: ReturnType<typeof setTimeout> | undefined;
+  let closing: ReturnType<typeof setTimeout> | undefined;
+  let rec: Recognition;
+
+  const finish = (keep: boolean) => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(watch);
+    clearTimeout(closing);
+    if (active?.rec === rec) active = null;
+    const heard = (finalText.trim() || interim.trim()).replace(/\s+/g, ' ');
+    if (keep && heard) handlers.onFinal(heard);
     handlers.onEnd();
   };
+
+  const make = () => {
+    const r = new C();
+    r.lang = 'it-IT';
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 1;
+    r.onresult = (e) => {
+      let now = '';
+      let gotFinal = false;
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i]!;
+        if (res.isFinal) {
+          finalText += ` ${res[0].transcript}`;
+          gotFinal = true;
+        } else now += res[0].transcript;
+      }
+      interim = now;
+      handlers.onPartial(`${finalText} ${interim}`.replace(/\s+/g, ' ').trim());
+      // One sentence is all we listen for: once it is final, finish in a moment even if the browser never says "end".
+      if (gotFinal) {
+        clearTimeout(closing);
+        closing = setTimeout(() => {
+          try {
+            rec.stop();
+          } catch {
+            /* already stopped */
+          }
+          finish(true);
+        }, 700);
+      }
+    };
+    r.onerror = (e) => {
+      if (e.error !== 'aborted') handlers.onError(e.error);
+      // Most browsers send "end" right after an error; some never do.
+      clearTimeout(closing);
+      closing = setTimeout(() => finish(e.error !== 'aborted'), 600);
+    };
+    r.onend = () => finish(true);
+    return r;
+  };
+
+  rec = make();
   try {
-    r.start();
+    rec.start();
   } catch {
-    return null;
+    // The previous recognition is still closing: one more try in a moment, with a fresh one.
+    rec = make();
+    setTimeout(() => {
+      try {
+        rec.start();
+      } catch {
+        handlers.onError('busy');
+        finish(false);
+      }
+    }, 350);
   }
-  return r;
+  // A sentence never takes this long: stop, and report the end ourselves if the browser stays quiet.
+  watch = setTimeout(() => {
+    try {
+      rec.stop();
+    } catch {
+      /* already stopped */
+    }
+    closing = setTimeout(() => finish(true), 1500);
+  }, 15000);
+  active = { rec, finish };
+  return {
+    stop: () => {
+      try {
+        rec.stop();
+      } catch {
+        /* already stopped */
+      }
+      clearTimeout(closing);
+      closing = setTimeout(() => finish(true), 1500);
+    },
+    abort: () => {
+      try {
+        rec.abort();
+      } catch {
+        /* already stopped */
+      }
+      finish(false);
+    },
+  };
 }
 
 let voice: SpeechSynthesisVoice | null = null;
@@ -109,22 +204,86 @@ export function speakable(text: string): string {
     .trim();
 }
 
+/** Short pieces, one sentence or so each: Chrome stops a long utterance after about 15 seconds without saying so. */
+function pieces(text: string): string[] {
+  const out: string[] = [];
+  for (const sentence of speakable(text).split(/(?<=[.!?:;])\s+/)) {
+    let rest = sentence.trim();
+    while (rest.length > 180) {
+      const cut = rest.lastIndexOf(', ', 180);
+      const at = cut > 60 ? cut + 1 : rest.lastIndexOf(' ', 180) > 60 ? rest.lastIndexOf(' ', 180) : 180;
+      out.push(rest.slice(0, at).trim());
+      rest = rest.slice(at).trim();
+    }
+    if (rest) out.push(rest);
+  }
+  return out;
+}
+
+let speech = 0;
+let primed = false;
+
+/**
+ * iPhone and iPad speak only after the page has spoken once from a tap: a silent word, said when the microphone is
+ * pressed, unlocks the voice for the answer that comes a moment later.
+ */
+export function primeSpeech() {
+  if (primed || !canSpeak()) return;
+  primed = true;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+  } catch {
+    /* not essential */
+  }
+}
+
+/**
+ * Says an answer aloud, piece by piece. Works every time: Chrome drops a new utterance spoken in the same instant as
+ * cancelling the last one, so after a cancel it waits a moment; an answer interrupted by a newer one never reports
+ * the end of the newer one.
+ */
 export function speak(text: string, handlers: { onStart?: () => void; onEnd?: () => void } = {}) {
   if (!canSpeak()) return;
   const synth = window.speechSynthesis;
-  synth.cancel();
-  const u = new SpeechSynthesisUtterance(speakable(text));
-  u.lang = 'it-IT';
+  const id = ++speech;
+  const busy = synth.speaking || synth.pending;
+  if (busy) synth.cancel();
+  const parts = pieces(text);
+  if (!parts.length) return;
   const v = italianVoice();
-  if (v) u.voice = v;
-  u.rate = 1.02;
-  u.pitch = 1.05;
-  u.onstart = () => handlers.onStart?.();
-  u.onend = () => handlers.onEnd?.();
-  u.onerror = () => handlers.onEnd?.();
-  synth.speak(u);
+  let started = false;
+  const done = () => {
+    if (id === speech) handlers.onEnd?.();
+  };
+  const say = (k: number) => {
+    if (id !== speech) return;
+    if (k >= parts.length) return done();
+    const u = new SpeechSynthesisUtterance(parts[k]!);
+    u.lang = 'it-IT';
+    if (v) u.voice = v;
+    u.rate = 1.02;
+    u.pitch = 1.05;
+    u.onstart = () => {
+      if (!started && id === speech) {
+        started = true;
+        handlers.onStart?.();
+      }
+    };
+    u.onend = () => say(k + 1);
+    u.onerror = (e) => (e.error === 'interrupted' || e.error === 'canceled' ? done() : say(k + 1));
+    synth.speak(u);
+    // Chrome on a computer can stay "paused" after the tab was in the background.
+    if (synth.paused) synth.resume();
+  };
+  setTimeout(() => say(0), busy ? 180 : 0);
 }
 
+/** True while an answer is being said (or about to be). */
+export const isSpeaking = () => canSpeak() && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+
 export function stopSpeaking() {
-  if (canSpeak()) window.speechSynthesis.cancel();
+  speech++;
+  if (canSpeak() && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel();
 }

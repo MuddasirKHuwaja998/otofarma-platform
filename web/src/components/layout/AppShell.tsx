@@ -49,7 +49,7 @@ import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Avatar, Kbd, Skeleton, Tooltip } from '../ui/misc';
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger } from '../ui/overlay';
+import { Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger } from '../ui/overlay';
 import { BrandLogo, BrandMark } from './brand';
 import { CommandPalette } from './CommandPalette';
 import { LocationSwitcher } from '../supplies/LocationSwitcher';
@@ -450,6 +450,85 @@ function PageFallback() {
   );
 }
 
+/**
+ * Phones: the four places people use most, always one tap away at the bottom of the screen, like an app; "Altro"
+ * opens the full menu. In a shop: Dashboard, Agenda, Pazienti, Test (AUDIOTEST, VISTATEST, teleaudiology, prices).
+ * At head office: Home and the first sections this person works in. Hidden on a page with its own bottom bar.
+ */
+/** Tab labels short enough for a fifth of a phone's width. */
+const SHORT: Record<string, string> = {
+  '/hq': 'nav.short.home',
+  '/hq/buying': 'nav.short.buying',
+  '/hq/reservations': 'nav.short.contracts',
+  '/hq/tele': 'nav.short.tele',
+  '/hq/locations': 'nav.short.shops',
+  '/hq/requests': 'nav.short.requests',
+  '/hq/commissions': 'nav.short.commissions',
+  '/hq/deals': 'nav.short.deals',
+  '/hq/users': 'nav.short.users',
+};
+
+function MobileTabBar({ onMore }: { onMore: () => void }) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { main, sections, admin } = useNavItems();
+  const [tests, setTests] = useState(false);
+  const all = [...main, ...sections.flatMap((x) => x.items), ...admin].filter((i) => !i.onSelect && !i.soon);
+  const byPath = (to: string) => all.find((i) => i.to === to);
+  const telemedicine = sections.find((x) => x.highlight)?.items ?? [];
+  const inShop = all.some((i) => i.to === '/centre');
+  const picks: NavItem[] = inShop
+    ? (['/centre', '/centre/agenda', '/centre/patients'].map(byPath).filter(Boolean) as NavItem[])
+    : ([
+        byPath('/hq'),
+        ...['/hq/buying', '/hq/reservations', '/hq/tele', '/hq/locations', '/hq/requests', '/hq/commissions', '/hq/deals', '/hq/users'].map(byPath).filter(Boolean),
+      ].filter(Boolean).slice(0, 4) as NavItem[]);
+  if (!picks.length) return null;
+  const active = (i: NavItem) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(`${i.to}/`));
+  const testsActive = telemedicine.some(active);
+  const Tab = ({ icon: Icon, label, on, badge, onClick }: { icon: typeof Home; label: string; on: boolean; badge?: number; onClick: () => void }) => (
+    <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} className={cn('relative grid min-w-0 flex-1 place-items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium transition-colors', on ? 'text-accent-text' : 'text-muted')}>
+      <span className={cn('grid h-7 w-12 place-items-center rounded-full transition-colors', on && 'bg-accent-soft')}>
+        <Icon className="size-[21px]" />
+      </span>
+      <span className="max-w-full truncate px-1">{label}</span>
+      {!!badge && <span className="absolute right-[calc(50%-22px)] top-1 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">{badge > 99 ? '99+' : badge}</span>}
+    </button>
+  );
+  return (
+    <>
+      <nav aria-label={t('nav.mobileTabs')} className="oto-tabbar fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_rgba(16,33,63,0.25)] print:hidden lg:hidden">
+        {picks.map((i) => (
+          <Tab key={i.to} icon={i.icon} label={SHORT[i.to] ? t(SHORT[i.to]!) : i.label} on={active(i)} badge={i.badge} onClick={() => navigate(i.to)} />
+        ))}
+        {inShop && telemedicine.length > 0 && <Tab icon={Stethoscope} label={t('nav.tests')} on={testsActive} onClick={() => setTests(true)} />}
+        <Tab icon={MenuIcon} label={t('nav.more')} on={false} onClick={onMore} />
+      </nav>
+      <Dialog open={tests} onOpenChange={setTests} title={t('centre.nav.telemedicine')}>
+        <div className="grid gap-2">
+          {telemedicine.map((i) => (
+            <button
+              key={i.to}
+              type="button"
+              onClick={() => {
+                setTests(false);
+                navigate(i.to);
+              }}
+              className={cn('flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-[15px] font-medium', active(i) ? 'border-accent bg-accent-soft text-accent-text' : 'border-line bg-surface')}
+            >
+              <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text">
+                <i.icon className="size-5" />
+              </span>
+              {i.label}
+            </button>
+          ))}
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
 export function AppShell({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -497,7 +576,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
       </AnimatePresence>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="glass sticky top-0 z-30 flex h-16 print:hidden items-center gap-2 border-b border-line px-3 sm:px-6">
-          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label={t('nav.openMenu')}>
+          {/* Phones open the menu from the tab bar's "Altro"; tablets keep this button. */}
+          <Button variant="ghost" size="icon" className="max-sm:hidden lg:hidden" onClick={() => setMobileOpen(true)} aria-label={t('nav.openMenu')}>
             <MenuIcon />
           </Button>
           {isCentre ? (
@@ -516,14 +596,16 @@ export function AppShell({ children }: { children?: ReactNode }) {
           </button>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            <ThemeToggle />
+            <div className="max-sm:hidden">
+              <ThemeToggle />
+            </div>
             <Notifications />
             <div className="mx-1 hidden h-6 w-px bg-line sm:block" />
             <UserMenu />
           </div>
         </header>
         <main id="main" className="scroll-thin flex-1 overflow-y-auto print:overflow-visible">
-          <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="oto-page mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <ShopViewBanner />
             <ErrorBoundary resetKey={location.pathname}>
               <Suspense fallback={<PageFallback />}>{children ?? <Outlet />}</Suspense>
@@ -531,6 +613,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
           </motion.div>
         </main>
       </div>
+      <MobileTabBar onMore={() => setMobileOpen(true)} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <Assistant />
     </div>
