@@ -5,6 +5,7 @@ import {
   boolean,
   customType,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -1418,4 +1419,33 @@ export const commissions = pgTable(
     index('commissions_payment_idx').on(t.paymentId),
     index('commissions_accrued_idx').on(t.accruedOn),
   ],
+);
+
+/**
+ * The assistant's conversation log (December 2026): every question asked to Oto, how it was answered and whether it
+ * helped, so head office can see what it could not answer and add it to the knowledge base. Personal details typed
+ * by mistake (codice fiscale, phone numbers, emails) are masked before saving.
+ */
+export const assistantMessages = pgTable(
+  'assistant_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    locationId: uuid('location_id').references(() => locations.id),
+    text: text('text').notNull(),
+    /** The question folded (lower case, no accents), to group the same question asked in different ways. */
+    normalized: text('normalized').notNull(),
+    /** answered, clarify, suggested, unanswered, out_of_scope, smalltalk, more. */
+    outcome: text('outcome').notNull(),
+    entryId: text('entry_id'),
+    confidence: doublePrecision('confidence'),
+    via: text('via').notNull().default('text'),
+    page: text('page'),
+    helpful: boolean('helpful'),
+    resolvedAt: ts('resolved_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('assistant_messages_outcome_idx').on(t.outcome, t.createdAt), index('assistant_messages_normalized_idx').on(t.normalized)],
 );

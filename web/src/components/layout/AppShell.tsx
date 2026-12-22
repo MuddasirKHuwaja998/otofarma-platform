@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  MessageCircleQuestion,
   ArrowLeft,
   Bell,
   Boxes,
@@ -52,6 +53,7 @@ import { CommandPalette } from './CommandPalette';
 import { LocationSwitcher } from '../supplies/LocationSwitcher';
 import { ShopViewBanner, useShopView } from '../shopview/ShopView';
 import { ErrorBoundary } from '../ErrorBoundary';
+import { Assistant } from '../assistant/Assistant';
 
 interface NavItem {
   to: string;
@@ -178,6 +180,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
     { to: '/hq/users', label: t('nav.users'), icon: Users, permission: 'users.manage' },
     { to: '/hq/settings', label: t('nav.settings'), icon: Settings, permission: 'settings.manage' },
     { to: '/hq/audit', label: t('nav.audit'), icon: FileClock, permission: 'audit.view' },
+    { to: '/hq/assistant', label: t('nav.assistant'), icon: MessageCircleQuestion, permission: 'settings.manage' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   return { main, sections, admin };
 }
@@ -524,6 +527,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </main>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <Assistant />
     </div>
   );
 }

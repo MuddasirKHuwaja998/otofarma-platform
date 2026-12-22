@@ -1,0 +1,769 @@
+[
+ {
+  "id": "telemed.overview",
+  "area": "home",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "La sezione Telemedicina",
+  "q": [
+   "cos'è la telemedicina",
+   "sezione telemedicina",
+   "dove sono i test",
+   "quali test posso fare",
+   "servizi di telemedicina",
+   "test e visite a distanza",
+   "telemedicine section",
+   "che servizi offre il negozio"
+  ],
+  "a": "**Telemedicina** è il riquadro verde in evidenza nel menu e nella Dashboard, con i tre servizi del negozio:\n- **AUDIOTEST**: test dell’udito in cuffia\n- **VISTATEST**: test della vista sullo schermo\n- **Teleaudiologia**: visita video con lo specialista della sede",
+  "go": {
+   "to": "/centre",
+   "label": "Apri la Dashboard"
+  },
+  "rel": [
+   "audiotest.start",
+   "vista.start",
+   "tele.request"
+  ]
+ },
+ {
+  "id": "telemed.prices",
+  "area": "home",
+  "title": "Prezzi dei test",
+  "q": [
+   "quanto costa l'audiotest",
+   "prezzo del test dell'udito",
+   "quanto costa il vistatest",
+   "quanto si paga la teleaudiologia",
+   "tariffe della telemedicina",
+   "costo dei test",
+   "quanto facciamo pagare il test",
+   "i test sono gratis",
+   "price of the hearing test",
+   "quanto costa una visita"
+  ],
+  "a": "I prezzi dei servizi di **Telemedicina** (AUDIOTEST, VISTATEST, Teleaudiologia) non sono ancora inseriti nella piattaforma: arriveranno con il listino della sede e poi i totali si calcoleranno da soli. Per ora chiedi alla sede. I prezzi degli apparecchi ODIENS invece ci sono già (€ 1.500 ad apparecchio).",
+  "rel": [
+   "odiens.price"
+  ]
+ },
+ {
+  "id": "audiotest.overview",
+  "area": "audiotest",
+  "title": "Cos’è AUDIOTEST",
+  "q": [
+   "cos'è audiotest",
+   "a cosa serve l'audiotest",
+   "come funziona il test dell'udito",
+   "che test è audiotest",
+   "quali frequenze misura",
+   "audiotest spiegato",
+   "test a toni puri",
+   "what is audiotest",
+   "audiotest",
+   "test udito"
+  ],
+  "a": "**AUDIOTEST** è un breve screening dell’udito in cuffia, **orecchio per orecchio**, a **500, 1.000, 2.000 e 4.000 Hz**. Il paziente preme **Ho sentito** ogni volta che sente un suono. Alla fine ottieni un risultato chiaro da spiegare al paziente; il risultato arriva anche in sede.",
+  "go": {
+   "to": "/centre/audiotest",
+   "label": "Apri AUDIOTEST"
+  },
+  "rel": [
+   "audiotest.start",
+   "audiotest.duration",
+   "audiotest.result"
+  ]
+ },
+ {
+  "id": "audiotest.start",
+  "area": "audiotest",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Iniziare un AUDIOTEST",
+  "q": [
+   "come faccio il test dell'udito",
+   "come inizio un audiotest",
+   "fare un audiotest",
+   "avviare il test udito",
+   "iniziare lo screening uditivo",
+   "nuovo audiotest",
+   "test dell'udito a un paziente",
+   "start a hearing test",
+   "dove si fa il test dell'udito",
+   "voglio fare il test dell'udito a un cliente",
+   "come si comincia l'audiotest"
+  ],
+  "a": "1. **Dashboard → Test dell’udito** (o menu **AUDIOTEST**).\n2. Scegli il paziente (o **Nuovo paziente**) → **Inizia il test**.\n3. Segui lo schermo: **Avanti** → prova delle **cuffie** → **ambiente e volume** → **Consegna al paziente** → **Inizia il test**.\n4. Il paziente preme **Ho sentito** a ogni suono. Alla fine si apre il risultato.",
+  "go": {
+   "to": "/centre/audiotest",
+   "label": "Apri AUDIOTEST"
+  },
+  "rel": [
+   "audiotest.headphones",
+   "audiotest.room",
+   "audiotest.duration"
+  ],
+  "more": "Passo per passo:\n1. Fai sedere il paziente in una stanza tranquilla e collega le cuffie (meglio con il filo).\n2. **Test dell’udito** → scegli il paziente → **Inizia il test** → **Avanti**.\n3. **Cuffie**: **Ascolta il suono 1** → il paziente indica **Destra**; **Ascolta il suono 2** → **Sinistra** → **Avanti**.\n4. **Ambiente e volume**: il rumore si misura da solo; spunta **Volume impostato come indicato** → **Consegna al paziente**.\n5. Il paziente legge **Pronto? Iniziamo**, preme **Inizia il test** e poi **Ho sentito** a ogni suono. A metà: **Continua** per l’altro orecchio.\n6. Alla fine si apre il risultato: spiegalo e, se serve, proponi la Teleaudiologia."
+ },
+ {
+  "id": "audiotest.duration",
+  "area": "audiotest",
+  "title": "Quanto dura AUDIOTEST",
+  "q": [
+   "quanto dura l'audiotest",
+   "quanto tempo ci vuole per il test dell'udito",
+   "durata del test udito",
+   "è lungo il test",
+   "quanti minuti dura",
+   "il test è troppo lungo",
+   "how long is the hearing test",
+   "ci mette tanto il test udito"
+  ],
+  "a": "Il test vero e proprio dura circa **3–4 minuti** (due orecchie, quattro frequenze), più un minuto per la prova cuffie e l’ambiente. Le pause tra i suoni cambiano di proposito, così il paziente non può indovinare.",
+  "rel": [
+   "audiotest.start",
+   "audiotest.pause"
+  ]
+ },
+ {
+  "id": "audiotest.headphones",
+  "area": "audiotest",
+  "title": "La prova delle cuffie",
+  "q": [
+   "prova delle cuffie",
+   "ascolta il suono 1",
+   "le cuffie sono invertite",
+   "sento il suono dall'altra parte",
+   "destra e sinistra invertite",
+   "il paziente sente da tutte e due",
+   "cuffie bluetooth",
+   "che cuffie usare",
+   "headphones check",
+   "problema con le cuffie",
+   "il paziente sente a sinistra invece che a destra",
+   "il suono si sente dalla parte sbagliata",
+   "sente il suono 1 a sinistra",
+   "destra e sinistra sono al contrario"
+  ],
+  "a": "Prima del test: **Ascolta il suono 1** (deve sentirsi a **Destra**) e **Ascolta il suono 2** (a **Sinistra**). Se risultano invertite, gira le cuffie (R sull’orecchio destro). Se non si sente nulla, prova **più forte** o controlla il collegamento. Meglio cuffie con il filo: le bluetooth possono ritardare i suoni.",
+  "rel": [
+   "audiotest.no_sound",
+   "audiotest.calibration"
+  ]
+ },
+ {
+  "id": "audiotest.room",
+  "area": "audiotest",
+  "title": "Ambiente e volume",
+  "q": [
+   "misura l'ambiente",
+   "misurare il rumore della stanza",
+   "la stanza è rumorosa",
+   "confermo che l'ambiente è silenzioso",
+   "volume impostato come indicato",
+   "a cosa serve il microfono nel test",
+   "ambiente rumoroso",
+   "room noise",
+   "il rumore misurato"
+  ],
+  "a": "Il passaggio **Ambiente e volume** misura da solo il rumore della stanza per 3 secondi con il microfono. Se è rumorosa, spostati in un posto più tranquillo o spunta **Confermo che l’ambiente è silenzioso**. Poi spunta **Volume impostato come indicato** e premi **Consegna al paziente**.",
+  "rel": [
+   "audiotest.mic",
+   "audiotest.start"
+  ]
+ },
+ {
+  "id": "audiotest.mic",
+  "area": "audiotest",
+  "title": "Permesso del microfono",
+  "q": [
+   "mi chiede il permesso del microfono",
+   "consenti microfono",
+   "il browser chiede il microfono",
+   "ho bloccato il microfono",
+   "perché serve il microfono",
+   "registrate la voce",
+   "microphone permission",
+   "non misura l'ambiente"
+  ],
+  "a": "Il microfono serve solo a **misurare il rumore** della stanza: non registra nulla. Premi **Consenti**. Se l’hai bloccato, il test si fa lo stesso: spunta **Confermo che l’ambiente è silenzioso**. Per riattivarlo, tocca il lucchetto accanto all’indirizzo del sito e consenti il microfono.",
+  "rel": [
+   "audiotest.room"
+  ]
+ },
+ {
+  "id": "audiotest.no_sound",
+  "area": "audiotest",
+  "title": "Non si sente nessun suono",
+  "q": [
+   "non sento nessun suono",
+   "il paziente non sente niente",
+   "le cuffie non suonano",
+   "nessun suono nel test",
+   "audio non funziona",
+   "il tablet non fa suonare",
+   "volume a zero",
+   "no sound",
+   "il test non fa nessun suono"
+  ],
+  "a": "Controlla: **cuffie collegate** e scelte come uscita audio, **volume del dispositivo** alzato, modalità silenziosa disattivata (su iPhone/iPad l’interruttore laterale), bluetooth acceso se le cuffie sono senza filo. Poi rifai **Ascolta il suono 1**. Se il paziente non sente un orecchio anche così, scegli **Non ho sentito**: il test continua lo stesso.",
+  "rel": [
+   "audiotest.headphones"
+  ]
+ },
+ {
+  "id": "audiotest.pause",
+  "area": "audiotest",
+  "title": "Mettere in pausa il test",
+  "q": [
+   "come metto in pausa il test",
+   "fermare l'audiotest",
+   "interrompere il test udito",
+   "riprendere il test",
+   "il test si è fermato",
+   "si è messo in pausa da solo",
+   "pausa e riprendi",
+   "pause the test",
+   "il paziente deve andare in bagno"
+  ],
+  "a": "Durante il test premi **Pausa**, poi **Riprendi**. Se lo schermo si spegne o cambi app, il test si mette **in pausa da solo** e aspetta che tu tocchi **Riprendi**: il suono interrotto non viene contato.",
+  "rel": [
+   "audiotest.exit",
+   "audiotest.duration"
+  ]
+ },
+ {
+  "id": "audiotest.exit",
+  "area": "audiotest",
+  "title": "Uscire da un test a metà",
+  "q": [
+   "come esco dal test",
+   "annullare l'audiotest",
+   "abbandonare il test",
+   "chiudere il test a metà",
+   "ho sbagliato paziente nel test",
+   "uscire dal test udito",
+   "cancel the test",
+   "annullare il test iniziato",
+   "voglio interrompere e annullare il test",
+   "fermare e buttare il test"
+  ],
+  "a": "Tocca la **X** in alto a destra e conferma: il test viene **annullato** e torni alla scheda del paziente. Puoi iniziarne subito uno nuovo.",
+  "rel": [
+   "audiotest.start"
+  ]
+ },
+ {
+  "id": "audiotest.press",
+  "area": "audiotest",
+  "title": "Come risponde il paziente",
+  "q": [
+   "cosa deve fare il paziente",
+   "quando premere ho sentito",
+   "il paziente usa la tastiera",
+   "barra spaziatrice",
+   "il paziente preme a caso",
+   "il paziente preme sempre",
+   "come risponde il paziente",
+   "false risposte",
+   "pulsante ho sentito"
+  ],
+  "a": "Il paziente preme il grande pulsante **Ho sentito** (o la **barra spaziatrice**) ogni volta che sente un suono, anche debole. Ci sono pause **senza suono** di controllo: se preme a caso, il risultato viene segnato come poco affidabile. A metà compare **“Ora l’altro orecchio”** → **Continua**.",
+  "rel": [
+   "audiotest.result"
+  ]
+ },
+ {
+  "id": "audiotest.result",
+  "area": "audiotest",
+  "title": "Leggere il risultato di AUDIOTEST",
+  "q": [
+   "come leggo il risultato",
+   "cosa significa il risultato dell'audiotest",
+   "nella norma",
+   "approfondimento consigliato",
+   "il profilo uditivo",
+   "il grafico dell'udito",
+   "esito del test udito",
+   "risultato incompleto",
+   "risultato poco affidabile",
+   "hearing result meaning",
+   "banana del parlato"
+  ],
+  "a": "Il risultato dice se l’udito è **Nella norma** o se è **Approfondimento consigliato**, orecchio per orecchio, con il **profilo uditivo** (grafico). Può risultare **Incompleto** o **poco affidabile** se il test è stato interrotto o il paziente ha premuto a caso. Non è una diagnosi: in caso di approfondimento proponi la **Teleaudiologia**.",
+  "rel": [
+   "audiotest.next",
+   "audiotest.print",
+   "medical.advice"
+  ]
+ },
+ {
+  "id": "audiotest.next",
+  "area": "audiotest",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Dopo AUDIOTEST",
+  "q": [
+   "cosa faccio dopo il test",
+   "dopo l'audiotest cosa si fa",
+   "il test dice approfondimento cosa faccio",
+   "proporre l'apparecchio dopo il test",
+   "passare dal test al contratto",
+   "next step after test"
+  ],
+  "a": "Dal risultato puoi: proporre una **visita di Teleaudiologia** con lo specialista, oppure iniziare un **contratto ODIENS** per gli apparecchi (pulsante sotto il risultato o dalla scheda del paziente). Stampa il risultato per il paziente.",
+  "rel": [
+   "tele.request",
+   "odiens.new",
+   "audiotest.print"
+  ]
+ },
+ {
+  "id": "audiotest.print",
+  "area": "audiotest",
+  "title": "Stampare il risultato AUDIOTEST",
+  "q": [
+   "stampare il risultato dell'audiotest",
+   "dare il referto al paziente",
+   "stampa del test udito",
+   "pdf audiotest",
+   "consegnare il risultato",
+   "print hearing result"
+  ],
+  "a": "Nella pagina del risultato premi **Stampa**: esce il profilo uditivo da dare al paziente. Lo ritrovi sempre nella scheda del paziente, sezione **Screening**.",
+  "rel": [
+   "audiotest.result"
+  ]
+ },
+ {
+  "id": "audiotest.trial",
+  "area": "audiotest",
+  "title": "Modalità di prova",
+  "q": [
+   "cosa vuol dire modalità di prova",
+   "perché c'è scritto prova",
+   "trial mode",
+   "i risultati sono validi",
+   "protocollo non approvato",
+   "solo dimostrazione",
+   "risultati solo per formazione"
+  ],
+  "a": "Finché il **team clinico di Otofarma** non approva il protocollo, AUDIOTEST (e VISTATEST) sono in **modalità di prova**: i risultati servono per dimostrazione e formazione. Quando la sede approva il protocollo, la scritta sparisce.",
+  "rel": [
+   "audiotest.calibration",
+   "hq.clinical"
+  ]
+ },
+ {
+  "id": "audiotest.calibration",
+  "area": "audiotest",
+  "title": "Cuffie calibrate",
+  "q": [
+   "cuffie calibrate",
+   "cuffie senza calibrazione",
+   "risultato indicativo",
+   "db hl",
+   "cosa vuol dire senza calibrazione",
+   "calibrare le cuffie",
+   "headphones calibration",
+   "risultato in decibel"
+  ],
+  "a": "Con **cuffie normali** il risultato è **indicativo** (non in dB HL). Con **cuffie calibrate** dalla sede (in **Impostazioni cliniche**) i livelli sono misurati. Prima del test, nella finestra **Preparati**, vedi quale tipo stai usando.",
+  "rel": [
+   "audiotest.trial",
+   "hq.clinical"
+  ]
+ },
+ {
+  "id": "vista.overview",
+  "area": "vista",
+  "title": "Cos’è VISTATEST",
+  "q": [
+   "cos'è vistatest",
+   "a cosa serve il vistatest",
+   "come funziona il test della vista",
+   "quali prove ci sono nel vistatest",
+   "vistatest spiegato",
+   "what is vistatest",
+   "vistatest",
+   "test vista",
+   "sette prove della vista"
+  ],
+  "a": "**VISTATEST** è uno screening della vista sullo schermo, guidato dall’operatore, con **7 prove**: acuità da lontano e da vicino, astigmatismo, duocromo, griglia di Amsler, contrasto e colori. Serve circa **10 minuti**, un **metro** e una **carta di credito** per tarare lo schermo. È indicativo: non sostituisce l’oculista.",
+  "go": {
+   "to": "/centre/vista",
+   "label": "Apri VISTATEST"
+  },
+  "rel": [
+   "vista.start",
+   "vista.calibration",
+   "vista.guided"
+  ]
+ },
+ {
+  "id": "vista.start",
+  "area": "vista",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Iniziare un VISTATEST",
+  "q": [
+   "come faccio il test della vista",
+   "come inizio il vistatest",
+   "fare un vistatest",
+   "nuovo test della vista",
+   "avviare lo screening della vista",
+   "test della vista a un paziente",
+   "start a vision test",
+   "dove si fa il test della vista",
+   "voglio fare il test degli occhi"
+  ],
+  "a": "1. **Dashboard → Test della vista** (o menu **VISTATEST**) e scegli il paziente.\n2. **Taratura**: carta di credito sul rettangolo (solo la prima volta sul dispositivo).\n3. Scegli **distanza**, **correzione** e spunta le 4 **condizioni della prova**.\n4. Nel riquadro verde **Esegui le prove in sequenza** premi **Inizia le prove**.",
+  "go": {
+   "to": "/centre/vista",
+   "label": "Apri VISTATEST"
+  },
+  "rel": [
+   "vista.calibration",
+   "vista.guided",
+   "vista.answer"
+  ],
+  "more": "Passo per passo:\n1. **Test della vista** → scegli il paziente.\n2. **Taratura**: appoggia una carta di credito sul rettangolo verde e muovi il cursore finché coincide.\n3. **Distanza**: con un tablet di solito 2 m, misurati con un metro.\n4. **Correzione**: occhiali, lenti o nessuna; spunta le 4 condizioni (luminosità al massimo, stanza illuminata, modalità notte spenta, distanza misurata).\n5. **Inizia le prove**: il paziente dice dove punta la E e tu tocchi la freccia. Tra una prova e l’altra premi **Prossima**.\n6. **Concludi lo screening** e stampa il report."
+ },
+ {
+  "id": "vista.calibration",
+  "area": "vista",
+  "title": "Taratura dello schermo",
+  "q": [
+   "come taro lo schermo",
+   "calibrazione con la carta di credito",
+   "carta sul rettangolo",
+   "perché serve la carta di credito",
+   "taratura vistatest",
+   "cursore della taratura",
+   "schermo non calibrato",
+   "calibrate the screen",
+   "rettangolo verde"
+  ],
+  "a": "Appoggia una **carta di credito** (o la tessera sanitaria) sul rettangolo verde e muovi il **cursore** finché le larghezze coincidono. Così le lettere hanno la misura giusta. La taratura resta salvata **su quel dispositivo**: la rifai solo se cambi tablet o schermo.",
+  "rel": [
+   "vista.distance",
+   "vista.start"
+  ]
+ },
+ {
+  "id": "vista.distance",
+  "area": "vista",
+  "title": "Distanza dallo schermo",
+  "q": [
+   "a che distanza deve stare il paziente",
+   "quale distanza scegliere",
+   "50 cm 1 metro 2 metri 3 metri",
+   "quanto lontano dallo schermo",
+   "devo misurare la distanza",
+   "distanza per la prova di lettura",
+   "distance from screen"
+  ],
+  "a": "Scegli **50 cm, 1 m, 2 m o 3 m** in **Distanza dallo schermo**: con un tablet di solito **2 m**. Misura la distanza con un **metro** (è una delle condizioni da spuntare). La vista da vicino invece si fa sempre a **40 cm**.",
+  "rel": [
+   "vista.conditions",
+   "vista.near"
+  ]
+ },
+ {
+  "id": "vista.conditions",
+  "area": "vista",
+  "title": "Condizioni della prova",
+  "q": [
+   "condizioni della prova",
+   "le quattro spunte",
+   "luminosità al massimo",
+   "modalità notte disattivata",
+   "stanza ben illuminata",
+   "cosa devo spuntare prima del vistatest",
+   "checklist vistatest",
+   "test conditions"
+  ],
+  "a": "Prima delle prove spunta le 4 **Condizioni della prova**: **luminosità dello schermo al massimo**, **stanza ben illuminata senza riflessi**, **modalità notte e filtro luce blu disattivati**, **distanza misurata con un metro**. Finiscono nel report.",
+  "rel": [
+   "vista.distance",
+   "vista.glasses"
+  ]
+ },
+ {
+  "id": "vista.glasses",
+  "area": "vista",
+  "title": "Con o senza occhiali",
+  "q": [
+   "il paziente deve tenere gli occhiali",
+   "con gli occhiali o senza",
+   "lenti a contatto durante il test",
+   "correzione durante le prove",
+   "porta gli occhiali",
+   "glasses during the test"
+  ],
+  "a": "Il test si fa con gli **occhiali o le lenti che il paziente usa di solito**. Indicalo in **Correzione durante le prove** (occhiali, lenti a contatto, nessuna). Per la vista da vicino servono gli occhiali da lettura, se li usa.",
+  "rel": [
+   "vista.conditions",
+   "vista.near"
+  ]
+ },
+ {
+  "id": "vista.guided",
+  "area": "vista",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Le prove in sequenza",
+  "q": [
+   "eseguire le prove in sequenza",
+   "inizia le prove",
+   "passare alla prova successiva",
+   "prossima prova",
+   "fare tutte le prove di seguito",
+   "saltare una prova",
+   "salta questa prova",
+   "concludi lo screening",
+   "run all tests",
+   "come vado avanti tra le prove"
+  ],
+  "a": "Premi **Inizia le prove**: lo schermo passa da una prova all’altra da solo. Alla fine di ognuna compare **Prova completata** → **Prossima: …**. Puoi **Salta questa prova** in alto, o **Esci** per tornare al riepilogo. All’ultima prova premi **Concludi lo screening**.",
+  "rel": [
+   "vista.answer",
+   "vista.result"
+  ]
+ },
+ {
+  "id": "vista.answer",
+  "area": "vista",
+  "title": "Come si risponde alle lettere E",
+  "q": [
+   "come risponde il paziente alla e",
+   "le frecce del vistatest",
+   "dove punta la e",
+   "il paziente non vede la lettera",
+   "deve indovinare",
+   "tocco le frecce io",
+   "ottotipo e",
+   "how to answer the letters",
+   "acuità visiva come funziona",
+   "come risponde il paziente alla lettera e",
+   "la lettera e da che parte è aperta",
+   "il paziente mi dice la direzione della e",
+   "cosa premo quando il paziente dice dove punta"
+  ],
+  "a": "Il paziente dice **da che parte è aperta la E** (su, giù, destra, sinistra) e tu tocchi la **freccia** corrispondente (o usi le frecce della tastiera). Se non è sicuro, deve **provare a indovinare**: fa parte del metodo. Ci sono **2 serie per occhio**, con l’altro occhio coperto dal palmo.",
+  "rel": [
+   "vista.guided",
+   "vista.near"
+  ]
+ },
+ {
+  "id": "vista.near",
+  "area": "vista",
+  "title": "Vista da vicino",
+  "q": [
+   "vista da vicino",
+   "prova a 40 cm",
+   "lettura da vicino",
+   "il paziente tiene il tablet in mano",
+   "presbiopia",
+   "near vision test"
+  ],
+  "a": "Nella **vista da vicino** il paziente tiene lo schermo a **40 cm** (misurati con il metro), **con entrambi gli occhi aperti** e gli occhiali da lettura se li usa, e dice dove punta la E. Due serie.",
+  "rel": [
+   "vista.answer",
+   "vista.glasses"
+  ]
+ },
+ {
+  "id": "vista.other_tests",
+  "area": "vista",
+  "title": "Astigmatismo, duocromo, Amsler, contrasto e colori",
+  "q": [
+   "prova dell'astigmatismo",
+   "test duocromo rosso verde",
+   "griglia di amsler",
+   "sensibilità al contrasto",
+   "test dei colori",
+   "cosa misura l'amsler",
+   "tessera diversa nei colori",
+   "astigmatism test",
+   "colour test"
+  ],
+  "a": "- **Astigmatismo**: un ventaglio di linee; il paziente dice se alcune sembrano più scure.\n- **Duocromo**: lettere su rosso e verde, per vedere su quale sono più nitide.\n- **Griglia di Amsler**: un occhio alla volta a 30–35 cm, segnala zone storte o mancanti.\n- **Contrasto**: E sempre più chiare.\n- **Colori**: trovare la tessera diversa.",
+  "rel": [
+   "vista.guided",
+   "vista.result"
+  ]
+ },
+ {
+  "id": "vista.result",
+  "area": "vista",
+  "title": "Risultati di VISTATEST",
+  "q": [
+   "come leggo i risultati del vistatest",
+   "nella norma al limite da approfondire",
+   "esito del test della vista",
+   "cosa significa da approfondire",
+   "risultato vista",
+   "logmar",
+   "decimi",
+   "vision results meaning",
+   "affidabilità del test"
+  ],
+  "a": "Ogni prova ha un esito: **Nella norma**, **Al limite** o **Da approfondire**, con l’affidabilità e un consiglio (per esempio una visita dall’optometrista o dall’oculista). L’acuità è in **logMAR** e in **decimi**. Dopo **Concludi lo screening** il report si può stampare ed è visibile in sede.",
+  "rel": [
+   "vista.print",
+   "medical.advice"
+  ]
+ },
+ {
+  "id": "vista.print",
+  "area": "vista",
+  "title": "Stampare il report VISTATEST",
+  "q": [
+   "stampare il report della vista",
+   "consegnare il risultato del vistatest",
+   "pdf vistatest",
+   "report vista per il paziente",
+   "print vision report"
+  ],
+  "a": "Dopo **Concludi lo screening** apri il VISTATEST e premi **Stampa**: il report contiene risultati, condizioni della prova e consigli. Lo ritrovi nella scheda del paziente, sezione **VISTATEST**.",
+  "rel": [
+   "vista.result"
+  ]
+ },
+ {
+  "id": "vista.emergency",
+  "area": "vista",
+  "title": "Segnali di emergenza per la vista",
+  "q": [
+   "il paziente ha perso la vista all'improvviso",
+   "vede lampi",
+   "tenda nera davanti all'occhio",
+   "dolore forte all'occhio",
+   "emergenza vista",
+   "cosa faccio se il paziente non vede più",
+   "urgent vision problem"
+  ],
+  "a": "Se il paziente ha una **perdita improvvisa della vista**, **lampi**, una **tenda scura** o **dolore all’occhio**: chiama subito il **112** o mandalo al **pronto soccorso**. VISTATEST è solo uno screening e non va fatto in questi casi.",
+  "rel": [
+   "medical.advice"
+  ]
+ },
+ {
+  "id": "vista.resume",
+  "area": "vista",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Riprendere un VISTATEST lasciato a metà",
+  "q": [
+   "riprendere il vistatest",
+   "ho chiuso il test della vista a metà",
+   "continuare lo screening della vista",
+   "vistatest in corso",
+   "finire il test della vista dopo",
+   "resume vision test"
+  ],
+  "a": "Apri **VISTATEST**: lo screening a metà è nell’elenco come **In corso**. Aprilo e premi **Continua con la prossima prova**: riparti dalle prove che mancano.",
+  "go": {
+   "to": "/centre/vista",
+   "label": "Apri VISTATEST"
+  },
+  "rel": [
+   "vista.guided"
+  ]
+ },
+ {
+  "id": "tele.overview",
+  "area": "tele",
+  "title": "Cos’è la Teleaudiologia",
+  "q": [
+   "cos'è la teleaudiologia",
+   "a cosa serve la teleaudiologia",
+   "visita video con lo specialista",
+   "consulto a distanza",
+   "come funziona la televisita",
+   "teleaudiologia",
+   "teleaudiology",
+   "specialista in video"
+  ],
+  "a": "Con la **Teleaudiologia** il negozio chiede una **visita video** con uno specialista di Otofarma Holding. Lo **Sportello teleaudiologia** della sede fissa l’orario, fa la visita e invia il **referto**, che trovi nella scheda del paziente.",
+  "go": {
+   "to": "/centre/tele",
+   "label": "Apri Teleaudiologia"
+  },
+  "rel": [
+   "tele.request",
+   "tele.status"
+  ]
+ },
+ {
+  "id": "tele.request",
+  "area": "tele",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Chiedere una visita di teleaudiologia",
+  "q": [
+   "come chiedo una televisita",
+   "prenotare la teleaudiologia",
+   "nuovo consulto",
+   "richiedere uno specialista",
+   "fare una visita video",
+   "prenotare un consulto",
+   "request a tele consultation",
+   "chiedere la visita dallo specialista",
+   "voglio una visita con un esperto",
+   "visita video con lo specialista per un cliente"
+  ],
+  "a": "Vai su **Teleaudiologia → Nuovo consulto**, scegli il paziente, indica il motivo e l’orario preferito e conferma il consenso. Lo sportello della sede ti risponde con l’orario fissato.",
+  "go": {
+   "to": "/centre/tele",
+   "label": "Apri Teleaudiologia"
+  },
+  "rel": [
+   "tele.status",
+   "tele.overview"
+  ]
+ },
+ {
+  "id": "tele.status",
+  "area": "tele",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Seguire un consulto",
+  "q": [
+   "a che punto è il consulto",
+   "quando è la televisita",
+   "orario della visita",
+   "dove trovo il referto della televisita",
+   "il consulto è stato programmato",
+   "stato della teleaudiologia",
+   "tele consultation status"
+  ],
+  "a": "In **Teleaudiologia** vedi ogni consulto con lo stato (richiesto, programmato, completato) e l’orario. Quando lo specialista ha finito, il **referto** è nel consulto e nella scheda del paziente.",
+  "go": {
+   "to": "/centre/tele",
+   "label": "Apri Teleaudiologia"
+  },
+  "rel": [
+   "tele.request",
+   "audiotest.next"
+  ]
+ }
+]

@@ -80,6 +80,8 @@ function ThemedToaster() {
       position="bottom-right"
       richColors
       closeButton
+      offset={{ bottom: "112px", right: "20px" }}
+      mobileOffset={{ bottom: "104px" }}
       toastOptions={{ className: "font-sans" }}
     />
   );

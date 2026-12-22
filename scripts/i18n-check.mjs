@@ -212,6 +212,7 @@ const DYNAMIC = {
   'res.check.payment': ['method', 'other', 'installmentsCount', 'installmentCents'],
   'res.field': ['firstName', 'lastName', 'birthDate', 'birthPlace', 'taxCode', 'addressLine', 'streetNumber', 'town', 'province', 'postcode', 'phone', 'email'],
   'res.step': ['patient', 'products', 'payment', 'documents', 'summary'],
+  'assistantQ.view': ['open', 'all'],
   'res.flow': ['patient', 'products', 'payment', 'documents', 'send'],
   'res.view': ['action', 'review', 'progress', 'done', 'all'],
   'res.event': ['created', 'submitted', 'resubmitted', 'cancelled', 'docs_required', 'payment', 'details'],

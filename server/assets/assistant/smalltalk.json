@@ -1,0 +1,189 @@
+[
+ {
+  "id": "greet",
+  "patterns": [
+   "^(ciao+|ciaoo+|salve|buongiorno|buon giorno|buonasera|buona sera|buon pomeriggio|buondi|hey|ehi|ehila|ei|hello|hi|hola|bella|we|oh)( oto| bot| assistente| a te| a tutti)?\\b"
+  ],
+  "replies": [
+   "{greeting} {name}! 👋 Come posso aiutarti con la piattaforma?",
+   "Ciao {name}! 😊 Dimmi pure: cosa ti serve oggi?",
+   "{greeting} {name}! Sono qui: chiedimi di pazienti, test, contratti ODIENS o di qualsiasi sezione."
+  ]
+ },
+ {
+  "id": "howareyou",
+  "patterns": [
+   "\\b(come (va|stai|state|ti va|butta|procede)|tutto (bene|ok|a posto) (con te|da te)?\\??$|how are you|how s it going)\\b"
+  ],
+  "replies": [
+   "Tutto bene, grazie {name}! 😊 Io sono sempre pronto. E tu come stai?",
+   "Benissimo, grazie! Qui la piattaforma gira e io ho voglia di aiutarti. Tu tutto bene?",
+   "Alla grande, grazie per avermelo chiesto {name}! Come va la giornata in negozio?"
+  ]
+ },
+ {
+  "id": "userfine",
+  "alone": true,
+  "patterns": [
+   "^(io )?(sto )?(bene|benissimo|molto bene|tutto bene|alla grande|abbastanza bene|non c e male|tutto ok|tutto a posto|bene grazie|bene e tu|sto bene)( grazie)?( e tu)?$"
+  ],
+  "replies": [
+   "Mi fa piacere, {name}! Cosa facciamo oggi?",
+   "Ottimo! Se ti serve una mano con la piattaforma, sono qui.",
+   "Bene così! 😊 Dimmi pure cosa ti serve."
+  ]
+ },
+ {
+  "id": "usernotfine",
+  "alone": true,
+  "patterns": [
+   "^(io )?(sto )?(male|cosi cosi|insomma|non tanto bene|non benissimo|stanco|stanca|stressato|stressata|giornata pesante|una giornataccia)( oggi)?$"
+  ],
+  "replies": [
+   "Mi dispiace, {name}. Almeno con la piattaforma provo a renderti la giornata più semplice: dimmi cosa ti serve.",
+   "Capita a tutti. Facciamo così: tu mi dici cosa devi fare e io ti spiego il modo più veloce. 🙂"
+  ]
+ },
+ {
+  "id": "who",
+  "patterns": [
+   "\\b(chi sei|chi e oto|come ti chiami|cosa sei|che cosa sei|sei un robot|sei un bot|sei umano|sei una persona|sei vero|sei un intelligenza artificiale|sei un ia|sei una ia|sei chatgpt|sei gpt|who are you|what are you|your name)\\b"
+  ],
+  "replies": [
+   "Sono **Oto**, l’assistente della piattaforma Otofarma 🤖. Conosco ogni sezione: pazienti, AUDIOTEST, VISTATEST, teleaudiologia, contratti ODIENS, consegne, materiali e la parte della sede. Rispondo solo con informazioni verificate, niente invenzioni.",
+   "Mi chiamo **Oto** e sono l’assistente della piattaforma. Non sono una persona: ti guido nelle schermate e rispondo alle domande su come si usa."
+  ]
+ },
+ {
+  "id": "capabilities",
+  "patterns": [
+   "\\b(cosa sai fare|cosa puoi fare|che sai fare|come mi puoi aiutare|come puoi aiutarmi|in cosa mi (puoi )?aiut\\w*|a cosa servi|cosa fai|what can you do|help me)\\b",
+   "^(aiuto|help|aiutami|mi aiuti|sos)( per favore)?$"
+  ],
+  "replies": [
+   "Ti posso aiutare con tutta la piattaforma, {name}:\n- **Pazienti**: registrazione, codice fiscale, firma\n- **Telemedicina**: AUDIOTEST, VISTATEST, teleaudiologia\n- **Contratti ODIENS**: offerta, firme, documenti, invio alla sede\n- **Consegne, vendite, provvigioni, materiali**\n- **Sede**: utenti, negozi, Vista negozio\nScrivi la domanda oppure premi il microfono e parlami."
+  ]
+ },
+ {
+  "id": "thanks",
+  "patterns": [
+   "\\b(grazie mille|grazie tante|grazie infinite|grazie davvero|ti ringrazio|molte grazie|grazie+|thanks|thank you|thx|gentilissimo|gentilissima|sei gentile)\\b"
+  ],
+  "alone": true,
+  "replies": [
+   "Prego, {name}! 😊 Sono qui se ti serve altro.",
+   "Figurati! Chiedi pure quando vuoi.",
+   "Di nulla, {name}. Buon lavoro!"
+  ]
+ },
+ {
+  "id": "ok",
+  "alone": true,
+  "patterns": [
+   "^((ok+|okay|okey|va bene|va benissimo|perfetto|capito|ho capito|ottimo|d accordo|chiaro|tutto chiaro|benissimo|fatto|ricevuto|si|ah|bene|grazie|top|super)( |$))+$"
+  ],
+  "replies": [
+   "Perfetto! Se ti serve altro, chiedi pure.",
+   "Benissimo. Sono qui se hai altre domande.",
+   "Ottimo, {name}! 👍"
+  ]
+ },
+ {
+  "id": "bye",
+  "patterns": [
+   "\\b(ciao ciao|arrivederci|a dopo|a presto|a domani|ci vediamo|buona giornata|buona serata|buona notte|buonanotte|buon lavoro|bye|goodbye|see you)\\b"
+  ],
+  "alone": true,
+  "replies": [
+   "A presto, {name}! Buon lavoro 👋",
+   "Ciao {name}! Quando ti serve, mi trovi qui in basso a destra.",
+   "Buon lavoro! 👋"
+  ]
+ },
+ {
+  "id": "compliment",
+  "alone": true,
+  "patterns": [
+   "\\b(bravo|brava|bravissimo|sei bravo|sei forte|grande|sei grande|fantastico|sei fantastico|sei utile|ottimo lavoro|mi piaci|sei il migliore|good job|well done)\\b"
+  ],
+  "replies": [
+   "Grazie, {name}! 😊 Fa piacere. Cosa facciamo adesso?",
+   "Troppo gentile! Continuo a imparare grazie alle vostre domande."
+  ]
+ },
+ {
+  "id": "insult",
+  "alone": true,
+  "patterns": [
+   "\\b(stupido|scemo|inutile|idiota|non capisci niente|non capisci nulla|fai schifo|sei pessimo|non servi a niente|useless|stupid)\\b"
+  ],
+  "replies": [
+   "Mi dispiace non esserti stato utile, {name}. Proviamo così: dimmi cosa vuoi fare e in quale sezione (per esempio “firmare il contratto ODIENS”), e cerco la risposta giusta.",
+   "Hai ragione a essere seccato se non ho capito. Riformula la domanda con parole semplici e ci riprovo subito."
+  ]
+ },
+ {
+  "id": "sorry",
+  "alone": true,
+  "patterns": [
+   "^(scusa|scusami|scusate|mi scusi|perdono|sorry)( per prima| per l errore)?$"
+  ],
+  "replies": [
+   "Nessun problema! 😊 Dimmi pure.",
+   "Ma figurati! Come ti aiuto?"
+  ]
+ },
+ {
+  "id": "time",
+  "alone": true,
+  "patterns": [
+   "\\b(che ore sono|che ora e|mi dici l ora|che giorno e oggi|che giorno e|che data e oggi|oggi che giorno e|what time is it)\\b"
+  ],
+  "replies": [
+   "Sono le **{time}** di {date}. 🕐"
+  ]
+ },
+ {
+  "id": "joke",
+  "alone": true,
+  "patterns": [
+   "\\b((raccontami|dimmi|fammi sentire|sai) )?(una )?(barzelletta|battuta|storiella)\\b",
+   "\\b(fammi ridere|joke)\\b"
+  ],
+  "replies": [
+   "Ci provo: perché l’audioprotesista non litiga mai? Perché sa ascoltare. 😄 Adesso però dimmi come ti aiuto con la piattaforma!",
+   "Qual è il test preferito di un pirata? Il VISTATEST, ma con un occhio solo. 🏴‍☠️ Torniamo al lavoro?"
+  ]
+ },
+ {
+  "id": "language",
+  "alone": true,
+  "patterns": [
+   "\\b(parli inglese|parli italiano|speak english|do you speak|in inglese|english please)\\b"
+  ],
+  "replies": [
+   "Parlo italiano 🇮🇹, ma capisco anche le domande semplici in inglese. Le risposte te le do in italiano."
+  ]
+ },
+ {
+  "id": "personal",
+  "alone": true,
+  "patterns": [
+   "\\b(ti amo|sei sposato|sei fidanzato|quanti anni hai|dove abiti|di dove sei|hai una fidanzata|vuoi uscire)\\b"
+  ],
+  "replies": [
+   "Sono un assistente digitale, quindi niente vita privata! 😄 In compenso conosco la piattaforma a memoria: chiedimi pure."
+  ]
+ },
+ {
+  "id": "offtopic",
+  "alone": true,
+  "patterns": [
+   "\\b(meteo|che tempo fa|piove|pioggia|calcio|partita|napoli ha vinto|serie a|notizie|news|ricetta|cucinare|politica|elezioni|oroscopo|bitcoin|borsa|film|canzone|musica|traduci|scrivimi una poesia|weather|football)\\b"
+  ],
+  "replies": [
+   "Di questo non mi occupo, {name}: sono l’assistente della piattaforma Otofarma. Su pazienti, test, contratti ODIENS o consegne invece ti aiuto volentieri.",
+   "Bella domanda, ma esce dal mio lavoro: io conosco solo la piattaforma Otofarma. Ti serve una mano lì?"
+  ]
+ }
+]

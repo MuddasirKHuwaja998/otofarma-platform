@@ -1,0 +1,304 @@
+import type { Engine, Hit } from './engine.js';
+import { decide, LINES, say, sayOne, THRESHOLDS } from './fallback.js';
+import type { Audience, KbEntry } from './knowledge.js';
+import { fold } from './nlp.js';
+import { fillSmallTalk, greetingNow, matchSmallTalk, stripGreeting } from './smalltalk.js';
+
+/**
+ * One turn of the conversation: small talk, choices from the previous turn ("il secondo", "sì"), follow-ups
+ * ("spiegami meglio", "e poi?", "e quanto dura?"), then the knowledge base with the confidence rules of fallback.ts.
+ * Pure: no database, so every rule is tested directly.
+ */
+
+export interface Person {
+  firstName: string;
+  fullName: string;
+  audience: Audience;
+  isOwner: boolean;
+  inShopView: boolean;
+  shopName: string | null;
+  roleLabels: string[];
+  /** Can open the shop pages (shop staff, or the Owner while in shop view). */
+  canCentre: boolean;
+  canHq: boolean;
+}
+
+export interface TurnContext {
+  /** The entry answered last time. */
+  last?: string | null;
+  /** The entries offered as choices last time. */
+  options?: string[];
+}
+
+export interface Choice {
+  id: string;
+  title: string;
+}
+
+export type ReplyKind = 'answer' | 'clarify' | 'suggest' | 'none' | 'out_of_scope' | 'smalltalk' | 'more' | 'related';
+
+export interface Reply {
+  kind: ReplyKind;
+  text: string;
+  entryId?: string;
+  confidence?: number;
+  options?: Choice[];
+  actions?: { label: string; to: string }[];
+  related?: Choice[];
+  /** Whether 👍/👎 is offered (answers only). */
+  feedback: boolean;
+  /** Words read as something else ("audiotes" → "audiotest"). */
+  corrected?: [string, string][];
+}
+
+export const ROLE_LABELS: Record<string, string> = {
+  owner: 'Titolare',
+  hq_admin: 'Amministratore',
+  deal_manager: 'Responsabile trattative',
+  hq_approver: 'Approvatore sede',
+  hq_reviewer: 'Revisore sede',
+  network_ops: 'Operazioni rete',
+  warehouse: 'Magazzino',
+  centre_manager: 'Responsabile del negozio',
+  centre_staff: 'Personale del negozio',
+  hq_clinical: 'Responsabile clinico',
+  hq_contracts: 'Ufficio contratti',
+  hq_finance: 'Amministrazione',
+};
+
+const AREA_RULES: [RegExp, string, string][] = [
+  [/^\/centre\/patients/, 'patients', 'Pazienti'],
+  [/^\/centre\/audiotest/, 'audiotest', 'AUDIOTEST'],
+  [/^\/centre\/vista/, 'vista', 'VISTATEST'],
+  [/^\/centre\/tele/, 'tele', 'Teleaudiologia'],
+  [/^\/centre\/reservations/, 'odiens', 'Contratti ODIENS'],
+  [/^\/centre\/deliveries/, 'deliveries', 'Consegne'],
+  [/^\/centre\/sales/, 'sales', 'Vendite'],
+  [/^\/centre\/commissions/, 'commissions', 'Provvigioni'],
+  [/^\/centre\/(requests|stock|listino)/, 'materials', 'Materiali'],
+  [/^\/centre\/?$/, 'home', 'Dashboard'],
+  [/^\/hq/, 'hq', 'Sede'],
+  [/^\/account/, 'account', 'Account'],
+];
+
+export function areaOf(page?: string | null): { id: string; label: string } | null {
+  if (!page) return null;
+  const r = AREA_RULES.find(([re]) => re.test(page));
+  return r ? { id: r[1], label: r[2] } : null;
+}
+
+const STARTERS: Record<string, string[]> = {
+  home: ['patients.register', 'audiotest.start', 'vista.start', 'odiens.new'],
+  patients: ['patients.register', 'patients.cf', 'patients.sign_paper', 'patients.not_ready'],
+  audiotest: ['audiotest.start', 'audiotest.headphones', 'audiotest.result', 'audiotest.duration'],
+  vista: ['vista.start', 'vista.calibration', 'vista.answer', 'vista.result'],
+  tele: ['tele.request', 'tele.status', 'tele.overview'],
+  odiens: ['odiens.new', 'odiens.sign', 'odiens.documents', 'odiens.send'],
+  deliveries: ['deliveries.handover', 'deliveries.overview', 'odiens.after_send'],
+  sales: ['sales.overview', 'commissions.shop', 'deliveries.overview'],
+  commissions: ['commissions.shop', 'sales.overview'],
+  materials: ['materials.request', 'materials.stock', 'materials.pricelist'],
+  account: ['general.password_change', 'general.language', 'general.mfa'],
+  ownerHq: ['hq.shop_view', 'hq.buying', 'hq.contracts_review', 'hq.users_invite'],
+  hq: ['hq.contracts_review', 'hq.users_password', 'hq.commissions', 'hq.screenings'],
+};
+
+export function starters(engine: Engine, person: Person, page?: string | null): Choice[] {
+  const area = areaOf(page)?.id;
+  let ids: string[];
+  if (area === 'hq' || (!area && !person.canCentre)) ids = person.isOwner ? STARTERS.ownerHq! : STARTERS.hq!;
+  else ids = STARTERS[area ?? 'home'] ?? STARTERS.home!;
+  return ids.map((id) => engine.byId.get(id)).filter((e): e is KbEntry => !!e && suits(e, person)).map(choice);
+}
+
+const choice = (e: KbEntry): Choice => ({ id: e.id, title: e.title });
+
+/** Whether an entry is for this person (the Owner is shown everything). */
+const suits = (e: KbEntry, p: Person) => p.isOwner || !e.aud.length || e.aud.includes(p.audience);
+
+const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
+
+/** The first message when the chat opens: by name, by role, and with what people ask most on this page. */
+export function hello(engine: Engine, person: Person, page?: string | null, now = new Date()): Reply {
+  const area = areaOf(page);
+  const name = person.firstName;
+  const lines = [`${greetingNow(now)}${name ? ` ${name}` : ''}! 👋 Sono **Oto**, l’assistente della piattaforma.`];
+  if (person.isOwner) lines.push('Come **Titolare** puoi chiedermi di tutta la sede e anche di come lavora un negozio.');
+  else if (person.shopName && person.canCentre) lines.push(`Ti aiuto con il lavoro del negozio **${person.shopName}**: pazienti, test, contratti ODIENS e consegne.`);
+  else lines.push('Ti spiego ogni sezione e ti porto alla pagina giusta.');
+  lines.push('Scrivi una domanda o premi il microfono 🎤 e parlami.');
+  if (area && area.id !== 'hq') lines.push(`Sei in **${area.label}**: ecco cosa chiedono più spesso qui.`);
+  return { kind: 'smalltalk', text: lines.join('\n'), options: starters(engine, person, page), feedback: false };
+}
+
+/** The button under an answer, if this person can open that page (the Owner gets there through shop view). */
+function actionFor(e: KbEntry, p: Person): { label: string; to: string } | null {
+  if (!e.go) return null;
+  if (e.go.to.startsWith('/centre')) {
+    if (p.canCentre) return e.go;
+    if (p.isOwner) return { label: e.go.label, to: `/hq/shop-view?next=${encodeURIComponent(e.go.to)}` };
+    return null;
+  }
+  if (e.go.to.startsWith('/hq')) return p.canHq ? e.go : null;
+  return e.go;
+}
+
+function dynamic(e: KbEntry, p: Person): string {
+  if (e.dyn === 'whoami') {
+    const roles = p.roleLabels.length ? p.roleLabels.join(', ') : 'nessun ruolo';
+    const parts = [`Sei **${p.fullName}**, con il ruolo di **${roles}**.`];
+    if (p.isOwner) parts.push('Come Titolare vedi tutta la sede e puoi entrare in qualsiasi negozio con **Vista negozio**.');
+    if (p.shopName && p.canCentre) parts.push(p.inShopView ? `Adesso sei in **Vista negozio** su **${p.shopName}**.` : `Lavori nel negozio **${p.shopName}**.`);
+    return parts.join(' ');
+  }
+  if (e.dyn === 'whichshop') {
+    if (p.inShopView && p.shopName) return `Sei in **Vista negozio** su **${p.shopName}**. Per uscire premi **Torna alla sede** nel banner verde, per passare a un altro **Cambia negozio**.`;
+    if (p.shopName && p.canCentre) return `Sei nel negozio **${p.shopName}**.`;
+    if (p.isOwner) return 'In questo momento sei in **sede**, non in un negozio. Per entrare in uno: **Vista negozio → Entra in un negozio**.';
+    return 'Lavori in **sede**: non sei collegato a un negozio.';
+  }
+  return e.a;
+}
+
+/** The answer to an entry, written for this person. */
+export function answer(engine: Engine, e: KbEntry, p: Person, opts: { confidence?: number; lead?: boolean; corrected?: [string, string][]; prefix?: string } = {}): Reply {
+  let text = e.dyn ? dynamic(e, p) : e.a;
+  text = text.replace(/\{name\}/g, p.firstName || '').replace(/\{shop\}/g, p.shopName ?? 'il tuo negozio');
+  const notes: string[] = [];
+  const shopOnly = e.aud.length > 0 && !e.aud.includes('hq') && e.aud.includes('shop');
+  if (p.isOwner && !p.inShopView && shopOnly && e.go?.to.startsWith('/centre')) notes.push('Come Titolare, prima entri in un negozio da **Vista negozio → Entra in un negozio**: il pulsante qui sotto ti ci porta.');
+  if (!p.isOwner && e.aud.length && !e.aud.includes(p.audience)) notes.push(p.audience === 'shop' ? 'Questa parte la gestisce la **sede**.' : 'Questa parte la usano i **negozi**.');
+  let lead = '';
+  if (opts.prefix) lead = opts.prefix;
+  else if (opts.lead && p.firstName && Math.random() < 0.3) lead = sayOne(LINES.answerLead, p.firstName);
+  const action = actionFor(e, p);
+  const related = e.rel.map((id) => engine.byId.get(id)).filter((r): r is KbEntry => !!r && suits(r, p)).slice(0, 3).map(choice);
+  return {
+    kind: 'answer',
+    text: [lead, text, ...notes].filter(Boolean).join('\n'),
+    entryId: e.id,
+    confidence: opts.confidence,
+    actions: action ? [action] : [],
+    related,
+    feedback: true,
+    corrected: opts.corrected?.length ? opts.corrected : undefined,
+  };
+}
+
+const MORE = /^(spiegami meglio|spiega meglio|spiegamelo meglio|non ho capito|non capisco|non e chiaro|piu dettagli|dammi piu dettagli|in dettaglio|approfondisci|dimmi di piu|cioe|in che senso|puoi spiegare|puoi ripetere|ripeti|explain|more details)( per favore)?$/;
+const NEXT = /^(e poi|e dopo|poi|dopo|altro|e altro|cos altro|che altro|e ora|e adesso|e quindi|next|cosa faccio dopo|e dopo cosa faccio|cosa devo fare dopo|poi cosa faccio)$/;
+const YES = /^(si|esatto|giusto|proprio quello|proprio questo|quello|quella|questo|questa|yes|certo|esattamente|esatto quello|si quello|si quella|ok quello)$/;
+const NO = /^(no|nessuno|nessuna|niente|nessuna delle due|nessuno di questi|no grazie|non e questo|non e quello|sbagliato|nope|altro ancora)$/;
+const ORDINAL: [RegExp, number][] = [
+  [/^(1|uno|il primo|la prima|primo|prima|the first|first)$/, 0],
+  [/^(2|due|il secondo|la seconda|secondo|seconda|the second|second)$/, 1],
+  [/^(3|tre|il terzo|la terza|terzo|terza|the third|third)$/, 2],
+];
+/** Short follow-up questions that lean on the previous answer ("e quanto dura?", "e per il sinistro?"). */
+const FOLLOW_UP_HINT = /^(e |ma |invece |anche |poi |e se |e per |e come |e dove |e quanto |e quando |e chi |e il |e la |e i |e le |come mai |perche )/;
+
+export function respond(engine: Engine, person: Person, message: string, ctx: TurnContext = {}, page?: string | null): Reply {
+  const name = person.firstName;
+  const area = areaOf(page)?.id ?? null;
+  const f = fold(message);
+  const options = (ctx.options ?? []).map((id) => engine.byId.get(id)).filter((e): e is KbEntry => !!e);
+  const last = ctx.last ? engine.byId.get(ctx.last) ?? null : null;
+
+  if (!f) return { kind: 'smalltalk', text: LINES.empty, feedback: false, options: starters(engine, person, page) };
+
+  // A choice from the previous turn: "2", "il secondo", "sì".
+  if (options.length) {
+    const ord = ORDINAL.find(([re]) => re.test(f));
+    if (ord && options[ord[1]]) return answer(engine, options[ord[1]]!, person, { confidence: 1 });
+    if (YES.test(f)) return answer(engine, options[0]!, person, { confidence: 1 });
+    if (NO.test(f)) return { kind: 'smalltalk', text: LINES.rejected, feedback: false };
+    // The person typed the title of one of the choices.
+    const byTitle = options.find((o) => fold(o.title) === f);
+    if (byTitle) return answer(engine, byTitle, person, { confidence: 1 });
+  }
+
+  // Follow-ups on the previous answer.
+  if (last && MORE.test(f)) {
+    if (last.more) return { kind: 'more', text: say(last.more, name), entryId: last.id, feedback: true, actions: answer(engine, last, person).actions };
+    const rel = last.rel.map((id) => engine.byId.get(id)).filter((r): r is KbEntry => !!r && suits(r, person)).map(choice);
+    return { kind: 'more', text: `Certo. In pratica: ${stripFormatting(last.a).split('\n')[0]}${rel.length ? '\nSe vuoi, ti spiego nel dettaglio una di queste parti:' : ''}`, entryId: last.id, options: rel, feedback: true };
+  }
+  if (last && NEXT.test(f)) {
+    const rel = last.rel.map((id) => engine.byId.get(id)).filter((r): r is KbEntry => !!r && suits(r, person)).map(choice);
+    return rel.length ? { kind: 'related', text: LINES.next, options: rel, feedback: false } : { kind: 'smalltalk', text: LINES.nothingMore, feedback: false };
+  }
+  if (!options.length && YES.test(f)) return { kind: 'smalltalk', text: say('Perfetto, {name}! Dimmi pure cosa ti serve.', name), feedback: false };
+  if (!options.length && NO.test(f)) return { kind: 'smalltalk', text: 'Va bene! Se ti serve altro, sono qui.', feedback: false };
+
+  // A greeting in front of a question: greet back, then answer the question.
+  const g = stripGreeting(message);
+  const greet = g.greeted ? `${greetingNow()}${name ? ` ${name}` : ''}! 😊` : '';
+  const text = g.greeted ? g.rest : message;
+
+  // Small talk (only when there is no real question in it).
+  // Small talk counts only if what is left is not a real question the knowledge base can answer.
+  const isQuestion = (rest: string) => {
+    const ra = engine.analyse(rest);
+    return ra.tokens.length > 0 && (engine.search(ra, { audience: person.audience, limit: 1 })[0]?.score ?? 0) >= 0.45;
+  };
+  const st = matchSmallTalk(text, isQuestion);
+  if (st) {
+    if (!isQuestion(st.rest)) {
+      const line = fillSmallTalk(pick(st.rule.replies), name);
+      const reply: Reply = { kind: st.rule.id === 'offtopic' ? 'out_of_scope' : 'smalltalk', text: line, feedback: false };
+      if (st.rule.id === 'offtopic' || st.rule.id === 'insult' || st.rule.id === 'capabilities') reply.options = starters(engine, person, page);
+      return reply;
+    }
+  }
+  if (g.greeted && !fold(text).split(' ').filter(Boolean).length) {
+    return { kind: 'smalltalk', text: fillSmallTalk('{greeting} {name}! 👋 Come posso aiutarti con la piattaforma?', name), feedback: false, options: starters(engine, person, page) };
+  }
+
+  const a = engine.analyse(text);
+  let hits = engine.search(a, { audience: person.audience, area });
+  let decision = decide(hits);
+
+  // A short follow-up ("e quanto dura?") read together with the topic of the previous answer.
+  // A short follow-up ("e quanto costa?") is read together with the topic of the previous answer. The reading in
+  // context wins when the question alone is unsure, or when it alone would jump to a different topic.
+  if (last && (a.tokens.length <= 3 || FOLLOW_UP_HINT.test(fold(text)))) {
+    const a2 = engine.analyse(`${text} ${last.title}`);
+    const hits2 = engine.search(a2, { audience: person.audience, area: last.area });
+    const d2 = decide(hits2);
+    const sameTopic = d2.kind === 'answer' && d2.hit.entry.id !== last.id && d2.hit.entry.area === last.area;
+    if (d2.kind === 'answer' && d2.hit.entry.id !== last.id && (decision.kind !== 'answer' || (sameTopic && decision.hit.entry.area !== last.area))) {
+      hits = hits2;
+      decision = d2;
+    }
+  }
+
+  const corrected = a.corrected;
+  switch (decision.kind) {
+    case 'answer':
+      return answer(engine, decision.hit.entry, person, { confidence: round(decision.hit.score), lead: !greet, corrected, prefix: greet || undefined });
+    case 'clarify':
+      return { kind: 'clarify', text: [greet, sayOne(LINES.clarify, name)].filter(Boolean).join(' '), options: decision.options.map((h: Hit) => choice(h.entry)), confidence: round(decision.options[0]!.score), feedback: false, corrected: corrected.length ? corrected : undefined };
+    case 'suggest':
+      return { kind: 'suggest', text: [greet, sayOne(LINES.suggest, name)].filter(Boolean).join(' '), options: decision.options.map((h: Hit) => choice(h.entry)), confidence: round(decision.options[0]?.score ?? 0), feedback: false, corrected: corrected.length ? corrected : undefined };
+    case 'none': {
+      if (!engine.knowsAny(a)) return { kind: 'out_of_scope', text: [greet, sayOne(LINES.outOfScope, name)].filter(Boolean).join(' '), options: starters(engine, person, page), feedback: false, confidence: 0 };
+      const near = decision.options.map((h: Hit) => choice(h.entry));
+      return {
+        kind: 'none',
+        text: [greet, sayOne(LINES.none, name), LINES.noneLogged, LINES.noneHelp].filter(Boolean).join('\n'),
+        options: near.length ? near : starters(engine, person, page),
+        confidence: round(hits[0]?.score ?? 0),
+        feedback: false,
+      };
+    }
+  }
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** Plain text of an answer (for the voice and for summaries). */
+export function stripFormatting(s: string): string {
+  return s.replace(/\*\*/g, '').replace(/^\s*[-•]\s+/gm, '').replace(/^\s*\d+\.\s+/gm, '').trim();
+}
+
+export { THRESHOLDS };

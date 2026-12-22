@@ -141,6 +141,13 @@
       "when": 1797927673378,
       "tag": "0019_audiotest_pace",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797936690558,
+      "tag": "0020_assistant",
+      "breakpoints": true
     }
   ]
 }

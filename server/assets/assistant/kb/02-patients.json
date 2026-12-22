@@ -1,0 +1,467 @@
+[
+ {
+  "id": "patients.overview",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "La sezione Pazienti",
+  "q": [
+   "pazienti",
+   "dove sono i pazienti",
+   "dove vedo i miei pazienti",
+   "elenco pazienti",
+   "lista dei pazienti",
+   "scheda paziente",
+   "a cosa serve la sezione pazienti",
+   "anagrafica pazienti",
+   "patients list",
+   "archivio pazienti"
+  ],
+  "a": "In **Pazienti** trovi tutti i pazienti del negozio. Ogni paziente ha una **scheda** con dati, consensi, firma, e tutto il suo storico: AUDIOTEST, VISTATEST, teleaudiologia e contratti ODIENS. Da qui registri anche i nuovi pazienti.",
+  "go": {
+   "to": "/centre/patients",
+   "label": "Apri Pazienti"
+  },
+  "rel": [
+   "patients.register",
+   "patients.find",
+   "patients.history"
+  ]
+ },
+ {
+  "id": "patients.register",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Registrare un nuovo paziente",
+  "q": [
+   "come registro un nuovo paziente",
+   "registrare un paziente",
+   "aggiungere un paziente",
+   "nuovo paziente",
+   "inserire un cliente nuovo",
+   "creare la scheda di un paziente",
+   "come si registra un cliente",
+   "registrazione paziente",
+   "anagrafica nuovo cliente",
+   "add a new patient",
+   "register a patient",
+   "è arrivato un paziente nuovo cosa faccio",
+   "come inserisco una persona nuova",
+   "è entrata una signora nuova",
+   "devo inserire una persona nuova",
+   "come metto un cliente nuovo nel sistema"
+  ],
+  "a": "Vai su **Pazienti → Nuovo paziente** (o da **Test dell’udito / Test della vista → Nuovo paziente**). Sono 3 passaggi:\n1. **Dati**: cognome, nome, sesso, data e luogo di nascita (il **codice fiscale** si calcola da solo), telefono, email facoltativa → **Avanti**.\n2. **Consensi**: spunta privacy e dati sanitari → **Avanti**.\n3. **Firma**: il paziente firma sullo schermo → **Registra e salva la firma**.",
+  "go": {
+   "to": "/centre/patients",
+   "label": "Apri Pazienti"
+  },
+  "rel": [
+   "patients.cf",
+   "patients.sign_screen",
+   "patients.sign_paper"
+  ],
+  "more": "Ecco nel dettaglio, {name}:\n1. **Pazienti → Nuovo paziente** (o dalla finestra “Chi fa il test?”).\n2. **Dati**: scrivi cognome e nome, scegli il sesso, la data di nascita e il luogo (scrivi le prime lettere e tocca il comune o lo Stato). Il codice fiscale compare da solo: confrontalo con la tessera.\n3. Telefono obbligatorio, email facoltativa → **Avanti**.\n4. **Consensi**: leggili con il paziente e spunta le due caselle → **Avanti**.\n5. **Firma**: passa il tablet al paziente, che firma con il dito. Se viene male, **Cancella**.\n6. **Registra e salva la firma**: il paziente è pronto per test e contratti."
+ },
+ {
+  "id": "patients.cf",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Il codice fiscale automatico",
+  "q": [
+   "come si calcola il codice fiscale",
+   "il codice fiscale si fa da solo",
+   "codice fiscale automatico",
+   "devo scrivere il codice fiscale",
+   "dove metto il codice fiscale",
+   "generare il codice fiscale",
+   "calcolo del cf",
+   "il cf non compare",
+   "perché il codice fiscale è obbligatorio",
+   "tax code automatic"
+  ],
+  "a": "Non serve scriverlo: inserisci **cognome, nome, sesso, data di nascita** e **luogo di nascita** (scegli il comune o lo Stato dall’elenco) e il **codice fiscale compare da solo**. Finché i dati non sono completi e corretti non si può andare avanti: così i dati dei pazienti restano puliti. Confrontalo con la tessera sanitaria.",
+  "rel": [
+   "patients.cf_wrong",
+   "patients.birthplace"
+  ]
+ },
+ {
+  "id": "patients.cf_wrong",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Il codice fiscale non corrisponde",
+  "q": [
+   "il codice fiscale è diverso dalla tessera",
+   "codice fiscale sbagliato",
+   "il cf non corrisponde",
+   "mi dice che il codice fiscale non corrisponde",
+   "codice fiscale errato",
+   "omocodia",
+   "la tessera ha un codice fiscale diverso",
+   "tax code mismatch",
+   "il codice fiscale non va bene"
+  ],
+  "a": "Controlla prima **nome, cognome, sesso, data e luogo di nascita**: basta una lettera diversa. Se i dati sono giusti ma la tessera sanitaria riporta un codice diverso (succede in rari casi, detti **omocodia**), scrivi a mano il codice della tessera nel campo del codice fiscale: la piattaforma lo accetta se è compatibile.",
+  "rel": [
+   "patients.cf",
+   "patients.edit"
+  ]
+ },
+ {
+  "id": "patients.birthplace",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Luogo di nascita (anche estero)",
+  "q": [
+   "paziente nato all'estero",
+   "come metto lo stato estero",
+   "luogo di nascita non lo trova",
+   "il comune non compare",
+   "nato in un paese straniero",
+   "comune che non esiste più",
+   "luogo di nascita estero",
+   "born abroad",
+   "non trovo il comune di nascita",
+   "la paziente è nata in romania",
+   "nato in un altro paese",
+   "nata in germania come la inserisco"
+  ],
+  "a": "Nel campo **Luogo di nascita** scrivi le prime lettere e scegli dall’elenco: ci sono tutti i **comuni italiani** e gli **Stati esteri** (per chi è nato all’estero scegli lo Stato, per esempio “Pakistan”). L’elenco tiene conto della data di nascita, quindi trovi anche i comuni di allora.",
+  "rel": [
+   "patients.cf"
+  ]
+ },
+ {
+  "id": "patients.consents",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "I consensi del paziente",
+  "q": [
+   "quali consensi deve dare il paziente",
+   "consenso privacy",
+   "consenso dati sanitari",
+   "i consensi sono obbligatori",
+   "perché devo spuntare i consensi",
+   "consenso al trattamento dei dati",
+   "privacy consent",
+   "cosa accetta il paziente",
+   "quali consensi servono"
+  ],
+  "a": "Al passaggio **Consensi** il paziente accetta il **trattamento dei dati personali** e dei **dati sanitari** per lo screening e i servizi collegati. Sono obbligatori: senza consensi non si registra il paziente. Il testo finisce nella **scheda del paziente** firmata (PDF).",
+  "rel": [
+   "patients.sign_screen",
+   "patients.form_pdf"
+  ]
+ },
+ {
+  "id": "patients.sign_screen",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "La firma del paziente sullo schermo",
+  "q": [
+   "come firma il paziente",
+   "firma sullo schermo",
+   "firma elettronica",
+   "il paziente firma sul tablet",
+   "firmare con il dito",
+   "la firma è venuta male",
+   "rifare la firma",
+   "cancellare la firma",
+   "firma sul telefono",
+   "electronic signature",
+   "dove firma il paziente",
+   "la firma è venuta storta",
+   "rifare la firma del paziente",
+   "la firma è brutta",
+   "il paziente ha sbagliato la firma"
+  ],
+  "a": "Al passaggio **Firma** il paziente firma nel riquadro con il **dito** o una penna per tablet. Se è venuta male tocca **Cancella** e rifalla. Poi **Registra e salva la firma**. La firma finisce nella **Scheda del paziente** (PDF), sempre dentro il suo riquadro.",
+  "rel": [
+   "patients.sign_paper",
+   "patients.form_pdf"
+  ]
+ },
+ {
+  "id": "patients.sign_paper",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Firma su carta (alternativa)",
+  "q": [
+   "il paziente non riesce a firmare sullo schermo",
+   "firma su carta",
+   "stampare e far firmare",
+   "firmare a mano",
+   "scansionare la scheda firmata",
+   "caricare la firma su carta",
+   "il paziente non sa usare il tablet",
+   "paper signature",
+   "alternativa alla firma elettronica"
+  ],
+  "a": "Al passaggio **Firma** tocca **“Il paziente non può firmare sullo schermo? Firma su carta”** → **Scarica la scheda da stampare**, falla firmare e poi carica la **foto o la scansione**. Finché la scheda firmata non è caricata, il paziente **non può fare test né contratti**.",
+  "rel": [
+   "patients.sign_screen",
+   "patients.not_ready"
+  ]
+ },
+ {
+  "id": "patients.form_pdf",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Scheda del paziente (PDF)",
+  "q": [
+   "dove trovo la scheda firmata",
+   "scaricare la scheda del paziente",
+   "pdf del paziente",
+   "stampare la scheda paziente",
+   "scheda con firma",
+   "documento firmato del paziente",
+   "modulo del paziente",
+   "patient form pdf",
+   "dove vedo la firma del paziente"
+  ],
+  "a": "Apri il paziente da **Pazienti**: nel riquadro **Scheda del paziente** premi **Scarica la scheda firmata (PDF)**. Contiene dati, consensi e la firma (sullo schermo o su carta), con data e operatore.",
+  "go": {
+   "to": "/centre/patients",
+   "label": "Apri Pazienti"
+  },
+  "rel": [
+   "patients.sign_screen",
+   "general.print"
+  ]
+ },
+ {
+  "id": "patients.edit",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Correggere i dati di un paziente",
+  "q": [
+   "come modifico i dati di un paziente",
+   "ho sbagliato il nome del paziente",
+   "correggere la data di nascita",
+   "cambiare il telefono del paziente",
+   "aggiornare l'indirizzo",
+   "modificare la scheda",
+   "errore nei dati del paziente",
+   "edit patient",
+   "cambiare email paziente"
+  ],
+  "a": "Apri il paziente e usa **Modifica**. Se cambi i dati d’identità (nome, cognome, sesso, data o luogo di nascita) il **codice fiscale** si ricalcola e il paziente deve **firmare di nuovo** la scheda. Telefono, email e indirizzo si cambiano senza nuova firma.",
+  "go": {
+   "to": "/centre/patients",
+   "label": "Apri Pazienti"
+  },
+  "rel": [
+   "patients.cf_wrong",
+   "patients.not_ready"
+  ]
+ },
+ {
+  "id": "patients.not_ready",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Perché non posso fare il test al paziente",
+  "q": [
+   "perché non posso fare il test",
+   "paziente non pronto",
+   "dati incompleti",
+   "mi dice di completare i dati del paziente",
+   "non mi fa iniziare il test",
+   "non posso fare il contratto",
+   "manca la firma del paziente",
+   "il paziente è da completare",
+   "prima di proseguire",
+   "patient not ready",
+   "bloccato perché mancano i dati"
+  ],
+  "a": "Prima di qualsiasi test, televisita o contratto il paziente deve avere **dati completi** (con codice fiscale) e la **scheda firmata**. La piattaforma ti apre la finestra **“Prima di proseguire”**: completa i dati → **Salva e vai alla firma** → il paziente firma. Poi puoi continuare.",
+  "rel": [
+   "patients.register",
+   "patients.sign_paper"
+  ]
+ },
+ {
+  "id": "patients.find",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Cercare un paziente",
+  "q": [
+   "come cerco un paziente",
+   "trovare un paziente",
+   "cercare per cognome",
+   "cercare per numero di telefono",
+   "non trovo il paziente",
+   "ricerca paziente",
+   "codice paziente",
+   "pz",
+   "find a patient",
+   "dove ho messo quel paziente"
+  ],
+  "a": "In **Pazienti** (e nella finestra “Chi fa il test?”) scrivi **nome, cognome, telefono o codice** (per esempio PZ-000123): l’elenco si filtra mentre scrivi. Vedi solo i pazienti del tuo negozio.",
+  "go": {
+   "to": "/centre/patients",
+   "label": "Apri Pazienti"
+  },
+  "rel": [
+   "patients.duplicate",
+   "patients.overview"
+  ]
+ },
+ {
+  "id": "patients.duplicate",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Paziente già registrato",
+  "q": [
+   "paziente già registrato",
+   "mi dice che esiste già",
+   "doppione",
+   "paziente duplicato",
+   "registrato due volte",
+   "stesso codice fiscale",
+   "forse esiste già",
+   "duplicate patient",
+   "ho creato due volte lo stesso paziente",
+   "paziente doppio",
+   "ho due schede uguali"
+  ],
+  "a": "Mentre registri, la piattaforma avvisa se esiste già un paziente con **nome o telefono simili**: se è lui, premi **Usa questo paziente**. Se il **codice fiscale è identico** a un paziente del negozio la registrazione è bloccata: usa la scheda esistente. Se hai già creato un doppione, avvisa la sede.",
+  "rel": [
+   "patients.find"
+  ]
+ },
+ {
+  "id": "patients.delete",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Eliminare un paziente",
+  "q": [
+   "come elimino un paziente",
+   "cancellare un paziente",
+   "togliere un paziente",
+   "rimuovere un cliente",
+   "il paziente vuole essere cancellato",
+   "delete patient",
+   "diritto all'oblio"
+  ],
+  "a": "I pazienti non si eliminano dal negozio, perché la scheda contiene consensi e test. Se un paziente chiede la cancellazione dei suoi dati o hai creato un doppione, **avvisa la sede**, che lo gestisce secondo la privacy.",
+  "rel": [
+   "patients.duplicate",
+   "general.privacy"
+  ]
+ },
+ {
+  "id": "patients.history",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Lo storico del paziente",
+  "q": [
+   "storico del paziente",
+   "vedere i test fatti dal paziente",
+   "i vecchi test del paziente",
+   "cosa ha fatto il paziente",
+   "precedenti screening",
+   "contratti del paziente",
+   "history of the patient",
+   "risultati precedenti"
+  ],
+  "a": "Nella **scheda del paziente** trovi tutto in un posto: **Screening** (AUDIOTEST), **VISTATEST**, **Teleaudiologia** e **Contratti ODIENS**, ciascuno con data ed esito. Da lì puoi anche iniziarne di nuovi.",
+  "go": {
+   "to": "/centre/patients",
+   "label": "Apri Pazienti"
+  },
+  "rel": [
+   "audiotest.result",
+   "odiens.new"
+  ]
+ },
+ {
+  "id": "patients.contact",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Telefono ed email del paziente",
+  "q": [
+   "l'email è obbligatoria",
+   "il paziente non ha email",
+   "il telefono è obbligatorio",
+   "numero di telefono del paziente",
+   "senza email si può registrare",
+   "phone required"
+  ],
+  "a": "Il **telefono** è obbligatorio (almeno 6 cifre); l’**email è facoltativa**. Puoi aggiungerla dopo da **Modifica**.",
+  "rel": [
+   "patients.register",
+   "patients.edit"
+  ]
+ },
+ {
+  "id": "patients.address",
+  "area": "patients",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Indirizzo del paziente",
+  "q": [
+   "devo inserire l'indirizzo",
+   "dove metto l'indirizzo",
+   "indirizzo obbligatorio",
+   "residenza del paziente",
+   "numero civico cap provincia",
+   "manca l'indirizzo del paziente",
+   "address of patient"
+  ],
+  "a": "Per registrare il paziente l’indirizzo non serve. Serve invece per il **contratto ODIENS**: lo inserisci al primo passaggio **Paziente** del contratto (Indirizzo, Numero civico, Comune, Provincia, CAP). La lista **“Mancano ancora”** ti dice cosa manca.",
+  "rel": [
+   "odiens.missing",
+   "patients.edit"
+  ]
+ }
+]

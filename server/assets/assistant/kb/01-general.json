@@ -1,0 +1,593 @@
+[
+ {
+  "id": "general.platform",
+  "area": "general",
+  "title": "Cos’è la piattaforma Otofarma",
+  "q": [
+   "cos'è questa piattaforma",
+   "a cosa serve questa piattaforma",
+   "che cos'è otofarma platform",
+   "a cosa serve il sito",
+   "cosa posso fare qui",
+   "spiegami la piattaforma",
+   "di cosa si occupa questo programma",
+   "cos'è questo gestionale",
+   "come funziona questo sito",
+   "what is this platform",
+   "panoramica della piattaforma",
+   "presentami la piattaforma"
+  ],
+  "a": "È la piattaforma di Otofarma per tutta la rete:\n- i **negozi** registrano i pazienti, fanno **AUDIOTEST** e **VISTATEST**, chiedono la **teleaudiologia** e preparano i **contratti ODIENS** per gli apparecchi acustici;\n- la **sede** controlla contratti, consegne, provvigioni, materiali e le acquisizioni di nuovi negozi.\nOgni persona vede solo le sezioni del suo ruolo.",
+  "rel": [
+   "general.menu",
+   "general.start_day",
+   "bot.capabilities"
+  ]
+ },
+ {
+  "id": "general.menu",
+  "area": "general",
+  "title": "Come è organizzato il menu",
+  "q": [
+   "cosa c'è nel menu",
+   "quali sezioni ci sono",
+   "come mi muovo nella piattaforma",
+   "come mi oriento",
+   "dove trovo le varie sezioni",
+   "spiegami il menu",
+   "menu laterale",
+   "voci del menu",
+   "non trovo le sezioni",
+   "dove sono le cose",
+   "come navigo",
+   "navigation",
+   "the menu"
+  ],
+  "a": "Il menu è a sinistra (sul telefono si apre con ☰ in alto a sinistra). Nel negozio trovi:\n- **Dashboard** e **Pazienti**\n- **Telemedicina**: AUDIOTEST, VISTATEST, Teleaudiologia\n- **Contratti e vendite**: Contratti ODIENS, Vendite, Consegne, Provvigioni\n- **Materiali**: Richieste, Scorte del negozio, Listino vendita\nIn sede ci sono le sezioni dell’ufficio (Acquisizioni, Trattative, Area clinica, Ufficio contratti, Ufficio finanza, Utenti e accessi…).",
+  "rel": [
+   "general.dashboard",
+   "telemed.overview",
+   "odiens.overview"
+  ]
+ },
+ {
+  "id": "general.dashboard",
+  "area": "home",
+  "title": "La Dashboard",
+  "q": [
+   "cos'è la dashboard",
+   "a cosa serve la dashboard",
+   "pagina iniziale",
+   "dove trovo la home",
+   "cosa vedo nella dashboard",
+   "torna alla home",
+   "schermata principale",
+   "dashboard del negozio",
+   "home page"
+  ],
+  "a": "La **Dashboard** è la prima pagina: mostra cosa c’è da fare oggi (pazienti da seguire, contratti con documenti mancanti, consegne pronte), il blocco **Telemedicina** con i test e il blocco blu **Contratto ODIENS**. Ci torni sempre dalla voce **Dashboard** del menu.",
+  "go": {
+   "to": "/centre",
+   "label": "Apri la Dashboard"
+  },
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "rel": [
+   "telemed.overview",
+   "odiens.new"
+  ]
+ },
+ {
+  "id": "general.start_day",
+  "area": "home",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Da dove comincio",
+  "q": [
+   "da dove comincio",
+   "cosa faccio per primo",
+   "primo giorno sulla piattaforma",
+   "sono nuovo cosa devo fare",
+   "come si inizia",
+   "primi passi",
+   "guida per iniziare",
+   "non so da dove partire",
+   "how do i start",
+   "getting started",
+   "come comincio con un paziente"
+  ],
+  "a": "Il percorso tipico con un paziente è:\n1. **Pazienti → Nuovo paziente**: dati, codice fiscale (si calcola da solo), consensi e firma.\n2. **Telemedicina**: AUDIOTEST e/o VISTATEST.\n3. Se serve, **Teleaudiologia** con lo specialista.\n4. **Nuovo contratto ODIENS** per gli apparecchi acustici.\n5. **Consegne**: quando gli apparecchi arrivano, li consegni con la ricevuta firmata.",
+  "rel": [
+   "patients.register",
+   "audiotest.start",
+   "odiens.new"
+  ]
+ },
+ {
+  "id": "general.whoami",
+  "area": "general",
+  "dyn": "whoami",
+  "title": "Con quale account sono entrato",
+  "q": [
+   "chi sono",
+   "con che account sono entrato",
+   "che ruolo ho",
+   "qual è il mio ruolo",
+   "che permessi ho",
+   "sono titolare",
+   "come mi vede il sistema",
+   "con chi sono loggato",
+   "chi è loggato",
+   "who am i",
+   "my role"
+  ],
+  "a": "Sei entrato come {name}.",
+  "rel": [
+   "general.whichshop",
+   "hq.roles"
+  ]
+ },
+ {
+  "id": "general.whichshop",
+  "area": "general",
+  "dyn": "whichshop",
+  "title": "In quale negozio sono",
+  "q": [
+   "in che negozio sono",
+   "quale negozio sto guardando",
+   "in quale negozio mi trovo",
+   "qual è il mio negozio",
+   "negozio attuale",
+   "dove sono adesso",
+   "which shop am i in"
+  ],
+  "a": "Ti dico in quale negozio sei.",
+  "rel": [
+   "hq.shop_view",
+   "hq.change_shop"
+  ]
+ },
+ {
+  "id": "general.search",
+  "area": "general",
+  "aud": [
+   "hq",
+   "owner"
+  ],
+  "title": "Cercare velocemente",
+  "q": [
+   "come cerco qualcosa",
+   "ricerca rapida",
+   "dove si cerca",
+   "cercare un negozio velocemente",
+   "scorciatoia di ricerca",
+   "ctrl k",
+   "comando rapido",
+   "barra di ricerca",
+   "search shortcut",
+   "trovare una pagina"
+  ],
+  "a": "In sede premi **Ctrl+K** (su Mac **⌘+K**): si apre la ricerca rapida per andare subito a una pagina, un negozio o una trattativa. Nel negozio usa la ricerca in cima alle pagine (per esempio in **Pazienti** cerchi per nome, telefono o codice).",
+  "rel": [
+   "patients.find"
+  ]
+ },
+ {
+  "id": "general.notifications",
+  "area": "general",
+  "title": "Le notifiche",
+  "q": [
+   "dove vedo le notifiche",
+   "cos'è la campanella",
+   "notifiche",
+   "avvisi",
+   "il numerino rosso",
+   "il pallino rosso in alto",
+   "mi arrivano notifiche",
+   "come leggo gli avvisi",
+   "notifications bell"
+  ],
+  "a": "Le **notifiche** sono nella **campanella** in alto a destra: il numero rosso indica quelle da leggere (per esempio una richiesta di documenti dalla sede o una consegna in arrivo). Toccala per aprirle; dalla notifica vai direttamente alla pagina giusta.",
+  "rel": [
+   "odiens.hq_requests_docs",
+   "deliveries.overview"
+  ]
+ },
+ {
+  "id": "general.language",
+  "area": "account",
+  "title": "Cambiare la lingua",
+  "q": [
+   "come cambio la lingua",
+   "mettere la piattaforma in inglese",
+   "mettere in italiano",
+   "cambiare lingua",
+   "lingua della piattaforma",
+   "voglio l'inglese",
+   "impostare l'italiano",
+   "change language",
+   "switch to english"
+  ],
+  "a": "Tocca il tuo **nome in alto a destra → Aspetto → Lingua** e scegli Italiano o English. La scelta resta salvata nel tuo account anche sugli altri dispositivi. (Io rispondo comunque in italiano.)",
+  "rel": [
+   "general.theme"
+  ]
+ },
+ {
+  "id": "general.theme",
+  "area": "account",
+  "title": "Tema chiaro o scuro",
+  "q": [
+   "come metto il tema scuro",
+   "modalità notte",
+   "dark mode",
+   "cambiare i colori",
+   "tema chiaro",
+   "sfondo scuro",
+   "cambiare aspetto",
+   "colore principale",
+   "densità della pagina",
+   "schermo troppo luminoso"
+  ],
+  "a": "Dal tuo **nome in alto a destra → Aspetto** scegli il **tema** (chiaro, scuro o come il dispositivo), il **colore principale** e la **densità**. Viene salvato nel tuo account.",
+  "rel": [
+   "general.language"
+  ]
+ },
+ {
+  "id": "general.logout",
+  "area": "account",
+  "title": "Uscire dalla piattaforma",
+  "q": [
+   "come esco",
+   "come faccio logout",
+   "disconnettermi",
+   "uscire dall'account",
+   "chiudere la sessione",
+   "sign out",
+   "esci dalla piattaforma",
+   "cambiare utente",
+   "entrare con un altro account"
+  ],
+  "a": "Tocca il tuo **nome in alto a destra → Esci**. Su un tablet condiviso esci sempre a fine turno, così nessuno lavora con il tuo nome.",
+  "rel": [
+   "general.password_change"
+  ]
+ },
+ {
+  "id": "general.password_change",
+  "area": "account",
+  "title": "Cambiare la password",
+  "q": [
+   "come cambio la password",
+   "voglio cambiare password",
+   "modificare la password",
+   "nuova password",
+   "aggiornare la password",
+   "password da cambiare",
+   "change password",
+   "reset my password",
+   "cambio credenziali"
+  ],
+  "a": "Vai sul tuo **nome in alto a destra → Account → Cambia password**: scrivi quella attuale e la nuova due volte. Dopo il cambio vieni disconnesso dagli altri dispositivi.",
+  "go": {
+   "to": "/account",
+   "label": "Apri Account"
+  },
+  "rel": [
+   "general.password_forgot",
+   "general.mfa"
+  ]
+ },
+ {
+  "id": "general.password_forgot",
+  "area": "account",
+  "title": "Ho dimenticato la password",
+  "q": [
+   "ho dimenticato la password",
+   "non ricordo la password",
+   "password dimenticata",
+   "non riesco ad entrare",
+   "non riesco ad accedere",
+   "password sbagliata",
+   "mi dice password errata",
+   "account bloccato",
+   "forgot password",
+   "recuperare la password",
+   "persa la password"
+  ],
+  "a": "Chiedi al **Titolare** o a un **amministratore** della sede: da **Utenti e accessi → ⋯ accanto al tuo nome → Imposta nuova password** te ne danno una nuova, che ti comunicano di persona. Poi entri e la cambi da **Account → Cambia password**. Non mandare mai la password via chat o email.",
+  "rel": [
+   "general.password_change",
+   "hq.users_password"
+  ]
+ },
+ {
+  "id": "general.mfa",
+  "area": "account",
+  "title": "Verifica in due passaggi",
+  "q": [
+   "cos'è la verifica in due passaggi",
+   "codice dal telefono",
+   "doppia autenticazione",
+   "attivare la verifica in due passaggi",
+   "mi chiede un codice",
+   "ho perso il telefono con il codice",
+   "autenticazione a due fattori",
+   "2fa",
+   "authenticator",
+   "codice a 6 cifre"
+  ],
+  "a": "La **verifica in due passaggi** chiede, oltre alla password, un codice di 6 cifre dall’app sul telefono. Si attiva da **Account → Verifica in due passaggi**. Se hai perso il telefono, chiedi a un amministratore della sede di azzerarla.",
+  "go": {
+   "to": "/account",
+   "label": "Apri Account"
+  },
+  "rel": [
+   "general.password_change"
+  ]
+ },
+ {
+  "id": "general.photo",
+  "area": "account",
+  "title": "La foto del profilo",
+  "q": [
+   "come metto la foto profilo",
+   "cambiare la mia foto",
+   "immagine del profilo",
+   "avatar",
+   "togliere la foto",
+   "foto accanto al nome",
+   "profile picture"
+  ],
+  "a": "Da **Account → Foto del profilo** carichi una foto JPG o PNG e la posizioni. Compare accanto al tuo nome in tutta la piattaforma; senza foto si vedono le tue iniziali.",
+  "go": {
+   "to": "/account",
+   "label": "Apri Account"
+  },
+  "rel": [
+   "general.theme"
+  ]
+ },
+ {
+  "id": "general.devices",
+  "area": "general",
+  "title": "Su quali dispositivi funziona",
+  "q": [
+   "funziona sul telefono",
+   "posso usarlo dal cellulare",
+   "funziona su tablet",
+   "va bene l'ipad",
+   "serve installare qualcosa",
+   "c'è un'app",
+   "funziona su computer",
+   "quale browser usare",
+   "chrome o safari",
+   "does it work on mobile",
+   "app da scaricare",
+   "posso usarlo da telefono"
+  ],
+  "a": "Funziona nel browser su **computer, tablet e telefono**, senza installare nulla. Per firme e test il **tablet** è l’ideale. Usa un browser aggiornato (Chrome, Edge o Safari). Per AUDIOTEST servono le cuffie; per VISTATEST uno schermo abbastanza grande.",
+  "rel": [
+   "general.slow",
+   "audiotest.headphones"
+  ]
+ },
+ {
+  "id": "general.blank",
+  "area": "general",
+  "title": "Pagina bianca o bloccata",
+  "q": [
+   "la pagina è diventata bianca",
+   "schermo bianco",
+   "si è bloccata la pagina",
+   "non carica la pagina",
+   "mi dice questa pagina si è bloccata",
+   "ricarica la pagina",
+   "la pagina non si apre",
+   "errore sulla pagina",
+   "crash",
+   "si è piantato tutto",
+   "vedo tutto vuoto",
+   "blank screen"
+  ],
+  "a": "Premi **Ricarica la pagina** (o aggiorna il browser). Dopo un aggiornamento della piattaforma la pagina si ricarica da sola una volta: è normale. Quello che avevi salvato non si perde. Se succede ancora, fai uno screenshot e dì alla sede cosa stavi facendo.",
+  "rel": [
+   "general.slow"
+  ]
+ },
+ {
+  "id": "general.slow",
+  "area": "general",
+  "title": "La piattaforma è lenta",
+  "q": [
+   "perché è lento",
+   "ci mette tanto a caricare",
+   "la prima volta è lentissimo",
+   "aspetto tanto",
+   "il server si sta avviando",
+   "un attimo il server si sta avviando",
+   "la mattina è lento",
+   "caricamento lungo",
+   "non risponde",
+   "it's slow",
+   "why so slow"
+  ],
+  "a": "Se la piattaforma non viene usata per un po’, il server va a riposo: la prima apertura può richiedere **fino a un minuto** e compare “Un attimo: il server si sta avviando…”. Poi va veloce. Se è sempre lenta, controlla la connessione internet del negozio.",
+  "rel": [
+   "general.blank"
+  ]
+ },
+ {
+  "id": "general.save",
+  "area": "general",
+  "title": "Devo salvare?",
+  "q": [
+   "devo premere salva",
+   "si salva da solo",
+   "le modifiche si salvano",
+   "ho perso i dati",
+   "salvataggio automatico",
+   "se chiudo perdo tutto",
+   "come salvo",
+   "autosave",
+   "is it saved"
+  ],
+  "a": "Nei **contratti ODIENS** le modifiche si salvano da sole (lo vedi scritto in basso: “Le modifiche si salvano da sole”). Negli altri moduli premi il pulsante verde (**Salva**, **Registra**, **Invia**…) prima di chiudere. I test si salvano alla fine di ogni prova.",
+  "rel": [
+   "odiens.steps"
+  ]
+ },
+ {
+  "id": "general.print",
+  "area": "general",
+  "title": "Stampare un documento",
+  "q": [
+   "come stampo",
+   "stampare un pdf",
+   "stampare il referto",
+   "non riesco a stampare",
+   "dove si stampa",
+   "stampante",
+   "print a document",
+   "stampa del documento"
+  ],
+  "a": "Apri il PDF (scheda paziente, commissione ODIENS, referto, ricevuta) con il suo pulsante, poi usa **Stampa** del browser o del lettore PDF (Ctrl+P sul computer, Condividi → Stampa su tablet). I referti di AUDIOTEST e VISTATEST hanno anche un pulsante **Stampa** in pagina.",
+  "rel": [
+   "patients.form_pdf",
+   "odiens.pdf"
+  ]
+ },
+ {
+  "id": "general.support",
+  "area": "general",
+  "title": "A chi chiedere aiuto",
+  "q": [
+   "a chi chiedo aiuto",
+   "chi contatto per un problema",
+   "assistenza tecnica",
+   "supporto",
+   "numero di assistenza",
+   "ho un problema chi chiamo",
+   "segnalare un errore",
+   "contattare la sede",
+   "helpdesk",
+   "support"
+  ],
+  "a": "Per la piattaforma rivolgiti alla **sede Otofarma** (il tuo referente o il Titolare). Quando segnali un problema scrivi cosa stavi facendo e allega uno screenshot. Le domande a cui io non so rispondere arrivano già alla sede, così le aggiungiamo.",
+  "rel": [
+   "general.blank",
+   "bot.capabilities"
+  ]
+ },
+ {
+  "id": "general.privacy",
+  "area": "general",
+  "title": "I dati sono al sicuro?",
+  "q": [
+   "i dati sono al sicuro",
+   "privacy dei pazienti",
+   "chi vede i dati dei pazienti",
+   "gdpr",
+   "sicurezza dei dati",
+   "chi può vedere i miei pazienti",
+   "dati sensibili",
+   "data protection"
+  ],
+  "a": "Ogni persona vede solo ciò che serve al suo ruolo: un negozio vede **solo i suoi pazienti**, la sede vede ciò che le serve per il suo ufficio. Ogni azione resta registrata con nome e ora. Il paziente dà i consensi al momento della registrazione. Non condividere mai la tua password.",
+  "rel": [
+   "patients.consents",
+   "hq.audit"
+  ]
+ },
+ {
+  "id": "bot.capabilities",
+  "area": "assistant",
+  "title": "Cosa sa fare l’assistente",
+  "q": [
+   "cosa sai fare oto",
+   "come funziona l'assistente",
+   "a cosa serve il robottino",
+   "cosa ti posso chiedere",
+   "quali domande posso farti",
+   "come usare il chatbot",
+   "che domande capisci",
+   "help assistant"
+  ],
+  "a": "Conosco tutta la piattaforma: pazienti, AUDIOTEST, VISTATEST, teleaudiologia, contratti ODIENS, consegne, vendite, provvigioni, materiali e la parte della sede. Chiedimi “come si fa…” o “dove trovo…”: ti rispondo e ti porto alla pagina giusta. Rispondo solo con informazioni verificate.",
+  "rel": [
+   "bot.voice",
+   "general.start_day"
+  ]
+ },
+ {
+  "id": "bot.voice",
+  "area": "assistant",
+  "title": "Parlare con l’assistente",
+  "q": [
+   "come ti parlo a voce",
+   "posso parlarti",
+   "come uso il microfono del bot",
+   "rispondi a voce",
+   "comandi vocali",
+   "dettare la domanda",
+   "il microfono non funziona nella chat",
+   "perché non parli",
+   "voice mode",
+   "usare la voce",
+   "posso parlarti invece di scrivere",
+   "posso farti le domande a voce"
+  ],
+  "a": "Premi il **microfono** nella chat e fai la domanda a voce: ti rispondo per iscritto e **anche a voce**. Se scrivi, rispondo solo per iscritto. La prima volta il browser chiede il permesso del microfono: premi **Consenti**. Funziona su Chrome, Edge e Safari; su Firefox la voce non è disponibile.",
+  "rel": [
+   "bot.capabilities",
+   "bot.mute"
+  ]
+ },
+ {
+  "id": "bot.mute",
+  "area": "assistant",
+  "title": "Togliere la voce dell’assistente",
+  "q": [
+   "non voglio che parli",
+   "togliere l'audio del bot",
+   "silenziare l'assistente",
+   "stai zitto",
+   "basta parlare",
+   "disattivare la voce",
+   "mute"
+  ],
+  "a": "Tocca l’**altoparlante** in alto nella chat per spegnere o riaccendere la voce. Se scrivi invece di usare il microfono, rispondo comunque solo per iscritto.",
+  "rel": [
+   "bot.voice"
+  ]
+ },
+ {
+  "id": "medical.advice",
+  "area": "general",
+  "title": "Consigli medici",
+  "q": [
+   "ho un ronzio nelle orecchie cosa faccio",
+   "il paziente sente un fischio",
+   "acufene cosa fare",
+   "mal d'orecchie",
+   "vedo sfocato cosa faccio",
+   "il paziente sente male cosa gli dico",
+   "diagnosi",
+   "che malattia ha",
+   "è grave",
+   "cosa significa per la salute",
+   "medical advice",
+   "il paziente ha le vertigini"
+  ],
+  "a": "Non posso dare consigli medici né diagnosi: AUDIOTEST e VISTATEST sono screening indicativi. Per un dubbio sulla salute il paziente deve parlare con il **medico**, l’**audioprotesista** o lo specialista (anche in **Teleaudiologia**). In caso di dolore forte o perdita improvvisa di udito o vista: **112** o pronto soccorso.",
+  "rel": [
+   "tele.request",
+   "vista.emergency"
+  ]
+ }
+]

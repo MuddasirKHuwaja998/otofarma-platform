@@ -1,0 +1,775 @@
+[
+ {
+  "id": "odiens.overview",
+  "area": "odiens",
+  "title": "Il contratto ODIENS",
+  "q": [
+   "cos'è il contratto odiens",
+   "cosa è odiens",
+   "odiens",
+   "contratti odiens",
+   "commissione odiens",
+   "a cosa serve il contratto odiens",
+   "dove trovo odiens",
+   "non trovo la parte odiens",
+   "sezione odiens",
+   "what is odiens",
+   "contratto per gli apparecchi acustici"
+  ],
+  "a": "Il **contratto ODIENS** (la “Commissione di prenotazione e acquisto apparecchi acustici”) serve a prenotare gli **apparecchi acustici ODIENS** per un paziente. Lo trovi nel riquadro blu **Contratto ODIENS** della Dashboard e nel menu **Contratti ODIENS**. Il modulo si compila sullo schermo, il paziente firma sul tablet e il PDF esce in **4 copie**.",
+  "go": {
+   "to": "/centre/reservations",
+   "label": "Apri Contratti ODIENS"
+  },
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "rel": [
+   "odiens.new",
+   "odiens.steps",
+   "odiens.price"
+  ]
+ },
+ {
+  "id": "odiens.new",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Fare un nuovo contratto ODIENS",
+  "q": [
+   "come faccio un contratto odiens",
+   "nuovo contratto odiens",
+   "creare un contratto",
+   "prenotare un apparecchio acustico",
+   "fare una prenotazione",
+   "il paziente vuole l'apparecchio cosa faccio",
+   "vendere un apparecchio acustico",
+   "compilare la commissione",
+   "iniziare un contratto",
+   "new odiens contract",
+   "come si vende un apparecchio",
+   "ordinare un apparecchio per il paziente",
+   "il paziente vuole comprare l'apparecchio acustico",
+   "comprare un apparecchio acustico",
+   "il cliente vuole acquistare gli apparecchi"
+  ],
+  "a": "1. **Dashboard → Nuovo contratto ODIENS** (o menu **Contratti ODIENS → Nuovo contratto ODIENS**).\n2. Scegli il paziente.\n3. Segui i passaggi: **Paziente → Apparecchi → Pagamento → Commissione → Documenti → Riepilogo**.\n4. Il paziente firma sullo schermo e alla fine premi **Invia alla sede**.",
+  "go": {
+   "to": "/centre/reservations?new=1",
+   "label": "Nuovo contratto ODIENS"
+  },
+  "rel": [
+   "odiens.steps",
+   "odiens.offer",
+   "odiens.sign"
+  ],
+  "more": "Nel dettaglio:\n1. **Paziente**: controlla i dati e inserisci l’indirizzo completo.\n2. **Apparecchi**: Offerta ODIENS → N. 02 o N. 01, ENDO o RETRO (totale automatico, IVA 4% inclusa).\n3. **Pagamento**: contanti, bonifico, assegno, Finanziaria, PagoDil o PagoLight.\n4. **Commissione**: prescrizione, assicurazione, ASL facoltativa → **Anteprima** → **Fai firmare il cliente** → **Salva le firme**.\n5. **Documenti**: foto di carta d’identità e tessera sanitaria, fronte e retro.\n6. **Riepilogo** → **Invia alla sede**."
+ },
+ {
+  "id": "odiens.steps",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "I passaggi del contratto",
+  "q": [
+   "quali sono i passaggi del contratto",
+   "passaggi della prenotazione",
+   "cosa devo compilare nel contratto",
+   "paziente apparecchi pagamento commissione documenti riepilogo",
+   "come è fatto il contratto",
+   "steps of the contract",
+   "quanti passaggi ha il contratto"
+  ],
+  "a": "Sono 6 passaggi, in alto nella pagina:\n1. **Paziente**: dati e indirizzo\n2. **Apparecchi**: l’**Offerta ODIENS**\n3. **Pagamento**: come paga\n4. **Commissione**: prescrizione, assicurazione, ASL e **firme**\n5. **Documenti**: foto dei documenti\n6. **Riepilogo** → **Invia alla sede**\nLe modifiche si salvano da sole; i numeri rossi indicano cosa manca.",
+  "rel": [
+   "odiens.offer",
+   "odiens.payment",
+   "odiens.sign",
+   "odiens.documents"
+  ]
+ },
+ {
+  "id": "odiens.offer",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Scegliere gli apparecchi (Offerta ODIENS)",
+  "q": [
+   "come scelgo gli apparecchi",
+   "offerta odiens",
+   "uno o due apparecchi",
+   "n 02 apparecchi acustici",
+   "n 01 apparecchio acustico",
+   "binaurale",
+   "solo un orecchio",
+   "destro o sinistro",
+   "scegliere il prodotto",
+   "choose the hearing aids"
+  ],
+  "a": "Al passaggio **Apparecchi**, nel riquadro **Offerta ODIENS** scegli:\n- **N. 02 Apparecchi acustici** (destro e sinistro), oppure **N. 01 Apparecchio acustico** con l’orecchio **DX** o **SX**;\n- il tipo **ENDO** o **RETRO**.\nIl totale si calcola da solo.",
+  "rel": [
+   "odiens.price",
+   "odiens.endo_retro"
+  ]
+ },
+ {
+  "id": "odiens.price",
+  "area": "odiens",
+  "title": "Prezzo degli apparecchi ODIENS",
+  "q": [
+   "quanto costa un apparecchio odiens",
+   "prezzo odiens",
+   "quanto costano due apparecchi",
+   "prezzo dell'apparecchio acustico",
+   "1500 euro",
+   "3000 euro",
+   "iva compresa",
+   "iva 4",
+   "l'iva è inclusa",
+   "price of hearing aids",
+   "costo del contratto"
+  ],
+  "a": "Come sul modulo ODIENS: **€ 1.500 per apparecchio**, **IVA 4% inclusa**. Quindi **N. 01** = € 1.500 e **N. 02** = € 3.000. La garanzia è di **24 mesi** dalla consegna.",
+  "rel": [
+   "odiens.offer",
+   "odiens.payment"
+  ]
+ },
+ {
+  "id": "odiens.endo_retro",
+  "area": "odiens",
+  "title": "ENDO o RETRO",
+  "q": [
+   "differenza tra endo e retro",
+   "cosa vuol dire endo",
+   "cosa vuol dire retro",
+   "endoauricolare o retroauricolare",
+   "dentro o dietro l'orecchio",
+   "quale modello scegliere",
+   "che modello di apparecchio",
+   "endo vs retro"
+  ],
+  "a": "**ENDO** è l’apparecchio **dentro l’orecchio**, **RETRO** quello **dietro l’orecchio**. Il modello esatto lo sceglie l’**audioprotesista** in base alla prescrizione; nel contratto indichi solo il tipo.",
+  "rel": [
+   "odiens.offer",
+   "odiens.prescription"
+  ]
+ },
+ {
+  "id": "odiens.payment",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Metodi di pagamento",
+  "q": [
+   "come può pagare il paziente",
+   "metodi di pagamento",
+   "pagamento a rate",
+   "pagare in contanti",
+   "bonifico",
+   "assegno",
+   "pagamento del contratto",
+   "scegliere il pagamento",
+   "payment methods",
+   "finanziaria"
+  ],
+  "a": "Al passaggio **Pagamento** scegli: **Contanti, Bonifico, Assegno, Finanziaria, PagoDil, PagoLight** o **Altro**. Con **Finanziaria, PagoDil o PagoLight** il paziente firma anche la **clausola del finanziamento** nella commissione.",
+  "rel": [
+   "odiens.pagodil",
+   "odiens.sign"
+  ]
+ },
+ {
+  "id": "odiens.pagodil",
+  "area": "odiens",
+  "title": "PagoDil e PagoLight",
+  "q": [
+   "cos'è pagodil",
+   "cos'è pagolight",
+   "pagare con pagodil",
+   "pagolight come funziona",
+   "firma della finanziaria",
+   "pagodil o pagolight",
+   "financing"
+  ],
+  "a": "**PagoDil** e **PagoLight** sono pagamenti tramite società finanziaria. Sceglili al passaggio **Pagamento**: nella commissione compare la casella e il paziente firma anche la riga **“Pagamento con finanziaria”**. La pratica con la finanziaria si segue come sempre.",
+  "rel": [
+   "odiens.payment",
+   "odiens.sign"
+  ]
+ },
+ {
+  "id": "odiens.prescription",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Prescrizione",
+  "q": [
+   "prescrizione televisita medica o fornita dal cliente",
+   "cosa metto in prescrizione",
+   "il paziente ha la prescrizione",
+   "televisita medica",
+   "fornita dal cliente",
+   "prescription field",
+   "la ricetta l'ha portata il cliente",
+   "il cliente ha la ricetta del medico"
+  ],
+  "a": "Al passaggio **Commissione**, in **Prescrizione** scegli **Televisita medica** (se la prescrizione viene dalla visita in teleaudiologia) oppure **Fornita dal cliente** (se il paziente la porta lui).",
+  "rel": [
+   "odiens.insurance",
+   "odiens.asl"
+  ]
+ },
+ {
+  "id": "odiens.insurance",
+  "area": "odiens",
+  "title": "Assicurazione",
+  "q": [
+   "assicurazione sì o no",
+   "cosa metto in assicurazione",
+   "no assicurazione",
+   "sì assicurazione",
+   "quanto costa l'assicurazione",
+   "cosa copre l'assicurazione",
+   "insurance"
+  ],
+  "a": "Al passaggio **Commissione** scegli **NO assicurazione** o **SÌ assicurazione**, come sulla casella del modulo ODIENS. Costi e coperture dell’assicurazione non sono ancora nella piattaforma: per i dettagli chiedi alla sede.",
+  "rel": [
+   "odiens.prescription",
+   "odiens.sign"
+  ]
+ },
+ {
+  "id": "odiens.asl",
+  "area": "odiens",
+  "title": "ASL e audioprotesista",
+  "q": [
+   "a cosa serve il campo asl",
+   "pratica asl",
+   "asl del cliente",
+   "audioprotesista nel contratto",
+   "devo mettere l'asl",
+   "asl obbligatoria",
+   "ssn"
+  ],
+  "a": "**A.S.L. del cliente** e **Audioprotesista** sono **facoltativi**: compilali se li conosci. Spunta **Pratica ASL** se l’apparecchio passa da una pratica con l’ASL.",
+  "rel": [
+   "odiens.prescription"
+  ]
+ },
+ {
+  "id": "odiens.sign",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Far firmare il contratto",
+  "q": [
+   "come firma il paziente il contratto",
+   "far firmare la commissione",
+   "fai firmare il cliente",
+   "quante firme servono",
+   "firma 1 di 5",
+   "salva le firme",
+   "firmare il contratto odiens",
+   "firme del contratto",
+   "electronic signature on the contract",
+   "dove firma il cliente",
+   "come faccio a far firmare il contratto",
+   "come faccio firmare il contratto"
+  ],
+  "a": "Al passaggio **Commissione**, nel riquadro **Firma del cliente** premi **Fai firmare il cliente**. Il paziente firma **una riga alla volta** (Firma 1 di 5…): clausola 7, condizioni generali, clausole 7 e 10, trattamento dei dati e, se paga con finanziaria, la riga del finanziamento. Poi **Salva le firme**. Alla firma il contratto riceve il suo **numero**.",
+  "rel": [
+   "odiens.sign_missing",
+   "odiens.sign_cleared",
+   "odiens.pdf"
+  ],
+  "more": "Nel dettaglio: quando il contratto è completo, nel passaggio **Commissione** compare **Fai firmare il cliente (N firme)**. Si apre il libretto delle firme: ogni pagina mostra il testo della riga (per esempio “Condizioni generali di vendita”) e un riquadro. Il cliente firma con il dito, tu premi **Avanti** fino all’ultima e poi **Salva le firme**. Da quel momento il contratto ha il suo numero e il PDF firmato in 4 copie. Se cambi qualcosa dopo, le firme si annullano e vanno rifatte."
+ },
+ {
+  "id": "odiens.sign_missing",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Non vedo il pulsante per firmare",
+  "q": [
+   "non vedo il pulsante fai firmare il cliente",
+   "non posso far firmare",
+   "prima completa la prenotazione",
+   "il pulsante firma non c'è",
+   "perché non posso firmare il contratto",
+   "firma disabilitata",
+   "manca il pulsante firma"
+  ],
+  "a": "Il pulsante compare quando **tutto il resto è completo**: il riquadro dice “Prima completa la prenotazione” e mostra l’elenco **Mancano ancora…** (di solito l’**indirizzo** del paziente). Tocca ogni voce: ti porta al campo da compilare. Poi torna su **Commissione**.",
+  "rel": [
+   "odiens.missing",
+   "patients.address"
+  ]
+ },
+ {
+  "id": "odiens.sign_cleared",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Le firme sono sparite",
+  "q": [
+   "le firme sono sparite",
+   "ho cambiato il pagamento e le firme non ci sono più",
+   "devo far firmare di nuovo",
+   "perché si sono cancellate le firme",
+   "firme annullate",
+   "signatures disappeared"
+  ],
+  "a": "È voluto: se cambi qualcosa dopo la firma (apparecchi, prezzo, pagamento, dati del modulo o del paziente), le firme vengono **annullate**, perché il paziente deve firmare il contratto **definitivo**. Premi di nuovo **Fai firmare il cliente**.",
+  "rel": [
+   "odiens.sign"
+  ]
+ },
+ {
+  "id": "odiens.paper",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Firma del contratto su carta",
+  "q": [
+   "il cliente non può firmare sullo schermo",
+   "firmare la commissione su carta",
+   "stampare il contratto da firmare",
+   "caricare il contratto firmato",
+   "contratto cartaceo",
+   "paper contract"
+  ],
+  "a": "Nel riquadro **Firma del cliente** usa **“Il cliente non può firmare sullo schermo?”** → **Scarica da stampare**, fai firmare la commissione e caricala in **Documenti** come **“Contratto firmato”**.",
+  "rel": [
+   "odiens.documents",
+   "odiens.sign"
+  ]
+ },
+ {
+  "id": "odiens.pdf",
+  "area": "odiens",
+  "title": "Il PDF del contratto (4 copie)",
+  "q": [
+   "dove trovo il pdf del contratto",
+   "scaricare la commissione firmata",
+   "4 copie",
+   "quattro copie del contratto",
+   "copia per il paziente",
+   "stampare il contratto",
+   "pdf odiens",
+   "contract pdf"
+  ],
+  "a": "Dopo le firme premi **Commissione firmata (PDF)**: escono **4 copie** (ODIENS, paziente, ottica, operatore) con le firme sulle righe giuste. **Copia per il paziente** scarica solo la sua. Prima delle firme puoi vedere l’**Anteprima della commissione**.",
+  "rel": [
+   "odiens.preview",
+   "general.print"
+  ]
+ },
+ {
+  "id": "odiens.preview",
+  "area": "odiens",
+  "title": "Anteprima della commissione",
+  "q": [
+   "anteprima della commissione",
+   "vedere il contratto prima di firmare",
+   "come viene il pdf",
+   "controllare il modulo prima",
+   "preview contract"
+  ],
+  "a": "Al passaggio **Commissione** premi **Anteprima della commissione**: vedi il modulo ODIENS già compilato, senza firme, per controllarlo con il paziente prima di firmare.",
+  "rel": [
+   "odiens.sign",
+   "odiens.pdf"
+  ]
+ },
+ {
+  "id": "odiens.documents",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Documenti da caricare",
+  "q": [
+   "quali documenti servono",
+   "fotografare la carta d'identità",
+   "caricare i documenti",
+   "tessera sanitaria fronte e retro",
+   "foto dei documenti",
+   "documenti del contratto",
+   "upload documents",
+   "documento d'identità del paziente"
+  ],
+  "a": "Al passaggio **Documenti** fotografa con il tablet: **Carta d’identità** fronte e retro e **Tessera sanitaria** fronte e retro, appoggiate e tutte nell’inquadratura. Se il contratto è firmato su carta, carica anche il **Contratto firmato**.",
+  "rel": [
+   "odiens.send",
+   "odiens.paper"
+  ]
+ },
+ {
+  "id": "odiens.missing",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Mancano ancora delle cose",
+  "q": [
+   "mancano ancora cose",
+   "cosa manca nel contratto",
+   "elenco delle cose mancanti",
+   "perché non posso inviare",
+   "numeri rossi nei passaggi",
+   "da completare",
+   "missing items",
+   "perché non riesco a mandare il contratto",
+   "non mi fa inviare il contratto"
+  ],
+  "a": "Nel **Riepilogo** (a destra) e sotto ogni passaggio c’è l’elenco **Mancano ancora…**: tocca una voce e vai dritto al campo da completare. Quando l’elenco è vuoto puoi firmare e inviare.",
+  "rel": [
+   "odiens.sign_missing",
+   "odiens.send"
+  ]
+ },
+ {
+  "id": "odiens.send",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Inviare il contratto alla sede",
+  "q": [
+   "come invio il contratto",
+   "invia alla sede",
+   "mandare la prenotazione in sede",
+   "finire il contratto",
+   "il contratto è pronto cosa faccio",
+   "send to head office",
+   "dopo le firme cosa faccio"
+  ],
+  "a": "Al passaggio **Riepilogo** premi **Invia alla sede**. Una volta inviato il contratto **non si modifica più**, a meno che la sede non chieda documenti. L’**Ufficio contratti** lo controlla e lo approva.",
+  "rel": [
+   "odiens.after_send",
+   "odiens.hq_requests_docs"
+  ]
+ },
+ {
+  "id": "odiens.after_send",
+  "area": "odiens",
+  "title": "Dopo l’invio del contratto",
+  "q": [
+   "cosa succede dopo l'invio",
+   "il contratto è stato approvato",
+   "stato del contratto",
+   "seguire l'ordine",
+   "after sending the contract",
+   "contratto approvato e poi"
+  ],
+  "a": "La sede controlla documenti e firme e **approva**. Poi gli apparecchi vanno in produzione e spedizione: li segui in **Consegne**. Quando arrivano in negozio li consegni al paziente con la **ricevuta firmata**.",
+  "rel": [
+   "deliveries.handover",
+   "odiens.hq_requests_docs"
+  ]
+ },
+ {
+  "id": "odiens.hq_requests_docs",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "La sede chiede documenti",
+  "q": [
+   "la sede ha chiesto documenti",
+   "documenti richiesti dalla sede",
+   "invia di nuovo alla sede",
+   "il contratto è tornato indietro",
+   "mi hanno rimandato il contratto",
+   "head office asked for documents"
+  ],
+  "a": "Apri il contratto (lo trovi anche dalla notifica o dalla Dashboard: “La sede chiede documenti”), carica ciò che manca in **Documenti** e premi **Invia di nuovo alla sede**.",
+  "go": {
+   "to": "/centre/reservations",
+   "label": "Apri Contratti ODIENS"
+  },
+  "rel": [
+   "odiens.documents",
+   "general.notifications"
+  ]
+ },
+ {
+  "id": "odiens.draft",
+  "area": "odiens",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Bozze ed eliminazione",
+  "q": [
+   "eliminare una bozza",
+   "cancellare il contratto",
+   "ho sbagliato contratto",
+   "elimina bozza",
+   "riprendere un contratto lasciato a metà",
+   "contratto in bozza",
+   "delete draft",
+   "cancellare un contratto non ancora inviato"
+  ],
+  "a": "Un contratto non inviato è una **bozza**: la ritrovi in **Contratti ODIENS** e riprendi da dove eri (si salva da solo). Per cancellarla, aprila e premi **Elimina bozza** in alto. Un contratto già inviato non si elimina: avvisa la sede.",
+  "go": {
+   "to": "/centre/reservations",
+   "label": "Apri Contratti ODIENS"
+  },
+  "rel": [
+   "odiens.new"
+  ]
+ },
+ {
+  "id": "odiens.number",
+  "area": "odiens",
+  "title": "Numero del contratto",
+  "q": [
+   "numero del contratto",
+   "quando viene dato il numero",
+   "ct 2026",
+   "codice del contratto",
+   "il contratto non ha numero",
+   "contract number"
+  ],
+  "a": "Il contratto riceve il suo **numero** (per esempio CT-2026-00021) quando il paziente **firma**. Prima è una bozza senza numero.",
+  "rel": [
+   "odiens.sign"
+  ]
+ },
+ {
+  "id": "odiens.warranty",
+  "area": "odiens",
+  "title": "Garanzia",
+  "q": [
+   "quanto dura la garanzia",
+   "garanzia degli apparecchi",
+   "24 mesi",
+   "garanzia odiens",
+   "warranty"
+  ],
+  "a": "La **garanzia** è di **24 mesi** dalla consegna, come scritto sul modulo ODIENS.",
+  "rel": [
+   "odiens.price"
+  ]
+ },
+ {
+  "id": "deliveries.overview",
+  "area": "deliveries",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "La sezione Consegne",
+  "q": [
+   "consegne",
+   "a cosa serve consegne",
+   "dove vedo gli apparecchi in arrivo",
+   "gli apparecchi sono arrivati",
+   "quando arrivano gli apparecchi",
+   "stato della spedizione",
+   "corriere",
+   "deliveries"
+  ],
+  "a": "In **Consegne** vedi gli apparecchi **in produzione, in viaggio, da consegnare e consegnati**, con corriere e data prevista quando la sede li spedisce. Da qui fai anche la consegna al paziente.",
+  "go": {
+   "to": "/centre/deliveries",
+   "label": "Apri Consegne"
+  },
+  "rel": [
+   "deliveries.handover"
+  ]
+ },
+ {
+  "id": "deliveries.handover",
+  "area": "deliveries",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Consegnare gli apparecchi al paziente",
+  "q": [
+   "come consegno gli apparecchi",
+   "consegna al paziente",
+   "ricevuta di consegna",
+   "far firmare la ricevuta",
+   "conferma la consegna",
+   "il paziente ritira l'apparecchio",
+   "hand over the hearing aids",
+   "consegnare l'apparecchio",
+   "gli apparecchi sono arrivati in negozio",
+   "sono arrivati gli apparecchi del paziente"
+  ],
+  "a": "Quando compare **“Gli apparecchi sono in struttura”** segui i 3 passi:\n1. **Stampa la ricevuta** (con i numeri di serie).\n2. Il paziente la **firma**: fotografala e caricala.\n3. **Conferma la consegna**: la sede viene avvisata e la vendita si aggiorna.",
+  "go": {
+   "to": "/centre/deliveries",
+   "label": "Apri Consegne"
+  },
+  "rel": [
+   "deliveries.overview",
+   "sales.overview"
+  ],
+  "more": "Nel dettaglio: in **Consegne** il contratto passa a **Gli apparecchi sono in struttura** quando arrivano. Allora:\n1. **Stampa la ricevuta**: elenca gli apparecchi con i numeri di serie.\n2. Consegna gli apparecchi e fai **firmare la ricevuta** al paziente; fotografala e caricala.\n3. Inserisci la **data di consegna** e premi **Conferma la consegna**: la sede viene avvisata e la vendita si aggiorna."
+ },
+ {
+  "id": "sales.overview",
+  "area": "sales",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Il registro Vendite",
+  "q": [
+   "vendite",
+   "dove vedo le vendite",
+   "registro vendite",
+   "esportare le vendite in excel",
+   "scaricare le vendite",
+   "quanto abbiamo venduto",
+   "sales report",
+   "elenco vendite"
+  ],
+  "a": "In **Vendite** c’è il registro di tutte le vendite di apparecchi del negozio: contratti, pagamenti e consegne. Puoi scaricarlo in **Excel** o **PDF**.",
+  "go": {
+   "to": "/centre/sales",
+   "label": "Apri Vendite"
+  },
+  "rel": [
+   "commissions.shop"
+  ]
+ },
+ {
+  "id": "commissions.shop",
+  "area": "commissions",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Le provvigioni del negozio",
+  "q": [
+   "provvigioni",
+   "quanto guadagna il negozio",
+   "dove vedo le provvigioni",
+   "quando ci pagano",
+   "pagamenti dalla sede",
+   "provvigione maturata",
+   "accordo con otofarma",
+   "commissions",
+   "quanto prendo per ogni apparecchio"
+  ],
+  "a": "In **Provvigioni** vedi quanto il negozio ha **maturato** e **maturerà** su ogni contratto, i **pagamenti** ricevuti dalla sede e le regole del tuo accordo con Otofarma. Il negozio può solo consultarle: le approva l’Ufficio finanza della sede.",
+  "go": {
+   "to": "/centre/commissions",
+   "label": "Apri Provvigioni"
+  },
+  "rel": [
+   "sales.overview",
+   "hq.commissions"
+  ]
+ },
+ {
+  "id": "materials.request",
+  "area": "materials",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Chiedere materiale alla sede",
+  "q": [
+   "come chiedo materiale",
+   "ordinare materiale",
+   "richiesta di materiale",
+   "servono pile",
+   "ordinare prodotti alla sede",
+   "mi mancano dei prodotti",
+   "richieste",
+   "rifornimento",
+   "chiedi materiale",
+   "order supplies"
+  ],
+  "a": "Vai su **Richieste → Chiedi materiale**: scegli cosa ti serve e quanto, poi **Invia**. La sede approva e il **magazzino spedisce**; segui lo stato nella stessa pagina.",
+  "go": {
+   "to": "/centre/requests",
+   "label": "Apri Richieste"
+  },
+  "rel": [
+   "materials.stock"
+  ]
+ },
+ {
+  "id": "materials.stock",
+  "area": "materials",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Scorte del negozio",
+  "q": [
+   "scorte del negozio",
+   "cosa abbiamo in negozio",
+   "quanti pezzi ho",
+   "giacenze",
+   "inventario",
+   "stock",
+   "magazzino del negozio"
+  ],
+  "a": "In **Scorte del negozio** vedi ciò che il negozio ha **sugli scaffali**. Quando arriva una spedizione approvata, le quantità si aggiornano.",
+  "go": {
+   "to": "/centre/stock",
+   "label": "Apri Scorte"
+  },
+  "rel": [
+   "materials.request",
+   "materials.pricelist"
+  ]
+ },
+ {
+  "id": "materials.pricelist",
+  "area": "materials",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Listino vendita",
+  "q": [
+   "listino vendita",
+   "prezzi di vendita del negozio",
+   "quanto vendo i prodotti",
+   "listino prezzi",
+   "price list",
+   "prezzo al pubblico"
+  ],
+  "a": "In **Listino vendita** trovi i **prezzi di vendita** del negozio per i prodotti del catalogo. Li decide la sede.",
+  "go": {
+   "to": "/centre/listino",
+   "label": "Apri Listino vendita"
+  },
+  "rel": [
+   "materials.stock"
+  ]
+ }
+]

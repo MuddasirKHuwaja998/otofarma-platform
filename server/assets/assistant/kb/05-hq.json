@@ -1,0 +1,599 @@
+[
+ {
+  "id": "hq.shop_view",
+  "area": "hq",
+  "aud": [
+   "owner"
+  ],
+  "title": "Vista negozio: vedere come lavora un negozio",
+  "q": [
+   "come entro in un negozio",
+   "vista negozio",
+   "entra in un negozio",
+   "vedere come lavora un negozio",
+   "fare un test come il negozio",
+   "provare l'audiotest da titolare",
+   "vedere il negozio da titolare",
+   "shop view",
+   "come faccio a vedere il vistatest come lo vede il negozio",
+   "usare le schermate del negozio",
+   "come faccio da titolare a vedere un negozio"
+  ],
+  "a": "Come **Titolare** vai su **Vista negozio → Entra in un negozio** e scegli il negozio: usi le sue schermate esattamente come il personale (pazienti, test, contratti). In alto vedi il banner verde **Vista negozio**, con **Cambia negozio** e **Torna alla sede**. Tutto ciò che salvi è reale e porta il tuo nome.",
+  "go": {
+   "to": "/hq/shop-view",
+   "label": "Entra in un negozio"
+  },
+  "rel": [
+   "hq.change_shop",
+   "hq.owner"
+  ]
+ },
+ {
+  "id": "hq.change_shop",
+  "area": "hq",
+  "aud": [
+   "owner"
+  ],
+  "title": "Cambiare negozio o tornare in sede",
+  "q": [
+   "come cambio negozio",
+   "torna alla sede",
+   "uscire dalla vista negozio",
+   "tornare alla sede",
+   "cambia negozio",
+   "passare a un altro negozio",
+   "back to head office"
+  ],
+  "a": "Nel banner verde in alto premi **Cambia negozio** per passare a un altro, oppure **Torna alla sede** per uscire dalla Vista negozio. Anche la voce **Sede** del menu ti riporta indietro.",
+  "rel": [
+   "hq.shop_view"
+  ]
+ },
+ {
+  "id": "hq.owner",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Il ruolo di Titolare",
+  "q": [
+   "cosa può fare il titolare",
+   "ruolo titolare",
+   "il titolare vede tutto",
+   "permessi del titolare",
+   "owner role",
+   "perché il titolare non ha altri ruoli"
+  ],
+  "a": "Il **Titolare** vede e può fare **tutto** in sede (acquisizioni, approvazioni, area clinica, contratti, finanza, utenti) e può entrare in qualsiasi negozio con **Vista negozio**. Per questo non servono altri ruoli: quando una persona diventa Titolare, gli altri suoi ruoli vengono tolti.",
+  "rel": [
+   "hq.make_owner",
+   "hq.shop_view"
+  ]
+ },
+ {
+  "id": "hq.roles",
+  "area": "hq",
+  "title": "I ruoli della piattaforma",
+  "q": [
+   "quali ruoli ci sono",
+   "differenza tra i ruoli",
+   "ruoli utenti",
+   "responsabile del negozio",
+   "personale del negozio",
+   "ufficio contratti ruolo",
+   "che ruolo dare",
+   "roles explained"
+  ],
+  "a": "I ruoli principali:\n- **Titolare**: tutto in sede e Vista negozio\n- **Responsabile del negozio** / **Personale del negozio**: lavorano nel loro negozio\n- **Ufficio contratti**: controlla e approva i contratti\n- **Amministrazione**: provvigioni e pagamenti\n- **Responsabile clinico**: area clinica e protocolli\n- e altri per trattative, approvazioni, rete e magazzino.",
+  "rel": [
+   "hq.users_invite",
+   "hq.owner"
+  ]
+ },
+ {
+  "id": "hq.users_invite",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Aggiungere una persona",
+  "q": [
+   "come aggiungo un utente",
+   "invitare una persona",
+   "creare un nuovo account",
+   "dare l'accesso a un collega",
+   "nuovo dipendente in negozio",
+   "invita persona",
+   "aggiungere personale al negozio",
+   "add a user",
+   "dare accesso a un nuovo commesso"
+  ],
+  "a": "Vai su **Utenti e accessi → Invita persona**: scrivi nome ed email, scegli il **ruolo** e il **negozio** (per il personale di negozio). La persona riceve l’invito e imposta la sua password. Puoi aggiungere altri ruoli con **⋯ → Aggiungi accesso**.",
+  "go": {
+   "to": "/hq/users",
+   "label": "Apri Utenti e accessi"
+  },
+  "rel": [
+   "hq.users_password",
+   "hq.users_remove",
+   "hq.roles"
+  ]
+ },
+ {
+  "id": "hq.users_password",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Nuova password per una persona",
+  "q": [
+   "un collega ha dimenticato la password",
+   "impostare una nuova password per un utente",
+   "reset password di un dipendente",
+   "imposta nuova password",
+   "cambiare la password a qualcuno",
+   "il negozio non riesce ad entrare",
+   "reset someone's password"
+  ],
+  "a": "In **Utenti e accessi**, accanto alla persona premi **⋯ → Imposta nuova password**. Comunicagliela **di persona** (non via chat); poi la cambia lei da **Account → Cambia password**. Viene disconnessa dagli altri dispositivi.",
+  "go": {
+   "to": "/hq/users",
+   "label": "Apri Utenti e accessi"
+  },
+  "rel": [
+   "general.password_forgot"
+  ]
+ },
+ {
+  "id": "hq.make_owner",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Rendere Titolare una persona",
+  "q": [
+   "come rendo titolare qualcuno",
+   "rendi titolare",
+   "dare il ruolo di titolare",
+   "fare owner un utente",
+   "make owner",
+   "dare tutti i permessi a miko"
+  ],
+  "a": "In **Utenti e accessi** premi **⋯ → Rendi Titolare** accanto alla persona e conferma. Il ruolo Titolare include tutto, quindi i suoi altri ruoli vengono rimossi.",
+  "go": {
+   "to": "/hq/users",
+   "label": "Apri Utenti e accessi"
+  },
+  "rel": [
+   "hq.owner"
+  ]
+ },
+ {
+  "id": "hq.users_remove",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Togliere l’accesso a una persona",
+  "q": [
+   "togliere l'accesso a un utente",
+   "un dipendente se ne è andato",
+   "disattivare un account",
+   "rimuovi accesso",
+   "bloccare un utente",
+   "annullare un invito",
+   "remove access",
+   "licenziato cosa faccio con l'account"
+  ],
+  "a": "In **Utenti e accessi**, accanto alla persona: **⋯ → Rimuovi accesso** per togliere un ruolo, oppure **Disattiva account** per bloccarla del tutto. Un invito non ancora accettato si cancella con **Annulla invito**.",
+  "go": {
+   "to": "/hq/users",
+   "label": "Apri Utenti e accessi"
+  },
+  "rel": [
+   "hq.users_invite"
+  ]
+ },
+ {
+  "id": "hq.locations",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "I negozi della rete",
+  "q": [
+   "elenco dei negozi",
+   "negozi della rete",
+   "aggiungere un negozio",
+   "nuovo negozio",
+   "attivare un negozio",
+   "dati del negozio",
+   "scorte dei negozi",
+   "shops list",
+   "locations"
+  ],
+  "a": "In **Negozi** trovi tutti i negozi della rete, con dati, scorte e richieste. Con **Nuovo negozio** ne aggiungi uno; quando è pronto lo attivi e puoi dare l’accesso al suo personale.",
+  "go": {
+   "to": "/hq/locations",
+   "label": "Apri Negozi"
+  },
+  "rel": [
+   "hq.users_invite",
+   "hq.shop_view"
+  ]
+ },
+ {
+  "id": "hq.buying",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Acquisizioni: i negozi che stai comprando",
+  "q": [
+   "acquisizioni",
+   "negozi che sto comprando",
+   "comprare un negozio",
+   "acquistare una farmacia",
+   "a che punto sono gli acquisti",
+   "negozi da acquistare",
+   "buying shops",
+   "acquisire un negozio"
+  ],
+  "a": "In **Acquisizioni** trovi in un’unica schermata i negozi che stai acquisendo: a che punto è ognuno e la **prossima cosa da fare**. Da lì apri la trattativa per i dettagli.",
+  "go": {
+   "to": "/hq/buying",
+   "label": "Apri Acquisizioni"
+  },
+  "rel": [
+   "hq.deals",
+   "hq.invites"
+  ]
+ },
+ {
+  "id": "hq.deals",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Trattative",
+  "q": [
+   "trattative",
+   "fasi della trattativa",
+   "pipeline dei negozi",
+   "nuovi valutazione mandato numeri accordo conclusi",
+   "spostare una trattativa",
+   "trattativa in pausa",
+   "deals pipeline",
+   "come avanza una trattativa"
+  ],
+  "a": "In **Trattative** ogni negozio con cui tratti passa per le fasi **Nuovi → Valutazione → Mandato → Numeri → Accordo → Conclusi** (oppure **In pausa o chiusi**). Una trattativa avanza solo quando i requisiti della fase sono completi; quelle in ritardo hanno il numero rosso nel menu.",
+  "go": {
+   "to": "/hq/deals",
+   "label": "Apri Trattative"
+  },
+  "rel": [
+   "hq.buying",
+   "hq.approvals"
+  ]
+ },
+ {
+  "id": "hq.invites",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Invitare un negozio a entrare nella rete",
+  "q": [
+   "mandare il modulo a un negozio",
+   "link per i negozi",
+   "qr code per i negozi",
+   "modulo cliente",
+   "invitare una farmacia",
+   "il negozio compila il modulo",
+   "client form"
+  ],
+  "a": "Puoi mandare ai negozi che incontri un **link o un QR code** al modulo: ogni modulo inviato diventa una **nuova trattativa** con i dati già compilati. Puoi anche inviare un invito personale con nome ed email: il modulo arriva già intestato.",
+  "rel": [
+   "hq.deals"
+  ]
+ },
+ {
+  "id": "hq.approvals",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Approvazioni",
+  "q": [
+   "approvazioni",
+   "cosa devo approvare",
+   "offerte da approvare",
+   "poteri di firma",
+   "approvare un'offerta",
+   "approvals"
+  ],
+  "a": "In **Approvazioni** trovi ciò che aspetta il tuo via libera (per esempio le offerte delle trattative, secondo i poteri di firma). Il numero nel menu indica quante sono.",
+  "go": {
+   "to": "/hq/approvals",
+   "label": "Apri Approvazioni"
+  },
+  "rel": [
+   "hq.deals"
+  ]
+ },
+ {
+  "id": "hq.contracts_review",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Ufficio contratti: controllare i contratti",
+  "q": [
+   "come approvo un contratto",
+   "ufficio contratti",
+   "contratti da controllare",
+   "prenotazioni dei negozi",
+   "verificare i documenti del contratto",
+   "chiedere documenti a un negozio",
+   "approvare una prenotazione",
+   "review contracts",
+   "dove vedo i contratti odiens dei negozi"
+  ],
+  "a": "In **Ufficio contratti → Prenotazioni** arrivano i contratti ODIENS inviati dai negozi. Apri il contratto, controlla **firme e documenti** (e il PDF), poi **approva** oppure **chiedi documenti** al negozio. Lo segui fino alla consegna.",
+  "go": {
+   "to": "/hq/reservations",
+   "label": "Apri Prenotazioni"
+  },
+  "rel": [
+   "hq.deliveries",
+   "odiens.pdf"
+  ]
+ },
+ {
+  "id": "hq.deliveries",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Consegne (sede)",
+  "q": [
+   "consegne in ritardo",
+   "apparecchi in produzione",
+   "spedire gli apparecchi",
+   "aggiungere il corriere",
+   "data prevista di consegna",
+   "consegne della rete",
+   "head office deliveries"
+  ],
+  "a": "In **Consegne** della sede segui ogni contratto approvato: **produzione, spedizione** (con corriere e data prevista) e **consegna** al paziente. Il numero rosso nel menu indica le consegne in ritardo.",
+  "go": {
+   "to": "/hq/deliveries",
+   "label": "Apri Consegne"
+  },
+  "rel": [
+   "hq.contracts_review"
+  ]
+ },
+ {
+  "id": "hq.commissions",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Ufficio finanza: provvigioni",
+  "q": [
+   "approvare le provvigioni",
+   "ufficio finanza",
+   "provvigioni dei negozi",
+   "rettifica di una provvigione",
+   "estratto conto provvigioni",
+   "regole delle provvigioni",
+   "quanto paghiamo ai negozi",
+   "commissions approval"
+  ],
+  "a": "In **Ufficio finanza → Provvigioni** vedi quanto hanno maturato i negozi: **approvi** le provvigioni maturate, registri **rettifiche** e scarichi gli **estratti**. Le regole valgono per i contratti non ancora maturati; quelle già maturate non cambiano mai.",
+  "go": {
+   "to": "/hq/commissions",
+   "label": "Apri Provvigioni"
+  },
+  "rel": [
+   "commissions.shop",
+   "hq.sales"
+  ]
+ },
+ {
+  "id": "hq.sales",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Vendite della rete",
+  "q": [
+   "vendite di tutti i negozi",
+   "report vendite della rete",
+   "esportare le vendite della sede",
+   "quanto ha venduto la rete",
+   "network sales"
+  ],
+  "a": "In **Vendite** della sede trovi le vendite di apparecchi di tutta la rete, con contratti, pagamenti e consegne, scaricabili in Excel o PDF.",
+  "go": {
+   "to": "/hq/sales",
+   "label": "Apri Vendite"
+  },
+  "rel": [
+   "hq.commissions"
+  ]
+ },
+ {
+  "id": "hq.screenings",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Area clinica: risultati dei test",
+  "q": [
+   "vedere i risultati audiotest dei negozi",
+   "area clinica",
+   "screening di tutte le strutture",
+   "screening vista dei negozi",
+   "risultati dei test in sede",
+   "clinical results"
+  ],
+  "a": "In **Area clinica → Screening** trovi i risultati **AUDIOTEST** di tutti i negozi; in **Screening vista** quelli di **VISTATEST**, con esito e report.",
+  "go": {
+   "to": "/hq/screenings",
+   "label": "Apri Screening"
+  },
+  "rel": [
+   "hq.clinical",
+   "hq.tele_desk"
+  ]
+ },
+ {
+  "id": "hq.clinical",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Impostazioni cliniche e approvazione",
+  "q": [
+   "impostazioni cliniche",
+   "approvare il protocollo",
+   "approva per l'uso sui pazienti",
+   "togliere la modalità di prova",
+   "protocollo audiotest",
+   "aggiungere cuffie calibrate",
+   "clinical settings"
+  ],
+  "a": "In **Impostazioni cliniche** ci sono il **protocollo AUDIOTEST**, la sua **approvazione clinica** e le **cuffie calibrate**. Il pulsante **“Approva per l’uso sui pazienti”** è riservato al **team clinico**: solo dopo la loro verifica i test escono dalla modalità di prova.",
+  "go": {
+   "to": "/hq/clinical",
+   "label": "Apri Impostazioni cliniche"
+  },
+  "rel": [
+   "audiotest.trial",
+   "audiotest.calibration"
+  ]
+ },
+ {
+  "id": "hq.tele_desk",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Sportello teleaudiologia (sede)",
+  "q": [
+   "sportello teleaudiologia",
+   "programmare un consulto",
+   "refertare una televisita",
+   "richieste di teleaudiologia dei negozi",
+   "fissare l'orario della visita",
+   "tele desk"
+  ],
+  "a": "Nello **Sportello teleaudiologia** arrivano le richieste dei negozi: **programmi** l’orario, fai la visita video e **referti**. Il referto torna al negozio nella scheda del paziente.",
+  "go": {
+   "to": "/hq/tele",
+   "label": "Apri Sportello teleaudiologia"
+  },
+  "rel": [
+   "tele.overview"
+  ]
+ },
+ {
+  "id": "hq.catalogue",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Catalogo e magazzino",
+  "q": [
+   "catalogo e magazzino",
+   "aggiungere un articolo",
+   "nuovo prodotto nel catalogo",
+   "cosa possono vendere i negozi",
+   "magazzino della sede",
+   "richieste dei negozi da evadere",
+   "spedire materiale ai negozi",
+   "catalogue"
+  ],
+  "a": "In **Catalogo e magazzino** decidi cosa i negozi possono **chiedere e vendere** e vedi il **magazzino** (con **Nuovo articolo**). Le **Richieste dei negozi** si approvano, riducono o rifiutano, e il magazzino spedisce le quantità approvate.",
+  "go": {
+   "to": "/hq/catalogues",
+   "label": "Apri Catalogo e magazzino"
+  },
+  "rel": [
+   "materials.request"
+  ]
+ },
+ {
+  "id": "hq.audit",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Registro attività",
+  "q": [
+   "registro attività",
+   "chi ha fatto questa modifica",
+   "storico delle azioni",
+   "vedere cosa ha fatto un utente",
+   "audit log",
+   "tracciabilità",
+   "chi ha modificato questo contratto",
+   "chi ha cambiato questi dati"
+  ],
+  "a": "Nel **Registro attività** trovi ogni azione importante con **chi**, **cosa** e **quando** (anche quelle fatte dal Titolare in Vista negozio).",
+  "go": {
+   "to": "/hq/audit",
+   "label": "Apri Registro attività"
+  },
+  "rel": [
+   "general.privacy"
+  ]
+ },
+ {
+  "id": "hq.assistant_questions",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Domande a cui l’assistente non ha risposto",
+  "q": [
+   "domande senza risposta",
+   "cosa chiedono all'assistente",
+   "migliorare l'assistente",
+   "domande non capite dal bot",
+   "statistiche dell'assistente",
+   "unanswered questions"
+  ],
+  "a": "Nel menu della sede, in fondo, apri **Domande all’assistente**: vedi le domande a cui non ho saputo rispondere o che hanno ricevuto 👎, raggruppate e con quante volte sono state fatte. Così si aggiunge la risposta giusta alla mia base di conoscenza.",
+  "go": {
+   "to": "/hq/assistant",
+   "label": "Apri le domande all’assistente"
+  },
+  "rel": [
+   "bot.capabilities"
+  ]
+ }
+]
