@@ -1,0 +1,73 @@
+[
+ {
+  "id": "agenda.overview",
+  "title": "The shop’s Calendar",
+  "a": "In **Calendar** (in the menu, under Dashboard) you see the shop's appointments day by day: those booked by you and those made by patients with the **shop's link** (labelled **From the link**). At the top choose the day of the week; for each appointment you have **Has arrived**, **Move**, **Cancel**.",
+  "go": "Open the Calendar"
+ },
+ {
+  "id": "agenda.new",
+  "title": "Booking an appointment",
+  "a": "**Calendar → New appointment**: choose the **service** (hearing or eye test € 20, test + consultation € 49, **Screening 112** € 20 per area, consultation after a test + € 29, hearing aids: fitting or delivery), the **day**, one of the **free times**, then name, surname and phone (or **Choose a registered patient**) → **Book**.",
+  "go": "Open the Calendar"
+ },
+ {
+  "id": "agenda.link",
+  "title": "The link for patients to book",
+  "a": "In **Calendar → Link for patients** you'll find the shop's link: **Copy** it and send it (WhatsApp, social media, website), print the **QR code** for the shop window, or **Open on the shop’s tablet**: the patient chooses service, day and time, types name and phone and books. On the tablet the page gets ready by itself for the next person. Bookings show up in the Calendar with **From the link**.",
+  "go": "Open the Calendar"
+ },
+ {
+  "id": "agenda.hours",
+  "title": "Shop hours for appointments",
+  "a": "**Calendar → Hours**: for each day set morning and afternoon (or **Closed**), choose **One appointment every** 15–60 minutes and **Patients at a time** (2 if you have two operators). On **national holidays** (Christmas, Easter Monday, 1 May…) the shop is closed to bookings: if you open on rota, untick **Closed on Italian national holidays**. There you can also switch off the link for patients. Each shop decides its own hours.",
+  "go": "Open the Calendar"
+ },
+ {
+  "id": "agenda.arrived",
+  "title": "The patient has arrived",
+  "a": "In **Calendar** press **Has arrived**. If they booked from the link and don't have a file yet, press **Link the patient**: find them or register them (details, consent, signature). Then **Open the patient** and do the test: the price links itself to the appointment (€ 49 if they'd booked test + consultation). For a booked **Screening 112** there's **Start Screening 112**: it opens the patient's check-up, and the appointment closes by itself when you close the check-up.",
+  "go": "Open the Calendar"
+ },
+ {
+  "id": "agenda.move",
+  "title": "Moving or cancelling an appointment",
+  "a": "In **Calendar**, on the appointment: **Move** (choose another day and a free time), **Cancel** (the time becomes free again) or **Did not come**.",
+  "go": "Open the Calendar"
+ },
+ {
+  "id": "telemed.pay",
+  "title": "Collecting the test price",
+  "a": "Under the test result (or in **Telemedicine → Prices and takings**) press **Paid in cash**, **Paid by card** or **Other**. If you made a mistake, **Undo payment**. In **Prices and takings** you see what's still to collect, and today's and this month's takings.",
+  "go": "Open Prices and takings"
+ },
+ {
+  "id": "telemed.consult_addon",
+  "title": "Doctor consultation after the test",
+  "a": "Under the test result: **Add a doctor consultation · + € 29**, then **Book the consultation** (in Teleaudiology). If the patient had booked **test + consultation together**, the price is **€ 49** in all (it happens by itself if the appointment was booked that way, or press \"Was it test + consultation booked together?\"). Prices VAT included."
+ },
+ {
+  "id": "hq.telemed_takings",
+  "title": "Telemedicine takings by shop",
+  "a": "In **Finance office → Telemedicine: takings** you see, month by month and shop by shop: tests (€ 20), test + consultation (€ 49), consultations added (+ € 29), total, collected and still to collect.",
+  "go": "Open Telemedicine: takings"
+ },
+ {
+  "id": "agenda.print",
+  "title": "Printing the day",
+  "a": "In **Calendar** choose the day and press **Print the day** (from a computer or a tablet): out comes the list of appointments with times, services and phone numbers, without buttons or menus.",
+  "go": "Open the Calendar"
+ },
+ {
+  "id": "agenda.notify",
+  "title": "Notice of an online booking",
+  "a": "When a patient books with the **shop's link**, the **bell** at the top shows **Online booking: name, day and time**. Tap it: the **Calendar** opens on that day, where the appointment is labelled **From the link**. The patient can add it to their own calendar from their phone.",
+  "go": "Open the Calendar"
+ },
+ {
+  "id": "telemed.waive",
+  "title": "Not charging for a test",
+  "a": "Under the test result (or in **Prices and takings**) press **No charge** and type the reason (for example \"practice test\", \"free of charge\", \"consultation added by mistake\"). It stays in the history as **No charge**, with the reason. If you made a mistake press **Restore** and it's back to be collected.",
+  "go": "Open Prices and takings"
+ }
+]

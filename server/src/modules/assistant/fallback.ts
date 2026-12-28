@@ -65,6 +65,30 @@ export const LINES = {
   answerLead: ['Certo, {name}.', 'Ecco, {name}.', 'Te lo spiego subito, {name}.', 'Volentieri, {name}.'],
 } as const;
 
+/** The same lines in English. */
+export const LINES_EN: { [K in keyof typeof LINES]: (typeof LINES)[K] extends string ? string : readonly string[] } = {
+  clarify: ['Do you mean one of these two?', 'I have two possible answers: which one do you need?', 'Do you mean this one or the other?'],
+  suggest: ["I'm not sure I understood. Did you mean:", "I think you're looking for one of these:", "I'm close, but I want to be sure. Is it one of these?"],
+  none: [
+    "I'm sorry, {name}: I don't have a reliable answer to that, and I'd rather not make one up.",
+    "I don't know this one yet, {name}. I don't want to give you wrong information.",
+    "I don't have a reliable answer to that, sorry.",
+  ],
+  noneLogged: "I've passed the question on to head office, so it can be added to my answers.",
+  noneHelp: 'Try saying it in other words (for example what you want to do and in which section), or pick a topic:',
+  outOfScope: [
+    'I can only help with the Otofarma platform: patients, AUDIOTEST, VISTATEST, teleaudiology, ODIENS contracts, deliveries, materials and head office.',
+    "That's not something I handle, {name}: I'm the Otofarma platform assistant. With patients, tests, ODIENS contracts or deliveries I'm glad to help.",
+  ],
+  empty: 'Tell me what you need: for example "how do I register a patient" or "how do I do the hearing test".',
+  rejected: "All right. Tell me in other words: what do you want to do, and in which section? Then I'll find the right answer.",
+  related: 'You may also need:',
+  next: 'After this, you usually need:',
+  nothingMore: "I've told you everything I know about this. Anything else?",
+  answerLead: ['Sure, {name}.', 'Here you go, {name}.', "I'll explain right away, {name}.", 'Gladly, {name}.'],
+};
+export const linesFor = (lang: 'it' | 'en' = 'it') => (lang === 'en' ? LINES_EN : LINES);
+
 export function say(line: string, name: string): string {
   let s = name ? line.replace(/\{name\}/g, name) : line.replace(/\{name\},\s*/g, '').replace(/,?\s*\{name\}/g, '');
   s = s.replace(/,\s*([,:!.?])/g, '$1');

@@ -256,8 +256,9 @@ function VoiceCommand({ firstName }: { firstName: string }) {
   /** After an answer: say it (unless it needs no voice), then listen for the next command. */
   const afterReply = (rep: OtoReply, via: 'voice' | 'text') => {
     const c = rep.command;
-    const l = c?.lang ?? (rep.kind === 'answer' ? 'it' : langRef.current);
-    const confirm = !!c?.confirm;
+    const l = rep.lang ?? c?.lang ?? langRef.current;
+    // A yes / no is awaited: a confirmation, or "Intendevi «…»?".
+    const confirm = !!c?.confirm || !!c?.guess;
     const voiced = via === 'voice' && !c?.quiet && !mutedRef.current && canSpeak();
     const goOn = via === 'voice' && (liveRef.current || confirm);
     if (!goOn) {
@@ -309,7 +310,7 @@ function VoiceCommand({ firstName }: { firstName: string }) {
     }
     setPhase('speaking');
     speak(last.text, {
-      lang: last.command?.lang ?? langRef.current,
+      lang: last.lang ?? last.command?.lang ?? langRef.current,
       onEnd: () => {
         if (!openRef.current || phaseRef.current !== 'speaking') return;
         setPhase('result');
@@ -328,6 +329,21 @@ function VoiceCommand({ firstName }: { firstName: string }) {
     // A confirmation answered in words.
     if (replyRef.current?.command?.confirm && !answeredRef.current && (YES.test(said) || NO.test(said))) {
       void answer(YES.test(said));
+      return;
+    }
+    // "Intendevi «…»?" answered: "sì" does it, "no" asks for other words.
+    const guess = replyRef.current?.command?.guess;
+    if (guess && (YES.test(said) || NO.test(said))) {
+      if (YES.test(said)) {
+        void run(guess, via);
+        return;
+      }
+      setHeard(said);
+      const text = t('voice.guessNo', { lng: langRef.current });
+      const rep: OtoReply = { kind: 'smalltalk', text, lang: langRef.current };
+      setReply(rep);
+      setTrail(null);
+      afterReply(rep, via);
       return;
     }
     const p = plain(said);
@@ -359,6 +375,8 @@ function VoiceCommand({ firstName }: { firstName: string }) {
         const r = await post<{ reply: OtoReply; heard?: string }>('/api/assistant/ask', {
           message: parts[i],
           via,
+          // Spoken: Oto answers in the listening language; typed: the words decide, this breaks a tie.
+          lang: langRef.current,
           // The page as it is now (a command just before may have changed it).
           page: window.location.pathname,
           alternatives: parts.length === 1 && via === 'voice' && alternatives.length ? alternatives : undefined,

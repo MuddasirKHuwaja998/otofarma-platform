@@ -389,6 +389,7 @@ const it: Translations = {
     resume: 'Riprendi ad ascoltare',
     continuousOn: 'Ascolto continuo attivo: tocca per un comando alla volta',
     continuousOff: 'Un comando alla volta: tocca per l’ascolto continuo',
+    guessNo: 'Va bene: dimmelo con altre parole, oppure dimmi «cosa puoi fare?».',
     bye: 'A dopo, {{name}}!',
     byeNoName: 'A dopo!',
   },

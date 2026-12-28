@@ -1,0 +1,63 @@
+[
+ {
+  "id": "s112.overview",
+  "title": "What Screening 112 is",
+  "a": "**Screening 112** is Otofarma's check-up by areas: **112 tests in 16 areas** (ear, eye, heart, metabolism, kidneys, balance, skin, lungs, mouth, bones, general medicine, urinary tract, brain, mental health, alcohol and smoking, women's health). The platform only offers the tests **suited to the patient's age and sex**, guides them one after another and at the end makes the **report for the doctor**. Price: **€ 20 per area**, all the area's tests included.",
+  "more": "There are three kinds of tests:\n- **Questionnaires and forms**: questions for the patient, or values copied from a report or an instrument (blood pressure, HbA1c, cholesterol…).\n- **Guided tests on the screen**: digits in noise with headphones, symbols for distance and near vision, Amsler grid.\n- **Instruments**: values read from a device in the centre (ECG, pulse oximeter, audiometer…).\nEach result has its explanation, **what to do** and the question to ask the doctor. It isn't a diagnosis.",
+  "go": "Open Screening 112"
+ },
+ {
+  "id": "s112.start",
+  "title": "Starting a Screening 112",
+  "a": "1. **Telemedicine → Screening 112 → New check-up** and choose the patient (date of birth and sex are needed).\n2. **Choose the areas**: tap an area to take all of it, or **Pick the tests**.\n3. **Confirm the tests**, then press **Start**: the check-up takes you from one test to the next.\n4. At the end **Close and make the report**.\n\nIt can also be **booked in the Calendar** (service **Screening 112**, also from the link for patients), then press **Start Screening 112** on the appointment.",
+  "go": "Open Screening 112"
+ },
+ {
+  "id": "s112.areas",
+  "title": "Choosing areas and tests",
+  "a": "When choosing the areas, only the tests **suited to the patient** (age, sex, adults or children) are offered: the others stay grey with the reason, for example \"From 35 to 69 years\". Tap an area to choose all of it or open **Pick the tests**. The **New tests** and **With instrument** filters show only those groups. You can change the tests later too, with **Change the tests**: the ones already done stay."
+ },
+ {
+  "id": "s112.price",
+  "title": "Price of Screening 112",
+  "a": "**€ 20 per area**, VAT included, with all the area's tests. You only pay for an area with **at least one test done**: the price appears with the area's first test, in the check-up (the **Price of the check-up** box) and in **Telemedicine → Prices and takings**. The **doctor consultation** is added at **+ € 29**.",
+  "go": "Open Prices and takings"
+ },
+ {
+  "id": "s112.digits",
+  "title": "Digits in noise (Screening 112)",
+  "a": "1. Put the **headphones** on the patient, somewhere quiet, and choose **6 triplets (2 min)** or **24 triplets (5 min)**.\n2. **Play the example** at low volume: you should hear one, four, seven.\n3. For each triplet press **Play the digits**, then type the three digits (or **Not sure**) and **Confirm the triplet**.\nIf nothing is heard: turn off silent mode, raise the volume a little and use Chrome or Safari."
+ },
+ {
+  "id": "s112.eye",
+  "title": "Vision tests in Screening 112",
+  "a": "1. **Set up the screen**: credit card or health card on the box, move the slider until it matches and tick the check.\n2. Choose the **eye** (the other one is covered) and, for distance, the **distance** (2 or 3 metres).\n3. **Near**: for each E tap which way it opens. **Distance**: phone on a stand, a 10-second **countdown**, three symbols, then the answers; two sequences.\n4. After the result press **Now the left eye**."
+ },
+ {
+  "id": "s112.redo",
+  "title": "Redoing or skipping a test",
+  "a": "- To **redo** a test open it from the check-up and press **Do the test again**: the new result replaces the old one.\n- To **skip** it press **Skip** next to the test; with **Bring back** it's to do again.\n- You can stop whenever you like (**Later**): the check-up stays **In progress** and starts again from the next test."
+ },
+ {
+  "id": "s112.report",
+  "title": "Screening 112 report for the doctor",
+  "a": "When the tests are done press **Close and make the report** (tests not done will be shown as not done). Then **Report for the doctor (PDF)**: area by area there are the results, the explanation, **what to do** and the **question for the doctor**. Print it or download it for the patient. Before closing there's the **Preview the report**.",
+  "go": "Open Screening 112"
+ },
+ {
+  "id": "s112.alert",
+  "title": "Red warning in a test",
+  "a": "A **red warning** marks a result the doctor should see soon, with the instructions written in the warning itself. Read it with the patient and follow it: if it mentions **serious symptoms** (chest pain, shortness of breath, sudden weakness…) call **112** straight away. Warnings stay at the top of the report and at head office."
+ },
+ {
+  "id": "s112.trial",
+  "title": "Screening 112 “Trial”",
+  "a": "Screening 112 is in **Trial** until head office's **clinical team** approves it for patients: you can use it normally, but every check-up stays marked \"Trial\". The approval is given in **Clinical area → Screening 112**."
+ },
+ {
+  "id": "s112.hq",
+  "title": "Seeing the shops’ Screening 112 check-ups",
+  "a": "In **Clinical area → Screening 112** there are the check-ups completed by the shops, with the **With warnings** filter. Open one to see the results and download the **report for the doctor**. There the clinical team can also **approve** Screening 112 for patients.",
+  "go": "Open Screening 112"
+ }
+]

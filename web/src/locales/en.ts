@@ -392,6 +392,7 @@ const en = {
     resume: 'Listen again',
     continuousOn: 'Continuous listening on: tap for one command at a time',
     continuousOff: 'One command at a time: tap for continuous listening',
+    guessNo: 'All right: tell me in other words, or ask "what can you do?".',
     bye: 'See you later, {{name}}!',
     byeNoName: 'See you later!',
   },

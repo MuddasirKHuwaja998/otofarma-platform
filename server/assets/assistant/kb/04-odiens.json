@@ -16,7 +16,7 @@
    "what is odiens",
    "contratto per gli apparecchi acustici"
   ],
-  "a": "Il **contratto ODIENS** (la “Commissione di prenotazione e acquisto apparecchi acustici”) serve a prenotare gli **apparecchi acustici ODIENS** per un paziente. Lo trovi nel riquadro blu **Contratto ODIENS** della Dashboard e nel menu **Contratti ODIENS**. Il modulo si compila sullo schermo, il paziente firma sul tablet e il PDF esce in **4 copie**.",
+  "a": "Il **contratto ODIENS** (la “Commissione di prenotazione e acquisto apparecchi acustici”) serve a prenotare gli **apparecchi acustici ODIENS** per un paziente. Lo trovi nel riquadro blu **Contratto ODIENS** della Dashboard e nel menu **Contratti ODIENS**. Il modulo si compila sullo schermo, il paziente firma sul tablet e il PDF è di **una sola pagina** (per un’altra copia la stampi di nuovo).",
   "go": {
    "to": "/centre/reservations",
    "label": "Apri Contratti ODIENS"

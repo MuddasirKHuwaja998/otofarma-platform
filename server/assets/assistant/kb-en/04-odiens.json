@@ -1,0 +1,182 @@
+[
+ {
+  "id": "odiens.overview",
+  "title": "The ODIENS contract",
+  "a": "The **ODIENS contract** (the \"Commissione di prenotazione e acquisto apparecchi acustici\") is used to reserve **ODIENS hearing aids** for a patient. You'll find it in the blue **ODIENS contract** box on the Dashboard and in the **ODIENS contracts** menu. The form is filled in on the screen, the patient signs on the tablet and the PDF comes out on **one page** (print it again for more copies).",
+  "go": "Open ODIENS contracts"
+ },
+ {
+  "id": "odiens.new",
+  "title": "Making a new ODIENS contract",
+  "a": "1. **Dashboard → New ODIENS contract** (or the **ODIENS contracts → New ODIENS contract** menu).\n2. Choose the patient.\n3. Follow the steps: **Patient → Hearing aids → Payment → Contract → Documents → Summary**.\n4. The patient signs on the screen and at the end you press **Send to head office**.",
+  "more": "In detail:\n1. **Patient**: check the details and enter the full address.\n2. **Hearing aids**: ODIENS offer → N. 02 or N. 01, ENDO or RETRO (total worked out, 4% VAT included).\n3. **Payment**: cash, bank transfer, cheque, finance company, PagoDil or PagoLight.\n4. **Contract**: prescription, insurance, optional ASL → **Contract preview** → **Have the customer sign** → **Save the signatures**.\n5. **Documents**: photos of the identity card and health card, front and back.\n6. **Summary** → **Send to head office**.",
+  "go": "New ODIENS contract"
+ },
+ {
+  "id": "odiens.steps",
+  "title": "The steps of the contract",
+  "a": "There are 6 steps, at the top of the page:\n1. **Patient**: details and address\n2. **Hearing aids**: the **ODIENS offer**\n3. **Payment**: how they pay\n4. **Contract**: prescription, insurance, ASL and **signatures**\n5. **Documents**: photos of the documents\n6. **Summary** → **Send to head office**\nChanges save by themselves; the red numbers show what's missing."
+ },
+ {
+  "id": "odiens.offer",
+  "title": "Choosing the hearing aids (ODIENS offer)",
+  "a": "At the **Hearing aids** step, in the **ODIENS offer** box choose:\n- **N. 02 Hearing aids** (right and left), or **N. 01 Hearing aid** with the **Right** or **Left** ear;\n- the type **ENDO** or **RETRO**.\nThe total is worked out by itself."
+ },
+ {
+  "id": "odiens.price",
+  "title": "Price of ODIENS hearing aids",
+  "a": "As on the ODIENS form: **€ 1,500 per hearing aid**, **4% VAT included**. So **N. 01** = € 1,500 and **N. 02** = € 3,000. The warranty is **24 months** from delivery."
+ },
+ {
+  "id": "odiens.endo_retro",
+  "title": "ENDO or RETRO",
+  "a": "**ENDO** is the hearing aid **inside the ear**, **RETRO** the one **behind the ear**. The exact model is chosen by the **audioprotesista** (hearing-aid specialist) from the prescription; in the contract you only give the type."
+ },
+ {
+  "id": "odiens.payment",
+  "title": "Payment methods",
+  "a": "At the **Payment** step choose: **Cash, Bank transfer, Cheque, Finance company, PagoDil, PagoLight** or **Other**. With **Finance company, PagoDil or PagoLight** the patient also signs the **finance clause** in the contract."
+ },
+ {
+  "id": "odiens.pagodil",
+  "title": "PagoDil and PagoLight",
+  "a": "**PagoDil** and **PagoLight** are payments through a finance company. Choose them at the **Payment** step: the box appears in the contract and the patient also signs the line **\"Payment through a finance company\"**. The paperwork with the finance company is handled as usual."
+ },
+ {
+  "id": "odiens.prescription",
+  "title": "Prescription",
+  "a": "At the **Contract** step, under **Prescription** choose **Medical televisit** (if the prescription comes from the teleaudiology visit) or **Brought by the customer** (if the patient brings it). If it's **Brought by the customer**, the prescription **must be uploaded**: the upload appears right under the choice (and in **Documents**, as **Medical prescription**) — photograph every page or upload a PDF. Without it, the contract can't be sent to head office."
+ },
+ {
+  "id": "odiens.insurance",
+  "title": "Insurance",
+  "a": "At the **Contract** step choose **NO insurance** or **YES insurance**, as in the box on the ODIENS form. Insurance costs and cover aren't in the platform yet: ask head office for the details."
+ },
+ {
+  "id": "odiens.asl",
+  "title": "ASL and audioprotesista",
+  "a": "**Customer’s ASL** and **Audioprotesista** are **optional**: fill them in if you know them. Tick **ASL case** if the hearing aid goes through a case with the ASL (public health service)."
+ },
+ {
+  "id": "odiens.sign",
+  "title": "Having the contract signed",
+  "a": "At the **Contract** step, in the **Customer’s signature** box press **Have the customer sign**. The patient signs **one line at a time** (Signature 1 of 5…): clause 7, general conditions, clauses 7 and 10, data processing and, if paying through a finance company, the finance line. Then **Save the signatures**. On signing, the contract gets its **number**.",
+  "more": "In detail: when the contract is complete, the **Contract** step shows **Have the customer sign (N signatures)**. The signature booklet opens: each page shows the text of the line (for example \"General conditions of sale\") and a box. The customer signs with a finger, you press **Next** up to the last one and then **Save the signatures**. From that moment the contract has its number and the signed PDF (one page). If you change something afterwards, the signatures are cleared and must be done again."
+ },
+ {
+  "id": "odiens.sign_missing",
+  "title": "I can’t see the button to sign",
+  "a": "The button appears when **everything else is complete**: the box says \"Complete the reservation first\" and shows the list of **things still missing** (usually the patient's **address**). Tap each item: it takes you to the field to fill in. Then go back to **Contract**."
+ },
+ {
+  "id": "odiens.sign_cleared",
+  "title": "The signatures have disappeared",
+  "a": "That's on purpose: if you change something after signing (hearing aids, price, payment, form or patient details), the signatures are **cleared**, because the patient must sign the **final** contract. Press **Have the customer sign** again."
+ },
+ {
+  "id": "odiens.paper",
+  "title": "Signing the contract on paper",
+  "a": "In the **Customer’s signature** box use **\"The customer can’t sign on the screen?\"** → **Download to print**, have the contract signed and upload it in **Documents** as **\"Signed contract\"**."
+ },
+ {
+  "id": "odiens.pdf",
+  "title": "The contract PDF (one page)",
+  "a": "After the signatures press **Signed contract (PDF)**: out comes **a single page** with the signatures on the right lines. **Print for the patient** opens the same PDF to print: if you need another copy (patient, shop), print the same page again. Before signing you can see the **Contract preview**."
+ },
+ {
+  "id": "odiens.preview",
+  "title": "Contract preview",
+  "a": "At the **Contract** step press **Contract preview**: you see the ODIENS form already filled in, without signatures, to check it with the patient before signing."
+ },
+ {
+  "id": "odiens.documents",
+  "title": "Documents to upload",
+  "a": "At the **Documents** step photograph with the tablet: **Identity card** front and back and **Health card** front and back, laid flat and fully in the frame. If the customer brought the **medical prescription** (Prescription: **Brought by the customer**), upload that too, every page. If the contract was signed on paper, also upload the **Signed contract**."
+ },
+ {
+  "id": "odiens.missing",
+  "title": "Things still missing",
+  "a": "In the **Summary** (on the right) and under each step there's the list of **things still missing**: tap an item and go straight to the field to complete. When the list is empty you can sign and send."
+ },
+ {
+  "id": "odiens.send",
+  "title": "Sending the contract to head office",
+  "a": "At the **Summary** step press **Send to head office**. Once sent, the contract **can't be changed any more**, unless head office asks for documents. The **Contracts office** checks it and approves it."
+ },
+ {
+  "id": "odiens.after_send",
+  "title": "After sending the contract",
+  "a": "Head office checks documents and signatures and **approves**. Then the hearing aids go into production and shipping: you follow them in **Deliveries**. When they arrive in the shop you hand them to the patient with the **signed receipt**."
+ },
+ {
+  "id": "odiens.hq_requests_docs",
+  "title": "Head office asks for documents",
+  "a": "Open the contract (you'll also find it from the notification or on the Dashboard: \"Head office needs documents\"), upload what's missing in **Documents** and press **Send to head office again**.",
+  "go": "Open ODIENS contracts"
+ },
+ {
+  "id": "odiens.draft",
+  "title": "Drafts and deleting",
+  "a": "A contract not yet sent is a **draft**: you'll find it in **ODIENS contracts** and pick up where you were (it saves by itself). To delete it, open it and press **Delete draft** at the top. A contract already sent can't be deleted: tell head office.",
+  "go": "Open ODIENS contracts"
+ },
+ {
+  "id": "odiens.number",
+  "title": "Contract number",
+  "a": "The contract gets its **number** (for example CT-2026-00021) when the patient **signs**. Before that it's a draft without a number."
+ },
+ {
+  "id": "odiens.warranty",
+  "title": "Warranty",
+  "a": "The **warranty** is **24 months** from delivery, as written on the ODIENS form."
+ },
+ {
+  "id": "deliveries.overview",
+  "title": "The Deliveries section",
+  "a": "In **Deliveries** you see hearing aids **in production, on the way, to hand over and delivered**, with carrier and expected date once head office ships them. From here you also hand them over to the patient.",
+  "go": "Open Deliveries"
+ },
+ {
+  "id": "deliveries.handover",
+  "title": "Handing the hearing aids to the patient",
+  "a": "When **\"The hearing aids are at your facility\"** appears, follow the 3 steps:\n1. **Print the receipt** (with the serial numbers).\n2. The patient **signs** it: photograph it and upload it.\n3. **Confirm the delivery**: head office is told and the sale is updated.",
+  "more": "In detail: in **Deliveries** the contract moves to **The hearing aids are at your facility** when they arrive. Then:\n1. **Print the receipt**: it lists the hearing aids with their serial numbers.\n2. Hand over the hearing aids and have the patient **sign the receipt**; photograph it and upload it.\n3. Enter the **delivery date** and press **Confirm the delivery**: head office is told and the sale is updated.",
+  "go": "Open Deliveries"
+ },
+ {
+  "id": "sales.overview",
+  "title": "The Sales register",
+  "a": "In **Sales** there's the register of all the shop's hearing aid sales: contracts, payments and deliveries. You can download it as **Excel** or **PDF**.",
+  "go": "Open Sales"
+ },
+ {
+  "id": "commissions.shop",
+  "title": "The shop’s commissions",
+  "a": "In **Commissions** you see what the shop has **earned** and **will earn** on each contract, the **payments** received from head office and the rules of your agreement with Otofarma. The shop can only view them: head office's Finance office approves them.",
+  "go": "Open Commissions"
+ },
+ {
+  "id": "materials.request",
+  "title": "Asking head office for materials",
+  "a": "Go to **Requests → Ask for materials**: choose what you need and how much, then **Send**. Head office approves and the **warehouse ships**; follow the status on the same page.",
+  "go": "Open Requests"
+ },
+ {
+  "id": "materials.track",
+  "title": "Where a materials request is",
+  "a": "In **Requests** each request shows its status: **Waiting for decision** (head office must approve), **Approved**, **On the way** (the warehouse shipped it), **Delivered**. When the goods arrive press **Confirm delivery**: the **Shop stock** is updated. If a request stays stuck, open it: you see who approved it and when, and you can tell head office.",
+  "go": "Open Requests"
+ },
+ {
+  "id": "materials.stock",
+  "title": "Shop stock",
+  "a": "In **Shop stock** you see what the shop has **on its shelves**. When an approved shipment arrives, the quantities are updated.",
+  "go": "Open Stock"
+ },
+ {
+  "id": "materials.pricelist",
+  "title": "Selling list",
+  "a": "In **Selling list** you'll find the shop's **selling prices** for the catalogue's products. Head office sets them.",
+  "go": "Open Selling list"
+ }
+]

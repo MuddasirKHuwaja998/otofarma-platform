@@ -1,0 +1,94 @@
+[
+ {
+  "id": "patients.overview",
+  "title": "The Patients section",
+  "a": "In **Patients** you'll find all the shop's patients. Each patient has a **file** with details, consents, signature and their whole history: AUDIOTEST, VISTATEST, teleaudiology and ODIENS contracts. From here you also register new patients.",
+  "go": "Open Patients"
+ },
+ {
+  "id": "patients.register",
+  "title": "Registering a new patient",
+  "a": "Go to **Patients → New patient** (or from **Hearing test / Vision test → New patient**). There are 3 steps:\n1. **Details**: surname, name, sex, date and place of birth (the **tax code** is worked out by itself), phone, optional email → **Next**.\n2. **Consent**: tick privacy and health data → **Next**.\n3. **Signature**: the patient signs on the screen → **Register and save the signature**.",
+  "more": "Here it is in detail, {name}:\n1. **Patients → New patient** (or from the \"Who is taking the test?\" window).\n2. **Details**: type surname and name, choose sex, date of birth and place (type the first letters and tap the comune or the country). The tax code appears by itself: compare it with the health card.\n3. Phone required, email optional → **Next**.\n4. **Consent**: read them with the patient and tick both boxes → **Next**.\n5. **Signature**: hand the tablet to the patient, who signs with a finger. If it comes out badly, **Clear**.\n6. **Register and save the signature**: the patient is ready for tests and contracts.",
+  "go": "Open Patients"
+ },
+ {
+  "id": "patients.cf",
+  "title": "The automatic tax code",
+  "a": "No need to type it: enter **surname, name, sex, date of birth** and **place of birth** (choose the comune or the country from the list) and the **tax code (codice fiscale) appears by itself**. Until the details are complete and correct you can't go on: that keeps patients' data clean. Compare it with the health card."
+ },
+ {
+  "id": "patients.cf_wrong",
+  "title": "The tax code does not match",
+  "a": "First check **name, surname, sex, date and place of birth**: one different letter is enough. If the details are right but the health card shows a different code (it happens in rare cases, called **omocodia**), type the card's code by hand in the tax code field: the platform accepts it if it's compatible."
+ },
+ {
+  "id": "patients.birthplace",
+  "title": "Place of birth (abroad too)",
+  "a": "In the **Place of birth** field type the first letters and choose from the list: it has every **Italian comune** and **foreign country** (for someone born abroad choose the country, for example \"Pakistan\"). The list follows the date of birth, so you also find comuni as they were then."
+ },
+ {
+  "id": "patients.consents",
+  "title": "The patient’s consents",
+  "a": "At the **Consent** step the patient accepts the **processing of personal data** and of **health data** for the screening and the related services. They're required: without consent the patient can't be registered. The text goes into the signed **patient’s form** (PDF)."
+ },
+ {
+  "id": "patients.sign_screen",
+  "title": "The patient’s signature on the screen",
+  "a": "At the **Signature** step the patient signs in the box with a **finger** or a tablet pen. If it came out badly, tap **Clear** and do it again. Then **Register and save the signature**. The signature goes on the **Patient’s form** (PDF), always inside its box."
+ },
+ {
+  "id": "patients.sign_paper",
+  "title": "Signing on paper (backup)",
+  "a": "At the **Signature** step tap **\"The patient can’t sign on the screen? Sign on paper instead\"** → **Download form to print**, have it signed and then upload the **photo or scan**. Until the signed form is uploaded, the patient **can't take tests or sign contracts**."
+ },
+ {
+  "id": "patients.form_pdf",
+  "title": "The patient’s form (PDF)",
+  "a": "Open the patient from **Patients**: in the **Patient’s form** box press **Download signed form (PDF)**. It holds the details, the consents and the signature (on screen or on paper), with date and operator.",
+  "go": "Open Patients"
+ },
+ {
+  "id": "patients.edit",
+  "title": "Correcting a patient’s details",
+  "a": "Open the patient and use **Edit**. If you change the identity details (name, surname, sex, date or place of birth) the **tax code** is worked out again and the patient must **sign the form again**. Phone, email and address change without a new signature.",
+  "go": "Open Patients"
+ },
+ {
+  "id": "patients.not_ready",
+  "title": "Why I can’t test the patient",
+  "a": "Before any test, televisit or contract the patient must have **complete details** (with tax code) and the **signed form**. The platform opens the **\"Before going on\"** window: complete the details → **Save and go to the signature** → the patient signs. Then you can carry on."
+ },
+ {
+  "id": "patients.find",
+  "title": "Finding a patient",
+  "a": "In **Patients** (and in the \"Who is taking the test?\" window) type **name, surname, phone or code** (for example PZ-000123): the list filters as you type. You only see your shop's patients.",
+  "go": "Open Patients"
+ },
+ {
+  "id": "patients.duplicate",
+  "title": "Patient already registered",
+  "a": "While you register, the platform warns you if there's already a patient with a **similar name or phone**: if it's them, press **Use this patient**. If the **tax code is identical** to one of the shop's patients, registration is blocked: use the existing file. If you've already created a duplicate, tell head office."
+ },
+ {
+  "id": "patients.delete",
+  "title": "Deleting a patient",
+  "a": "Patients aren't deleted by the shop, because the file holds consents and tests. If a patient asks for their data to be erased, or you've created a duplicate, **tell head office**, who handles it under the privacy rules."
+ },
+ {
+  "id": "patients.history",
+  "title": "The patient’s history",
+  "a": "In the **patient’s file** you'll find everything in one place: **Screenings** (AUDIOTEST), **VISTATEST**, **Teleaudiology** and **ODIENS contracts**, each with date and outcome. From there you can also start new ones.",
+  "go": "Open Patients"
+ },
+ {
+  "id": "patients.contact",
+  "title": "Patient’s phone and email",
+  "a": "The **phone** is required (at least 6 digits); the **email is optional**. You can add it later from **Edit**."
+ },
+ {
+  "id": "patients.address",
+  "title": "Patient’s address",
+  "a": "To register the patient the address isn't needed. It is needed for the **ODIENS contract**: you enter it at the contract's first step, **Patient** (Address, Street number, Comune, Province, Postcode). The **\"still missing\"** list tells you what's missing."
+ }
+]

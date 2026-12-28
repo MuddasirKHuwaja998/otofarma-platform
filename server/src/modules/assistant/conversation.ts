@@ -1,5 +1,5 @@
 import type { Engine, Hit } from './engine.js';
-import { decide, LINES, say, sayOne, THRESHOLDS } from './fallback.js';
+import { decide, linesFor, say, sayOne, THRESHOLDS } from './fallback.js';
 import type { Audience, KbEntry } from './knowledge.js';
 import type { CommandReply, Lang } from './commands.js';
 import { fold } from './nlp.js';
@@ -22,7 +22,13 @@ export interface Person {
   /** Can open the shop pages (shop staff, or the Owner while in shop view). */
   canCentre: boolean;
   canHq: boolean;
+  /** The language to answer in (what the person wrote or said; Italian when not given). */
+  lang?: Lang;
 }
+
+/** Italian or English, for this person. */
+const en = (p: Person) => p.lang === 'en';
+const T = (p: Person, it: string, eng: string) => (en(p) ? eng : it);
 
 export interface TurnContext {
   /** The entry answered last time. */
@@ -56,6 +62,8 @@ export interface Reply {
   suggest?: string[];
   /** An Owner's command, done or answered (commands.ts). */
   command?: CommandReply;
+  /** The language the reply is written in (the voice speaks it in that language). */
+  lang?: Lang;
 }
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -73,28 +81,43 @@ export const ROLE_LABELS: Record<string, string> = {
   hq_finance: 'Amministrazione',
 };
 
-const AREA_RULES: [RegExp, string, string][] = [
-  [/^\/centre\/patients/, 'patients', 'Pazienti'],
-  [/^\/centre\/audiotest/, 'audiotest', 'AUDIOTEST'],
-  [/^\/centre\/vista/, 'vista', 'VISTATEST'],
-  [/^\/centre\/tele/, 'tele', 'Teleaudiologia'],
-  [/^\/centre\/reservations/, 'odiens', 'Contratti ODIENS'],
-  [/^\/centre\/deliveries/, 'deliveries', 'Consegne'],
-  [/^\/centre\/sales/, 'sales', 'Vendite'],
-  [/^\/centre\/commissions/, 'commissions', 'Provvigioni'],
-  [/^\/centre\/(requests|stock|listino)/, 'materials', 'Materiali'],
-  [/^\/centre\/agenda/, 'agenda', 'Agenda'],
-  [/^\/centre\/screening112/, 'screening112', 'Screening 112'],
-  [/^\/centre\/incassi/, 'charges', 'Prezzi e incassi'],
-  [/^\/centre\/?$/, 'home', 'Dashboard'],
-  [/^\/hq/, 'hq', 'Sede'],
-  [/^\/account/, 'account', 'Account'],
+export const ROLE_LABELS_EN: Record<string, string> = {
+  owner: 'Owner',
+  hq_admin: 'Administrator',
+  deal_manager: 'Deal manager',
+  hq_approver: 'Head-office approver',
+  hq_reviewer: 'Head-office reviewer',
+  network_ops: 'Network operations',
+  warehouse: 'Warehouse',
+  centre_manager: 'Shop manager',
+  centre_staff: 'Shop staff',
+  hq_clinical: 'Clinical lead',
+  hq_contracts: 'Contracts office',
+  hq_finance: 'Finance office',
+};
+
+const AREA_RULES: [RegExp, string, string, string][] = [
+  [/^\/centre\/patients/, 'patients', 'Pazienti', 'Patients'],
+  [/^\/centre\/audiotest/, 'audiotest', 'AUDIOTEST', 'AUDIOTEST'],
+  [/^\/centre\/vista/, 'vista', 'VISTATEST', 'VISTATEST'],
+  [/^\/centre\/tele/, 'tele', 'Teleaudiologia', 'Teleaudiology'],
+  [/^\/centre\/reservations/, 'odiens', 'Contratti ODIENS', 'ODIENS contracts'],
+  [/^\/centre\/deliveries/, 'deliveries', 'Consegne', 'Deliveries'],
+  [/^\/centre\/sales/, 'sales', 'Vendite', 'Sales'],
+  [/^\/centre\/commissions/, 'commissions', 'Provvigioni', 'Commissions'],
+  [/^\/centre\/(requests|stock|listino)/, 'materials', 'Materiali', 'Materials'],
+  [/^\/centre\/agenda/, 'agenda', 'Agenda', 'Agenda'],
+  [/^\/centre\/screening112/, 'screening112', 'Screening 112', 'Screening 112'],
+  [/^\/centre\/incassi/, 'charges', 'Prezzi e incassi', 'Prices and takings'],
+  [/^\/centre\/?$/, 'home', 'Dashboard', 'Dashboard'],
+  [/^\/hq/, 'hq', 'Sede', 'Head office'],
+  [/^\/account/, 'account', 'Account', 'Account'],
 ];
 
-export function areaOf(page?: string | null): { id: string; label: string } | null {
+export function areaOf(page?: string | null, lang: Lang = 'it'): { id: string; label: string } | null {
   if (!page) return null;
   const r = AREA_RULES.find(([re]) => re.test(page));
-  return r ? { id: r[1], label: r[2] } : null;
+  return r ? { id: r[1], label: lang === 'en' ? r[3] : r[2] } : null;
 }
 
 const STARTERS: Record<string, string[]> = {
@@ -138,10 +161,14 @@ export function starters(engine: Engine, person: Person, page?: string | null): 
   if (hqPage) ids = hqPage;
   else if (area === 'hq' || (!area && !person.canCentre)) ids = person.isOwner ? STARTERS.ownerHq! : STARTERS.hq!;
   else ids = STARTERS[area ?? 'home'] ?? STARTERS.home!;
-  return ids.map((id) => engine.byId.get(id)).filter((e): e is KbEntry => !!e && suits(e, person)).map(choice);
+  return ids.map((id) => engine.byId.get(id)).filter((e): e is KbEntry => !!e && suits(e, person)).map(choiceOf(person));
 }
 
-const choice = (e: KbEntry): Choice => ({ id: e.id, title: e.title });
+/** An entry offered as a choice, with its title in the person's language. */
+const titleOf = (e: KbEntry, p: Person) => (en(p) && e.en?.title) || e.title;
+const choiceOf =
+  (p: Person) =>
+  (e: KbEntry): Choice => ({ id: e.id, title: titleOf(e, p) });
 
 /** Whether an entry is for this person (the Owner is shown everything). */
 const suits = (e: KbEntry, p: Person) => p.isOwner || !e.aud.length || e.aud.includes(p.audience);
@@ -172,30 +199,48 @@ function ownerHello(person: Person, now: Date, lang: Lang): Reply {
 /** The first message when the chat opens: by name, by role, and with what people ask most on this page. */
 export function hello(engine: Engine, person: Person, page?: string | null, now = new Date(), lang?: Lang): Reply {
   if (person.isOwner && lang) return ownerHello(person, now, lang);
-  const area = areaOf(page);
+  const p = lang ? { ...person, lang } : person;
+  const area = areaOf(page, p.lang);
   const name = person.firstName;
-  const lines = [`${greetingNow(now)}${name ? `, ${name}` : ''}! 👋 Sono **Oto**, l’assistente della piattaforma.`];
-  if (person.isOwner) lines.push('Come **Titolare** puoi chiedermi di tutta la sede e anche di come lavora un negozio.');
-  else if (person.shopName && person.canCentre) lines.push(`Ti aiuto con il lavoro del negozio **${person.shopName}**: pazienti, test, contratti ODIENS e consegne.`);
-  else lines.push('Ti spiego ogni sezione e ti porto alla pagina giusta.');
-  lines.push('Scrivi una domanda o premi il microfono 🎤 e parlami.');
-  if (area && area.id !== 'hq') lines.push(`Sei in **${area.label}**: ecco cosa chiedono più spesso qui.`);
-  return { kind: 'smalltalk', text: lines.join('\n'), options: starters(engine, person, page), feedback: false };
+  const lines = [T(p, `${greetingNow(now)}${name ? `, ${name}` : ''}! 👋 Sono **Oto**, l’assistente della piattaforma.`, `${greetingNow(now, 'en')}${name ? `, ${name}` : ''}! 👋 I'm **Oto**, the platform's assistant.`)];
+  if (person.isOwner) lines.push(T(p, 'Come **Titolare** puoi chiedermi di tutta la sede e anche di come lavora un negozio.', 'As the **Owner** you can ask me about all of head office, and about how a shop works too.'));
+  else if (person.shopName && person.canCentre) lines.push(T(p, `Ti aiuto con il lavoro del negozio **${person.shopName}**: pazienti, test, contratti ODIENS e consegne.`, `I help you with the work of **${person.shopName}**: patients, tests, ODIENS contracts and deliveries.`));
+  else lines.push(T(p, 'Ti spiego ogni sezione e ti porto alla pagina giusta.', 'I explain every section and take you to the right page.'));
+  lines.push(T(p, 'Scrivi una domanda o premi il microfono 🎤 e parlami.', 'Type a question, or press the microphone 🎤 and talk to me.'));
+  if (area && area.id !== 'hq') lines.push(T(p, `Sei in **${area.label}**: ecco cosa chiedono più spesso qui.`, `You're in **${area.label}**: here's what people ask most here.`));
+  return { kind: 'smalltalk', text: lines.join('\n'), options: starters(engine, p, page), feedback: false };
 }
 
 /** The button under an answer, if this person can open that page (the Owner gets there through shop view). */
 function actionFor(e: KbEntry, p: Person): { label: string; to: string } | null {
   if (!e.go) return null;
-  if (e.go.to.startsWith('/centre')) {
-    if (p.canCentre) return e.go;
-    if (p.isOwner) return { label: e.go.label, to: `/hq/shop-view?next=${encodeURIComponent(e.go.to)}` };
+  const go = { label: (en(p) && e.en?.go) || e.go.label, to: e.go.to };
+  if (go.to.startsWith('/centre')) {
+    if (p.canCentre) return go;
+    if (p.isOwner) return { label: go.label, to: `/hq/shop-view?next=${encodeURIComponent(go.to)}` };
     return null;
   }
-  if (e.go.to.startsWith('/hq')) return p.canHq ? e.go : null;
-  return e.go;
+  if (go.to.startsWith('/hq')) return p.canHq ? go : null;
+  return go;
 }
 
 function dynamic(e: KbEntry, p: Person): string {
+  if (en(p)) {
+    if (e.dyn === 'whoami') {
+      const roles = p.roleLabels.length ? p.roleLabels.join(', ') : 'no role';
+      const parts = [`You're **${p.fullName}**, with the role of **${roles}**.`];
+      if (p.isOwner) parts.push('As the Owner you see all of head office and can go into any shop with **Shop view**.');
+      if (p.shopName && p.canCentre) parts.push(p.inShopView ? `Right now you're in **Shop view** on **${p.shopName}**.` : `You work in the shop **${p.shopName}**.`);
+      return parts.join(' ');
+    }
+    if (e.dyn === 'whichshop') {
+      if (p.inShopView && p.shopName) return `You're in **Shop view** on **${p.shopName}**. To leave, press **Back to head office** in the green banner; to switch, **Change shop**.`;
+      if (p.shopName && p.canCentre) return `You're in the shop **${p.shopName}**.`;
+      if (p.isOwner) return "Right now you're at **head office**, not in a shop. To go into one: **Shop view → Enter a shop**.";
+      return "You work at **head office**: you're not linked to a shop.";
+    }
+    return e.en?.a ?? e.a;
+  }
   if (e.dyn === 'whoami') {
     const roles = p.roleLabels.length ? p.roleLabels.join(', ') : 'nessun ruolo';
     const parts = [`Sei **${p.fullName}**, con il ruolo di **${roles}**.`];
@@ -214,17 +259,18 @@ function dynamic(e: KbEntry, p: Person): string {
 
 /** The answer to an entry, written for this person. */
 export function answer(engine: Engine, e: KbEntry, p: Person, opts: { confidence?: number; lead?: boolean; corrected?: [string, string][]; prefix?: string } = {}): Reply {
-  let text = e.dyn ? dynamic(e, p) : e.a;
-  text = text.replace(/\{name\}/g, p.firstName || '').replace(/\{shop\}/g, p.shopName ?? 'il tuo negozio');
+  let text = e.dyn ? dynamic(e, p) : (en(p) && e.en?.a) || e.a;
+  text = text.replace(/\{name\}/g, p.firstName || '').replace(/\{shop\}/g, p.shopName ?? T(p, 'il tuo negozio', 'your shop'));
   const notes: string[] = [];
   const shopOnly = e.aud.length > 0 && !e.aud.includes('hq') && e.aud.includes('shop');
-  if (p.isOwner && !p.inShopView && shopOnly && e.go?.to.startsWith('/centre')) notes.push('Come Titolare, prima entri in un negozio da **Vista negozio → Entra in un negozio**: il pulsante qui sotto ti ci porta.');
-  if (!p.isOwner && e.aud.length && !e.aud.includes(p.audience)) notes.push(p.audience === 'shop' ? 'Questa parte la gestisce la **sede**.' : 'Questa parte la usano i **negozi**.');
+  if (p.isOwner && !p.inShopView && shopOnly && e.go?.to.startsWith('/centre'))
+    notes.push(T(p, 'Come Titolare, prima entri in un negozio da **Vista negozio → Entra in un negozio**: il pulsante qui sotto ti ci porta.', 'As the Owner, first go into a shop from **Shop view → Enter a shop**: the button below takes you there.'));
+  if (!p.isOwner && e.aud.length && !e.aud.includes(p.audience)) notes.push(p.audience === 'shop' ? T(p, 'Questa parte la gestisce la **sede**.', 'This part is handled by **head office**.') : T(p, 'Questa parte la usano i **negozi**.', 'This part is used by the **shops**.'));
   let lead = '';
   if (opts.prefix) lead = opts.prefix;
-  else if (opts.lead && p.firstName && Math.random() < 0.3) lead = sayOne(LINES.answerLead, p.firstName);
+  else if (opts.lead && p.firstName && Math.random() < 0.3) lead = sayOne(linesFor(p.lang).answerLead, p.firstName);
   const action = actionFor(e, p);
-  const related = e.rel.map((id) => engine.byId.get(id)).filter((r): r is KbEntry => !!r && suits(r, p)).slice(0, 3).map(choice);
+  const related = e.rel.map((id) => engine.byId.get(id)).filter((r): r is KbEntry => !!r && suits(r, p)).slice(0, 3).map(choiceOf(p));
   return {
     kind: 'answer',
     text: [lead, text, ...notes].filter(Boolean).join('\n'),
@@ -238,14 +284,14 @@ export function answer(engine: Engine, e: KbEntry, p: Person, opts: { confidence
   };
 }
 
-const MORE = /^(spiegami meglio|spiega meglio|spiegamelo meglio|non ho capito|non capisco|non e chiaro|piu dettagli|dammi piu dettagli|in dettaglio|approfondisci|dimmi di piu|cioe|in che senso|puoi spiegare|puoi ripetere|ripeti|explain|more details)( per favore)?$/;
-const NEXT = /^(e poi|e dopo|poi|dopo|altro|e altro|cos altro|che altro|e ora|e adesso|e quindi|next|cosa faccio dopo|e dopo cosa faccio|cosa devo fare dopo|poi cosa faccio)$/;
-const YES = /^(si|esatto|giusto|proprio quello|proprio questo|quello|quella|questo|questa|yes|certo|esattamente|esatto quello|si quello|si quella|ok quello)$/;
-const NO = /^(no|nessuno|nessuna|niente|nessuna delle due|nessuno di questi|no grazie|non e questo|non e quello|sbagliato|nope|altro ancora)$/;
+const MORE = /^(spiegami meglio|spiega meglio|spiegamelo meglio|non ho capito|non capisco|non e chiaro|piu dettagli|dammi piu dettagli|in dettaglio|approfondisci|dimmi di piu|cioe|in che senso|puoi spiegare|puoi ripetere|ripeti|explain|explain more|explain better|explain it|tell me more|more details|more detail|in detail|what do you mean|can you explain|i don t understand|i didn t understand|more info|go on)( per favore| please)?$/;
+const NEXT = /^(e poi|e dopo|poi|dopo|altro|e altro|cos altro|che altro|e ora|e adesso|e quindi|next|cosa faccio dopo|e dopo cosa faccio|cosa devo fare dopo|poi cosa faccio|and then|then what|what next|what s next|what now|next step|and after that|what do i do next|what else)$/;
+const YES = /^(si|esatto|giusto|proprio quello|proprio questo|quello|quella|questo|questa|yes|certo|esattamente|esatto quello|si quello|si quella|ok quello|yeah|yep|that one|exactly|correct|right|sure|yes that one|that s it|that s right)$/;
+const NO = /^(no|nessuno|nessuna|niente|nessuna delle due|nessuno di questi|no grazie|non e questo|non e quello|sbagliato|nope|altro ancora|neither|none|none of them|neither of them|no thanks|not that|not that one|wrong)$/;
 const ORDINAL: [RegExp, number][] = [
-  [/^(1|uno|il primo|la prima|primo|prima|the first|first)$/, 0],
-  [/^(2|due|il secondo|la seconda|secondo|seconda|the second|second)$/, 1],
-  [/^(3|tre|il terzo|la terza|terzo|terza|the third|third)$/, 2],
+  [/^(1|uno|il primo|la prima|primo|prima|the first|first|one|the first one|first one)$/, 0],
+  [/^(2|due|il secondo|la seconda|secondo|seconda|the second|second|two|the second one|second one)$/, 1],
+  [/^(3|tre|il terzo|la terza|terzo|terza|the third|third|three|the third one|third one)$/, 2],
 ];
 /** Short follow-up questions that lean on the previous answer ("e quanto dura?", "e per il sinistro?"). */
 const FOLLOW_UP_HINT = /^(e |ma |invece |anche |poi |e se |e per |e come |e dove |e quanto |e quando |e chi |e il |e la |e i |e le |come mai |perche )/;
@@ -254,38 +300,48 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
   const name = person.firstName;
   const area = areaOf(page)?.id ?? null;
   const f = fold(message);
+  const L = linesFor(person.lang);
+  const choice = choiceOf(person);
   const options = (ctx.options ?? []).map((id) => engine.byId.get(id)).filter((e): e is KbEntry => !!e);
   const last = ctx.last ? engine.byId.get(ctx.last) ?? null : null;
 
-  if (!f) return { kind: 'smalltalk', text: LINES.empty, feedback: false, options: starters(engine, person, page) };
+  if (!f) return { kind: 'smalltalk', text: L.empty, feedback: false, options: starters(engine, person, page) };
 
   // A choice from the previous turn: "2", "il secondo", "sì".
   if (options.length) {
     const ord = ORDINAL.find(([re]) => re.test(f));
     if (ord && options[ord[1]]) return answer(engine, options[ord[1]]!, person, { confidence: 1 });
     if (YES.test(f)) return answer(engine, options[0]!, person, { confidence: 1 });
-    if (NO.test(f)) return { kind: 'smalltalk', text: LINES.rejected, feedback: false };
+    if (NO.test(f)) return { kind: 'smalltalk', text: L.rejected, feedback: false };
     // The person typed the title of one of the choices.
-    const byTitle = options.find((o) => fold(o.title) === f);
+    const byTitle = options.find((o) => fold(o.title) === f || (!!o.en && fold(o.en.title) === f));
     if (byTitle) return answer(engine, byTitle, person, { confidence: 1 });
   }
 
   // Follow-ups on the previous answer.
   if (last && MORE.test(f)) {
-    if (last.more) return { kind: 'more', text: say(last.more, name), entryId: last.id, feedback: true, actions: answer(engine, last, person).actions };
+    const moreText = (en(person) && last.en?.more) || last.more;
+    if (moreText) return { kind: 'more', text: say(moreText, name), entryId: last.id, feedback: true, actions: answer(engine, last, person).actions };
     const rel = last.rel.map((id) => engine.byId.get(id)).filter((r): r is KbEntry => !!r && suits(r, person)).map(choice);
-    return { kind: 'more', text: `Certo. In pratica: ${stripFormatting(last.a).split('\n')[0]}${rel.length ? '\nSe vuoi, ti spiego nel dettaglio una di queste parti:' : ''}`, entryId: last.id, options: rel, feedback: true };
+    const first = stripFormatting((en(person) && last.en?.a) || last.a).split('\n')[0];
+    return {
+      kind: 'more',
+      text: T(person, `Certo. In pratica: ${first}${rel.length ? '\nSe vuoi, ti spiego nel dettaglio una di queste parti:' : ''}`, `Sure. In short: ${first}${rel.length ? '\nIf you like, I can explain one of these parts in detail:' : ''}`),
+      entryId: last.id,
+      options: rel,
+      feedback: true,
+    };
   }
   if (last && NEXT.test(f)) {
     const rel = last.rel.map((id) => engine.byId.get(id)).filter((r): r is KbEntry => !!r && suits(r, person)).map(choice);
-    return rel.length ? { kind: 'related', text: LINES.next, options: rel, feedback: false } : { kind: 'smalltalk', text: LINES.nothingMore, feedback: false };
+    return rel.length ? { kind: 'related', text: L.next, options: rel, feedback: false } : { kind: 'smalltalk', text: L.nothingMore, feedback: false };
   }
-  if (!options.length && YES.test(f)) return { kind: 'smalltalk', text: say('Perfetto, {name}! Dimmi pure cosa ti serve.', name), feedback: false };
-  if (!options.length && NO.test(f)) return { kind: 'smalltalk', text: 'Va bene! Se ti serve altro, sono qui.', feedback: false };
+  if (!options.length && YES.test(f)) return { kind: 'smalltalk', text: say(T(person, 'Perfetto, {name}! Dimmi pure cosa ti serve.', 'Great, {name}! Tell me what you need.'), name), feedback: false };
+  if (!options.length && NO.test(f)) return { kind: 'smalltalk', text: T(person, 'Va bene! Se ti serve altro, sono qui.', "All right! If you need anything else, I'm here."), feedback: false };
 
   // A greeting in front of a question: greet back, then answer the question.
   const g = stripGreeting(message);
-  const greet = g.greeted ? `${g.word ?? greetingNow()}${name ? `, ${name}` : ''}! 😊` : '';
+  const greet = g.greeted ? `${g.word ?? greetingNow(new Date(), person.lang)}${name ? `, ${name}` : ''}! 😊` : '';
   const text = g.greeted ? g.rest : message;
 
   // Small talk (only when there is no real question in it).
@@ -302,20 +358,20 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
   const st = clearQuestion ? null : matchSmallTalk(text, isQuestion);
   if (st) {
     if (!isQuestion(st.rest)) {
-      const line = fillSmallTalk(pick(st.rule.replies), name);
+      const line = fillSmallTalk(pick((en(person) && st.rule.replies_en) || st.rule.replies), name, new Date(), person.lang);
       const reply: Reply = { kind: st.rule.id === 'offtopic' ? 'out_of_scope' : 'smalltalk', text: line, feedback: false };
       if (st.rule.id === 'offtopic' || st.rule.id === 'insult' || st.rule.id === 'capabilities') reply.options = starters(engine, person, page);
       return reply;
     }
   }
   if (g.greeted && !fold(text).split(' ').filter(Boolean).length) {
-    return { kind: 'smalltalk', text: fillSmallTalk(`${g.word ?? '{greeting}'}, {name}! 👋 Come posso aiutarti con la piattaforma?`, name), feedback: false, options: starters(engine, person, page) };
+    return { kind: 'smalltalk', text: fillSmallTalk(`${g.word ?? '{greeting}'}, {name}! 👋 ${T(person, 'Come posso aiutarti con la piattaforma?', 'How can I help you with the platform?')}`, name, new Date(), person.lang), feedback: false, options: starters(engine, person, page) };
   }
 
   const a = engine.analyse(text);
   // Only numbers left ("quanto fa 2 più 2"): nothing about the platform to answer.
   if (a.tokens.length && a.tokens.every((tk) => /^\d+$/.test(tk))) {
-    return { kind: 'out_of_scope', text: [greet, sayOne(LINES.outOfScope, name)].filter(Boolean).join(' '), options: starters(engine, person, page), feedback: false, confidence: 0 };
+    return { kind: 'out_of_scope', text: [greet, sayOne(L.outOfScope, name)].filter(Boolean).join(' '), options: starters(engine, person, page), feedback: false, confidence: 0 };
   }
   let hits = engine.search(a, { audience: person.audience, area });
   let decision = decide(hits);
@@ -357,15 +413,15 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
     case 'answer':
       return answer(engine, decision.hit.entry, person, { confidence: round(decision.hit.score), lead: !greet, corrected, prefix: greet || undefined });
     case 'clarify':
-      return { kind: 'clarify', text: [greet, sayOne(LINES.clarify, name)].filter(Boolean).join(' '), options: decision.options.map((h: Hit) => choice(h.entry)), confidence: round(decision.options[0]!.score), feedback: false, corrected: corrected.length ? corrected : undefined };
+      return { kind: 'clarify', text: [greet, sayOne(L.clarify, name)].filter(Boolean).join(' '), options: decision.options.map((h: Hit) => choice(h.entry)), confidence: round(decision.options[0]!.score), feedback: false, corrected: corrected.length ? corrected : undefined };
     case 'suggest':
-      return { kind: 'suggest', text: [greet, sayOne(LINES.suggest, name)].filter(Boolean).join(' '), options: decision.options.map((h: Hit) => choice(h.entry)), confidence: round(decision.options[0]?.score ?? 0), feedback: false, corrected: corrected.length ? corrected : undefined };
+      return { kind: 'suggest', text: [greet, sayOne(L.suggest, name)].filter(Boolean).join(' '), options: decision.options.map((h: Hit) => choice(h.entry)), confidence: round(decision.options[0]?.score ?? 0), feedback: false, corrected: corrected.length ? corrected : undefined };
     case 'none': {
-      if (!engine.knowsAny(a)) return { kind: 'out_of_scope', text: [greet, sayOne(LINES.outOfScope, name)].filter(Boolean).join(' '), options: starters(engine, person, page), feedback: false, confidence: 0 };
+      if (!engine.knowsAny(a)) return { kind: 'out_of_scope', text: [greet, sayOne(L.outOfScope, name)].filter(Boolean).join(' '), options: starters(engine, person, page), feedback: false, confidence: 0 };
       const near = decision.options.map((h: Hit) => choice(h.entry));
       return {
         kind: 'none',
-        text: [greet, sayOne(LINES.none, name), LINES.noneLogged, LINES.noneHelp].filter(Boolean).join('\n'),
+        text: [greet, sayOne(L.none, name), L.noneLogged, L.noneHelp].filter(Boolean).join('\n'),
         options: near.length ? near : starters(engine, person, page),
         confidence: round(hits[0]?.score ?? 0),
         feedback: false,
@@ -377,24 +433,24 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** The sections of the "Argomenti" list, in the order of the menu. */
-const TOPIC_SECTIONS: [string, string][] = [
-  ['home', 'Dashboard e Telemedicina'],
-  ['agenda', 'Agenda'],
-  ['patients', 'Pazienti'],
-  ['audiotest', 'AUDIOTEST'],
-  ['vista', 'VISTATEST'],
-  ['screening112', 'Screening 112'],
-  ['tele', 'Teleaudiologia'],
-  ['charges', 'Prezzi e incassi'],
-  ['odiens', 'Contratti ODIENS'],
-  ['deliveries', 'Consegne'],
-  ['sales', 'Vendite'],
-  ['commissions', 'Provvigioni'],
-  ['materials', 'Materiali'],
-  ['hq', 'Sede'],
-  ['general', 'Uso della piattaforma'],
-  ['account', 'Il tuo account'],
-  ['assistant', 'Oto, l’assistente'],
+const TOPIC_SECTIONS: [string, string, string][] = [
+  ['home', 'Dashboard e Telemedicina', 'Dashboard and Telemedicine'],
+  ['agenda', 'Agenda', 'Agenda'],
+  ['patients', 'Pazienti', 'Patients'],
+  ['audiotest', 'AUDIOTEST', 'AUDIOTEST'],
+  ['vista', 'VISTATEST', 'VISTATEST'],
+  ['screening112', 'Screening 112', 'Screening 112'],
+  ['tele', 'Teleaudiologia', 'Teleaudiology'],
+  ['charges', 'Prezzi e incassi', 'Prices and takings'],
+  ['odiens', 'Contratti ODIENS', 'ODIENS contracts'],
+  ['deliveries', 'Consegne', 'Deliveries'],
+  ['sales', 'Vendite', 'Sales'],
+  ['commissions', 'Provvigioni', 'Commissions'],
+  ['materials', 'Materiali', 'Materials'],
+  ['hq', 'Sede', 'Head office'],
+  ['general', 'Uso della piattaforma', 'Using the platform'],
+  ['account', 'Il tuo account', 'Your account'],
+  ['assistant', 'Oto, l’assistente', 'Oto, the assistant'],
 ];
 
 export interface TopicSection {
@@ -410,9 +466,10 @@ export interface TopicSection {
 export function topics(engine: Engine, person: Person, page?: string | null): TopicSection[] {
   const here = areaOf(page)?.id ?? (person.canCentre ? 'home' : 'hq');
   const known = new Set(TOPIC_SECTIONS.map(([id]) => id));
-  const sections: TopicSection[] = TOPIC_SECTIONS.map(([id, label]) => ({
+  const choice = choiceOf(person);
+  const sections: TopicSection[] = TOPIC_SECTIONS.map(([id, label, labelEn]) => ({
     id,
-    label,
+    label: en(person) ? labelEn : label,
     topics: engine.entries.filter((e) => e.area === id && suits(e, person) && e.id !== 'medical.advice').map(choice),
   }));
   const other = engine.entries.filter((e) => !known.has(e.area) && suits(e, person)).map(choice);

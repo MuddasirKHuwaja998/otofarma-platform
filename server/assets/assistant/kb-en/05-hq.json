@@ -1,0 +1,160 @@
+[
+ {
+  "id": "hq.home",
+  "title": "Head office Home",
+  "a": "Head office's **Home** is your summary:\n- the **decisions waiting for you** (approvals, offers expiring) and **your next actions** on the deals\n- **Shops and materials**: requests to decide, to ship and delivery problems\n- the boxes for the **Clinical area**, the **Contracts office** and the **Finance office**\nEach box takes you to the right page, and you only see the parts of your role.",
+  "go": "Open Home"
+ },
+ {
+  "id": "hq.shop_view",
+  "title": "Shop view: seeing how a shop works",
+  "a": "As the **Owner** go to **Shop view → Enter a shop** and choose the shop: you use its screens exactly as its staff do (patients, tests, contracts). At the top you see the green **Shop view** banner, with **Change shop** and **Back to head office**. Everything you save is real and carries your name.",
+  "go": "Enter a shop"
+ },
+ {
+  "id": "hq.change_shop",
+  "title": "Changing shop or going back to head office",
+  "a": "In the green banner at the top press **Change shop** to move to another one, or **Back to head office** to leave Shop view. The **Head office** item in the menu also takes you back."
+ },
+ {
+  "id": "hq.owner",
+  "title": "The Owner role",
+  "a": "The **Owner** sees and can do **everything** at head office (acquisitions, approvals, clinical area, contracts, finance, users) and can go into any shop with **Shop view**. That's why no other roles are needed: when someone becomes Owner, their other roles are removed."
+ },
+ {
+  "id": "hq.roles",
+  "title": "The platform’s roles",
+  "a": "The main roles:\n- **Owner**: everything at head office, and Shop view\n- **Shop manager** / **Shop staff**: work in their own shop\n- **Contracts office**: checks and approves contracts\n- **Finance office**: commissions and payments\n- **Clinical lead**: clinical area and protocols\n- and others for deals, approvals, network and warehouse."
+ },
+ {
+  "id": "hq.users_invite",
+  "title": "Adding a person",
+  "a": "Go to **Users & access → Invite person**: type name and email, choose the **role** and the **shop** (for shop staff). The person receives the invitation and sets their own password. You can add more roles with **⋯ → Add access**.",
+  "go": "Open Users & access"
+ },
+ {
+  "id": "hq.users_password",
+  "title": "A new password for someone",
+  "a": "In **Users & access**, next to the person press **⋯ → Set a new password**. Tell them **in person** (not by chat); then they change it from **Account → Change password**. They're signed out on their other devices.",
+  "go": "Open Users & access"
+ },
+ {
+  "id": "hq.make_owner",
+  "title": "Making someone Owner",
+  "a": "In **Users & access** press **⋯ → Make Owner** next to the person and confirm. The Owner role includes everything, so their other roles are removed.",
+  "go": "Open Users & access"
+ },
+ {
+  "id": "hq.users_remove",
+  "title": "Taking away someone’s access",
+  "a": "In **Users & access**, next to the person: **⋯ → Remove access** to take away one role, or **Disable account** to block them completely. An invitation not yet accepted is cancelled with **Cancel invitation**.",
+  "go": "Open Users & access"
+ },
+ {
+  "id": "hq.locations",
+  "title": "The network’s shops",
+  "a": "In **Shops** you'll find every shop in the network, with details, stock and requests. With **New shop** you add one; when it's ready you activate it and can give its staff access.",
+  "go": "Open Shops"
+ },
+ {
+  "id": "hq.buying",
+  "title": "Shops we’re buying",
+  "a": "In **Shops we’re buying** you'll find on one screen the shops you're acquiring: where each one stands and the **next thing to do**. From there you open the deal for the details.",
+  "go": "Open Shops we’re buying"
+ },
+ {
+  "id": "hq.deals",
+  "title": "Deals",
+  "a": "In **Deals** every shop you're negotiating with goes through the steps **New → Evaluation → Mandate → Numbers → Agreement → Completed** (or **Paused or closed**). A deal moves forward only when the step's requirements are complete; overdue ones show a red number in the menu.",
+  "go": "Open Deals"
+ },
+ {
+  "id": "hq.invites",
+  "title": "Inviting a shop to join the network",
+  "a": "You can send the shops you meet a **link or a QR code** to the form: each form sent becomes a **new deal** with the details already filled in. You can also send a personal invitation with name and email: the form arrives already addressed to them."
+ },
+ {
+  "id": "hq.approvals",
+  "title": "Approvals",
+  "a": "In **Approvals** you'll find what's waiting for your go-ahead (for example deal offers, according to signing authority). The number in the menu shows how many there are.",
+  "go": "Open Approvals"
+ },
+ {
+  "id": "hq.contracts_review",
+  "title": "Contracts office: checking contracts",
+  "a": "In **Contracts office → Reservations** the ODIENS contracts sent by the shops arrive. Open the contract, check **signatures and documents** (and the PDF), then **approve** it or **ask the shop for documents**. You follow it up to delivery.",
+  "go": "Open Reservations"
+ },
+ {
+  "id": "hq.deliveries",
+  "title": "Deliveries (head office)",
+  "a": "In head office's **Deliveries** you follow every approved contract: **production, shipping** (with carrier and expected date) and **delivery** to the patient. The red number in the menu shows late deliveries.",
+  "go": "Open Deliveries"
+ },
+ {
+  "id": "hq.commissions",
+  "title": "Finance office: commissions",
+  "a": "In **Finance office → Commissions** you see what the shops have earned:\n- **Overview**: you approve accrued commissions, record **adjustments** and download **statements**\n- **Payments**: payments and bank transfers to the shops\n- **Rules and agreements**: each shop's agreements and promotions\nRules apply to contracts not yet accrued; ones already accrued never change.",
+  "go": "Open Commissions"
+ },
+ {
+  "id": "hq.sales",
+  "title": "Network sales",
+  "a": "In head office's **Sales** you'll find hearing aid sales across the whole network, with contracts, payments and deliveries, downloadable as Excel or PDF.",
+  "go": "Open Sales"
+ },
+ {
+  "id": "hq.screenings",
+  "title": "Clinical area: test results",
+  "a": "In **Clinical area → Screenings** you'll find the **AUDIOTEST** results of every shop; in **Vision screening** the **VISTATEST** ones, with outcome and report.",
+  "go": "Open Screenings"
+ },
+ {
+  "id": "hq.clinical",
+  "title": "Clinical settings and approval",
+  "a": "In **Clinical settings** there are the **AUDIOTEST protocol**, its **clinical approval** and the **calibrated headphones**. The **\"Approve for use with patients\"** button is for the **clinical team** only: only after their check do the tests leave trial mode.",
+  "go": "Open Clinical settings"
+ },
+ {
+  "id": "hq.tele_desk",
+  "title": "Teleaudiology desk (head office)",
+  "a": "The shops' requests arrive at the **Teleaudiology desk**: you **schedule** the time, do the video visit and **write the report**. The report goes back to the shop in the patient's file.",
+  "go": "Open the Teleaudiology desk"
+ },
+ {
+  "id": "hq.catalogue",
+  "title": "Catalogue & warehouse",
+  "a": "In **Catalogue & warehouse** you decide what the shops can **ask for and sell**, and you see the **warehouse** (with **New item**). The shops' materials requests are handled in **Shop requests**.",
+  "go": "Open Catalogue & warehouse"
+ },
+ {
+  "id": "hq.audit",
+  "title": "Audit log",
+  "a": "In the **Audit log** you'll find every important action with **who**, **what** and **when** (including those made by the Owner in Shop view).",
+  "go": "Open the Audit log"
+ },
+ {
+  "id": "hq.assistant_questions",
+  "title": "Questions the assistant couldn’t answer",
+  "a": "In head office's menu, at the bottom, open **Assistant questions**: you see the questions I couldn't answer or that got a 👎, grouped and with how many times they were asked. That way the right answer is added to my knowledge.",
+  "go": "Open Assistant questions"
+ },
+ {
+  "id": "hq.requests",
+  "title": "Shops’ materials requests (head office)",
+  "a": "The shops' materials requests (paper, toner, products to sell…) arrive in **Shop requests**. In the **To do** tab:\n1. Open the request and **approve** it, **reduce** the quantities or **decline** it with a reason.\n2. The warehouse presses **Ship** and chooses how much to send now: the rest stays to be shipped.\n3. The shop confirms it arrived; if it reports a problem, the request goes to **Problems**.\nThe number in the menu adds up the requests to decide, to ship and with problems.",
+  "go": "Open Shop requests"
+ },
+ {
+  "id": "hq.settings",
+  "title": "Head office settings",
+  "a": "In **Settings** (at the bottom of the menu, for those who administer) you'll find:\n- **Client form**: the form filled in by shops interested in joining the network\n- **Approval rules**: who approves an offer, by amount and type (the signing authority)\n- **Due diligence checklists**: what to collect before the offer and before closing\n- **Document templates** and **Regions & brands**\nHere you also see whether **email** is on, and you can send yourself a test email.",
+  "go": "Open Settings"
+ },
+ {
+  "id": "hq.offers",
+  "title": "Preparing an offer for a shop",
+  "a": "When the deal reaches the offer step, open it and press **Prepare offer**:\n1. Fill in price, type of acquisition and terms, then press **Submit for approval**.\n2. Whoever the **approval rules** name approves it; then press **Issue**.\n3. If you change a version already approved, a **new version** is created.\n4. At signing: **Prepare final agreement**, upload the signed agreement and press **Record signing** for each signatory.",
+  "go": "Open Deals"
+ }
+]

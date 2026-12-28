@@ -22,6 +22,8 @@ export interface CommandReply {
   suggest?: string[];
   /** Shown, not said aloud (scroll, refresh, back). */
   quiet?: boolean;
+  /** "Intendevi «…»?": the command done on "sì" (or a tap). */
+  guess?: string;
 }
 
 /** Moves the page that is open (the app's own scrolling area, or the window on pages without the app's frame). */
@@ -51,4 +53,6 @@ export interface OtoReply {
   actions?: { label: string; to: string }[];
   suggest?: string[];
   command?: CommandReply;
+  /** The language the reply is written in (the voice speaks it in that language). */
+  lang?: 'it' | 'en';
 }

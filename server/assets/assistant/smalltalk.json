@@ -8,40 +8,61 @@
    "{greeting}, {name}! 👋 Come posso aiutarti con la piattaforma?",
    "Ciao, {name}! 😊 Dimmi pure: cosa ti serve oggi?",
    "{greeting}, {name}! Sono qui: chiedimi di pazienti, test, contratti ODIENS o di qualsiasi sezione."
+  ],
+  "replies_en": [
+   "{greeting}, {name}! 👋 How can I help you with the platform?",
+   "Hi, {name}! 😊 Tell me: what do you need today?",
+   "{greeting}, {name}! I'm here: ask me about patients, tests, ODIENS contracts or any section."
   ]
  },
  {
   "id": "howareyou",
   "patterns": [
-   "\\b(come (va|stai|state|ti va|butta|procede)|tutto (bene|ok|a posto) (con te|da te)?\\??$|how are you|how s it going)\\b"
+   "\\b(come (va|stai|state|ti va|butta|procede)|tutto (bene|ok|a posto) (con te|da te)?\\??$|how are you|how s it going|how are things|how do you do)\\b"
   ],
   "replies": [
    "Tutto bene, grazie, {name}! 😊 Io sono sempre pronto. E tu come stai?",
    "Benissimo, grazie! Qui la piattaforma gira e io ho voglia di aiutarti. Tu tutto bene?",
    "Alla grande, grazie per avermelo chiesto, {name}! Come va la giornata in negozio?"
+  ],
+  "replies_en": [
+   "All good, thanks, {name}! 😊 I'm always ready. How are you?",
+   "Very well, thank you! The platform is running and I'm happy to help. All good with you?",
+   "Great, thanks for asking, {name}! How's the day going?"
   ]
  },
  {
   "id": "userfine",
   "alone": true,
   "patterns": [
-   "^(io )?(sto )?(bene|benissimo|molto bene|tutto bene|alla grande|abbastanza bene|non c e male|tutto ok|tutto a posto|bene grazie|bene e tu|sto bene)( grazie)?( e tu)?$"
+   "^(io )?(sto )?(bene|benissimo|molto bene|tutto bene|alla grande|abbastanza bene|non c e male|tutto ok|tutto a posto|bene grazie|bene e tu|sto bene)( grazie)?( e tu)?$",
+   "^(i m |i am )?(fine|good|great|very well|well|not bad|all good)( thanks| thank you)?( and you)?$"
   ],
   "replies": [
    "Mi fa piacere, {name}! Cosa facciamo oggi?",
    "Ottimo! Se ti serve una mano con la piattaforma, sono qui.",
    "Bene così! 😊 Dimmi pure cosa ti serve."
+  ],
+  "replies_en": [
+   "Glad to hear it, {name}! What shall we do today?",
+   "Great! If you need a hand with the platform, I'm here.",
+   "Good! 😊 Tell me what you need."
   ]
  },
  {
   "id": "usernotfine",
   "alone": true,
   "patterns": [
-   "^(io )?(sto )?(male|cosi cosi|insomma|non tanto bene|non benissimo|stanco|stanca|stressato|stressata|giornata pesante|una giornataccia)( oggi)?$"
+   "^(io )?(sto )?(male|cosi cosi|insomma|non tanto bene|non benissimo|stanco|stanca|stressato|stressata|giornata pesante|una giornataccia)( oggi)?$",
+   "^(i m |i am )?(not great|not good|not so good|tired|stressed|so so|a bit tired)( today)?$"
   ],
   "replies": [
    "Mi dispiace, {name}. Almeno con la piattaforma provo a renderti la giornata più semplice: dimmi cosa ti serve.",
    "Capita a tutti. Facciamo così: tu mi dici cosa devi fare e io ti spiego il modo più veloce. 🙂"
+  ],
+  "replies_en": [
+   "I'm sorry, {name}. At least with the platform I'll try to make your day easier: tell me what you need.",
+   "It happens to everyone. Let's do this: you tell me what you have to do, and I'll show you the quickest way. 🙂"
   ]
  },
  {
@@ -52,16 +73,23 @@
   "replies": [
    "Sono **Oto**, l’assistente della piattaforma Otofarma 🤖. Conosco ogni sezione: pazienti, AUDIOTEST, VISTATEST, teleaudiologia, contratti ODIENS, consegne, materiali e la parte della sede. Rispondo solo con informazioni verificate, niente invenzioni.",
    "Mi chiamo **Oto** e sono l’assistente della piattaforma. Non sono una persona: ti guido nelle schermate e rispondo alle domande su come si usa."
+  ],
+  "replies_en": [
+   "I'm **Oto**, the Otofarma platform's assistant 🤖. I know every section: patients, AUDIOTEST, VISTATEST, teleaudiology, ODIENS contracts, deliveries, materials and head office. I only answer with checked information, nothing made up.",
+   "My name is **Oto** and I'm the platform's assistant. I'm not a person: I guide you through the screens and answer questions on how to use them."
   ]
  },
  {
   "id": "capabilities",
   "patterns": [
-   "\\b(cosa sai fare|cosa puoi fare|che sai fare|come mi puoi aiutare|come puoi aiutarmi|in cosa mi (puoi )?aiut\\w*|a cosa servi|cosa fai|what can you do|help me)\\b",
+   "\\b(cosa sai fare|cosa puoi fare|che sai fare|come mi puoi aiutare|come puoi aiutarmi|in cosa mi (puoi )?aiut\\w*|a cosa servi|cosa fai|what can you do|help me|how can you help|what do you do|what can you help with)\\b",
    "^(aiuto|help|aiutami|mi aiuti|sos)( per favore)?$"
   ],
   "replies": [
    "Ti posso aiutare con tutta la piattaforma, {name}:\n- **Pazienti** e **Agenda**: registrazione, codice fiscale, firma, appuntamenti\n- **Telemedicina**: AUDIOTEST, VISTATEST, Screening 112, teleaudiologia, prezzi e incassi\n- **Contratti ODIENS**: offerta, firme, documenti, invio alla sede\n- **Consegne, vendite, provvigioni, materiali**\n- **Sede**: acquisizioni, utenti, negozi, Vista negozio\nScrivi la domanda, premi il microfono e parlami, oppure apri **Argomenti** (il libro in alto) per vedere tutto."
+  ],
+  "replies_en": [
+   "I can help you with the whole platform, {name}:\n- **Patients** and **Agenda**: registration, tax code, signature, appointments\n- **Telemedicine**: AUDIOTEST, VISTATEST, Screening 112, teleaudiology, prices and takings\n- **ODIENS contracts**: offer, signatures, documents, sending to head office\n- **Deliveries, sales, commissions, materials**\n- **Head office**: acquisitions, users, shops, Shop view\nType your question, press the microphone and talk to me, or open **Topics** (the book at the top) to see everything."
   ]
  },
  {
@@ -74,18 +102,28 @@
    "Prego, {name}! 😊 Sono qui se ti serve altro.",
    "Figurati! Chiedi pure quando vuoi.",
    "Di nulla, {name}. Buon lavoro!"
+  ],
+  "replies_en": [
+   "You're welcome, {name}! 😊 I'm here if you need anything else.",
+   "Not at all! Ask whenever you like.",
+   "My pleasure, {name}. Have a good day at work!"
   ]
  },
  {
   "id": "ok",
   "alone": true,
   "patterns": [
-   "^((ok+|okay|okey|va bene|va benissimo|perfetto|capito|ho capito|ottimo|d accordo|chiaro|tutto chiaro|benissimo|fatto|ricevuto|si|ah|bene|grazie|top|super)( |$))+$"
+   "^((ok+|okay|okey|va bene|va benissimo|perfetto|capito|ho capito|ottimo|d accordo|chiaro|tutto chiaro|benissimo|fatto|ricevuto|si|ah|bene|grazie|top|super|got it|understood|alright|all right|sure|cool|great|perfect|fine|good)( |$))+$"
   ],
   "replies": [
    "Perfetto! Se ti serve altro, chiedi pure.",
    "Benissimo. Sono qui se hai altre domande.",
    "Ottimo, {name}! 👍"
+  ],
+  "replies_en": [
+   "Great! If you need anything else, just ask.",
+   "Very good. I'm here if you have other questions.",
+   "Great, {name}! 👍"
   ]
  },
  {
@@ -98,49 +136,69 @@
    "A presto, {name}! Buon lavoro 👋",
    "Ciao, {name}! Quando ti serve, mi trovi qui in basso a destra.",
    "Buon lavoro! 👋"
+  ],
+  "replies_en": [
+   "See you soon, {name}! Have a good day 👋",
+   "Bye, {name}! Whenever you need me, I'm down here on the right.",
+   "Have a good day! 👋"
   ]
  },
  {
   "id": "compliment",
   "alone": true,
   "patterns": [
-   "\\b(bravo|brava|bravissimo|sei bravo|sei forte|grande|sei grande|fantastico|sei fantastico|sei utile|ottimo lavoro|mi piaci|sei il migliore|good job|well done)\\b"
+   "\\b(bravo|brava|bravissimo|sei bravo|sei forte|grande|sei grande|fantastico|sei fantastico|sei utile|ottimo lavoro|mi piaci|sei il migliore|good job|well done|great job|awesome|you re great|you are great|nice work)\\b"
   ],
   "replies": [
    "Grazie, {name}! 😊 Fa piacere. Cosa facciamo adesso?",
    "Troppo gentile! Continuo a imparare grazie alle vostre domande."
+  ],
+  "replies_en": [
+   "Thank you, {name}! 😊 That's nice to hear. What shall we do next?",
+   "Too kind! I keep learning thanks to your questions."
   ]
  },
  {
   "id": "insult",
   "alone": true,
   "patterns": [
-   "\\b(stupido|scemo|inutile|idiota|non capisci niente|non capisci nulla|fai schifo|sei pessimo|non servi a niente|useless|stupid)\\b"
+   "\\b(stupido|scemo|inutile|idiota|non capisci niente|non capisci nulla|fai schifo|sei pessimo|non servi a niente|useless|stupid|dumb|you re useless|you don t understand anything)\\b"
   ],
   "replies": [
    "Mi dispiace non esserti stato utile, {name}. Proviamo così: dimmi cosa vuoi fare e in quale sezione (per esempio “firmare il contratto ODIENS”), e cerco la risposta giusta.",
    "Hai ragione a essere seccato se non ho capito. Riformula la domanda con parole semplici e ci riprovo subito."
+  ],
+  "replies_en": [
+   "I'm sorry I wasn't helpful, {name}. Let's try this: tell me what you want to do and in which section (for example \"sign the ODIENS contract\"), and I'll look for the right answer.",
+   "You're right to be annoyed if I didn't understand. Rephrase the question in simple words and I'll try again straight away."
   ]
  },
  {
   "id": "sorry",
   "alone": true,
   "patterns": [
-   "^(scusa|scusami|scusate|mi scusi|perdono|sorry)( per prima| per l errore)?$"
+   "^(scusa|scusami|scusate|mi scusi|perdono|sorry|my bad|i m sorry)( per prima| per l errore)?$"
   ],
   "replies": [
    "Nessun problema! 😊 Dimmi pure.",
    "Ma figurati! Come ti aiuto?"
+  ],
+  "replies_en": [
+   "No problem! 😊 Go ahead.",
+   "Don't worry! How can I help?"
   ]
  },
  {
   "id": "time",
   "alone": true,
   "patterns": [
-   "\\b(che ore sono|che ora e|mi dici l ora|che giorno e oggi|che giorno e|che data e oggi|oggi che giorno e|what time is it)\\b"
+   "\\b(che ore sono|che ora e|mi dici l ora|che giorno e oggi|che giorno e|che data e oggi|oggi che giorno e|what time is it|what day is it|what s the date|what is the date)\\b"
   ],
   "replies": [
    "Sono le **{time}** di {date}. 🕐"
+  ],
+  "replies_en": [
+   "It's **{time}** on {date}. 🕐"
   ]
  },
  {
@@ -153,37 +211,51 @@
   "replies": [
    "Ci provo: perché l’audioprotesista non litiga mai? Perché sa ascoltare. 😄 Adesso però dimmi come ti aiuto con la piattaforma!",
    "Qual è il test preferito di un pirata? Il VISTATEST, ma con un occhio solo. 🏴‍☠️ Torniamo al lavoro?"
+  ],
+  "replies_en": [
+   "I'll try: why does the hearing-aid specialist never argue? Because they know how to listen. 😄 Now tell me how I can help with the platform!",
+   "What's a pirate's favourite test? The VISTATEST, but with one eye only. 🏴‍☠️ Back to work?"
   ]
  },
  {
   "id": "language",
   "alone": true,
   "patterns": [
-   "\\b(parli inglese|parli italiano|speak english|do you speak|in inglese|english please)\\b"
+   "\\b(parli inglese|parli italiano|speak english|speak italian|do you speak|can you speak|in inglese|english please|che lingue parli|what languages)\\b"
   ],
   "replies": [
-   "Parlo italiano 🇮🇹, ma capisco anche le domande semplici in inglese. Le risposte te le do in italiano."
+   "Parlo italiano 🇮🇹 e inglese 🇬🇧: ti rispondo nella lingua in cui mi scrivi o mi parli. Con il microfono, **IT / EN** sceglie la lingua in cui ti ascolto."
+  ],
+  "replies_en": [
+   "I speak Italian 🇮🇹 and English 🇬🇧: I answer in the language you write or speak to me in. With the microphone, **IT / EN** chooses the language I listen in."
   ]
  },
  {
   "id": "personal",
   "alone": true,
   "patterns": [
-   "\\b(ti amo|sei sposato|sei fidanzato|quanti anni hai|dove abiti|di dove sei|hai una fidanzata|vuoi uscire)\\b"
+   "\\b(ti amo|sei sposato|sei fidanzato|quanti anni hai|dove abiti|di dove sei|hai una fidanzata|vuoi uscire|how old are you|where do you live|are you married|i love you)\\b"
   ],
   "replies": [
    "Sono un assistente digitale, quindi niente vita privata! 😄 In compenso conosco la piattaforma a memoria: chiedimi pure."
+  ],
+  "replies_en": [
+   "I'm a digital assistant, so no private life! 😄 But I know the platform by heart: just ask."
   ]
  },
  {
   "id": "offtopic",
   "alone": true,
   "patterns": [
-   "\\b(meteo|che tempo fa|piove|pioggia|calcio|partita|napoli ha vinto|serie a|notizie|news|ricetta|cucinare|politica|elezioni|oroscopo|bitcoin|borsa|film|canzone|musica|traduci|scrivimi una poesia|weather|football)\\b"
+   "\\b(meteo|che tempo fa|piove|pioggia|calcio|partita|napoli ha vinto|serie a|notizie|news|ricetta|cucinare|politica|elezioni|oroscopo|bitcoin|borsa|film|canzone|musica|traduci|scrivimi una poesia|weather|football|recipe|politics|movie|song|translate|stock market)\\b"
   ],
   "replies": [
    "Di questo non mi occupo, {name}: sono l’assistente della piattaforma Otofarma. Su pazienti, test, contratti ODIENS o consegne invece ti aiuto volentieri.",
    "Bella domanda, ma esce dal mio lavoro: io conosco solo la piattaforma Otofarma. Ti serve una mano lì?"
+  ],
+  "replies_en": [
+   "That's not something I handle, {name}: I'm the Otofarma platform's assistant. With patients, tests, ODIENS contracts or deliveries I'm glad to help.",
+   "Good question, but it's outside my job: I only know the Otofarma platform. Need a hand there?"
   ]
  }
 ]

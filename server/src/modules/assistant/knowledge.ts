@@ -33,7 +33,17 @@ const Entry = z.object({
   /** A dynamic answer worked out on the server (who am I, which shop…). */
   dyn: z.string().optional(),
 });
-export type KbEntry = z.infer<typeof Entry>;
+/** The English side of an entry (kb-en/*.json, same id): what is shown when the person writes or speaks English. */
+const EnEntry = z.object({
+  id: z.string(),
+  title: z.string().min(3),
+  a: z.string().min(10),
+  more: z.string().optional(),
+  /** The label of the button that opens the page (the page itself is the Italian entry's). */
+  go: z.string().optional(),
+});
+export type KbEnglish = Omit<z.infer<typeof EnEntry>, 'id'>;
+export type KbEntry = z.infer<typeof Entry> & { en?: KbEnglish };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ASSISTANT_DIR = path.resolve(here, '..', '..', '..', 'assets', 'assistant');
@@ -63,6 +73,22 @@ export function loadKnowledge(dir = ASSISTANT_DIR): Knowledge {
     ids.add(e.id);
   }
   for (const e of entries) for (const r of e.rel) if (!ids.has(r)) throw new Error(`assistant kb: ${e.id} relates to unknown ${r}`);
+  // English answers, by id.
+  const enDir = path.join(dir, 'kb-en');
+  if (fs.existsSync(enDir)) {
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    for (const f of fs.readdirSync(enDir).filter((x) => x.endsWith('.json')).sort()) {
+      const raw = JSON.parse(fs.readFileSync(path.join(enDir, f), 'utf8')) as unknown[];
+      raw.forEach((x, i) => {
+        const r = EnEntry.safeParse(x);
+        if (!r.success) throw new Error(`assistant kb-en ${f} #${i}: ${r.error.issues[0]?.path.join('.')} ${r.error.issues[0]?.message}`);
+        const target = byId.get(r.data.id);
+        if (!target) throw new Error(`assistant kb-en ${f}: unknown id ${r.data.id}`);
+        const { id: _id, ...en } = r.data;
+        target.en = en;
+      });
+    }
+  }
   const synonyms = JSON.parse(fs.readFileSync(path.join(dir, 'synonyms.json'), 'utf8')) as Record<string, string[]>;
   const k = { entries, synonyms };
   if (dir === ASSISTANT_DIR) cached = k;

@@ -5,9 +5,9 @@ import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import { assistantMessages, locations } from '../../db/schema.js';
 import { hasPermission, isOwner, type Actor } from '../../lib/access.js';
 import { todayIn } from '../../lib/platform.js';
-import { caller, confirmCommand, detectLang, nearCommands, runCommand, type Lang } from './commands.js';
+import { caller, confirmCommand, detectLang, guessCommand, nearCommands, runCommand, shopWordsFor, type Lang } from './commands.js';
 import { forbidden, notFound } from '../../lib/errors.js';
-import { answer, hello, respond, ROLE_LABELS, topics, type Person, type Reply } from './conversation.js';
+import { answer, hello, respond, ROLE_LABELS, ROLE_LABELS_EN, topics, type Person, type Reply } from './conversation.js';
 import { Engine } from './engine.js';
 import { loadKnowledge } from './knowledge.js';
 import { fold } from './nlp.js';
@@ -51,7 +51,7 @@ export function redact(text: string): string {
     .replace(/\+?\d[\d\s./-]{6,}\d/g, '[numero]');
 }
 
-async function personOf(ctx: AppContext, actor: Actor): Promise<Person> {
+async function personOf(ctx: AppContext, actor: Actor, lang: Lang = actor.locale === 'en' ? 'en' : 'it'): Promise<Person> {
   const roles = [...new Set(actor.assignments.filter((a) => !a.shopView).map((a) => a.role))];
   const owner = isOwner(actor);
   const canCentre = actor.assignments.some((a) => CENTRE_ROLES.includes(a.role));
@@ -70,7 +70,8 @@ async function personOf(ctx: AppContext, actor: Actor): Promise<Person> {
     isOwner: owner,
     inShopView: !!actor.shopViewLocationId,
     shopName,
-    roleLabels: roles.map((r) => ROLE_LABELS[r] ?? r),
+    roleLabels: roles.map((r) => (lang === 'en' ? ROLE_LABELS_EN : ROLE_LABELS)[r] ?? r),
+    lang,
     canCentre,
     canHq,
   };
@@ -93,6 +94,11 @@ const Ask = z.object({
   /** A choice the person tapped (an entry id): answered directly. */
   pick: z.string().max(80).optional(),
   via: z.enum(['text', 'voice']).default('text'),
+  /**
+   * The language the person chose for talking (the microphone's IT / EN). Spoken: the answer is in this language
+   * (the browser has already heard the words in it). Typed: the words decide, and this only breaks a tie.
+   */
+  lang: z.enum(['it', 'en']).optional(),
   /** Other ways the browser heard the same words (speech only): tried when the first one is not understood. */
   alternatives: z.array(z.string().trim().max(300)).max(5).optional(),
   page: z.string().max(200).optional(),
@@ -122,7 +128,7 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
     const actor = actorOf(req);
     const person = await personOf(ctx, actor);
     const lang: Lang = actor.locale === 'en' ? 'en' : 'it';
-    return { reply: hello(assistantEngine(), person, req.query.page, new Date(), lang), name: person.firstName, commands: person.isOwner };
+    return { reply: { ...hello(assistantEngine(), person, req.query.page, new Date(), lang), lang }, name: person.firstName, commands: person.isOwner };
   });
 
   /** Everything Oto knows, by section, for this person ("Argomenti"). */
@@ -134,9 +140,11 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
 
   r.post('/api/assistant/ask', { schema: { body: Ask }, config: { rateLimit: { max: ctx.config.NODE_ENV === 'test' ? 1000 : 40, timeWindow: '1 minute' } } }, async (req) => {
     const actor = actorOf(req);
-    const person = await personOf(ctx, actor);
-    const eng = assistantEngine();
     const { message, pick, via, page, context } = req.body;
+    const uiLang: Lang = actor.locale === 'en' ? 'en' : 'it';
+    const lang: Lang = via === 'voice' && req.body.lang ? req.body.lang : detectLang(message, req.body.lang ?? uiLang);
+    const person = await personOf(ctx, actor, lang);
+    const eng = assistantEngine();
     let reply: Reply;
     let asked = message;
     /** Set when one of the other hearings was the one understood (the caption shows it). */
@@ -154,7 +162,8 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
           text,
           person: { firstName: person.firstName, inShopView: person.inShopView, shopName: person.shopName },
           userId: actor.userId,
-          uiLang: actor.locale === 'en' ? 'en' : 'it',
+          uiLang,
+          lang,
           today: todayIn(tz),
           hour: Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false }).format(new Date())),
           ctx: context?.cmd ?? undefined,
@@ -165,26 +174,34 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
         });
       let done = person.isOwner && message ? await command(message) : null;
       const kbContext = { last: context?.last ?? null, options: context?.options ?? [] };
-      let kb = done ? null : respond(eng, person, message, kbContext, page);
-      // Spoken and not understood: the browser's other hearings of the same words ("tratta tive" → "trattative").
+      // Spoken: the browser's other hearings of the same words ("tratta tive" → "trattative").
       const others = via === 'voice' ? [...new Set(req.body.alternatives ?? [])].filter((a) => a && fold(a) !== fold(message)).slice(0, 4) : [];
-      if (!done && kb && (kb.kind === 'none' || kb.kind === 'out_of_scope') && others.length) {
+      if (!done && person.isOwner) {
         for (const alt of others) {
-          const cmd = person.isOwner ? await command(alt) : null;
+          const cmd = await command(alt);
           if (cmd) {
             done = cmd;
             heard = alt;
             break;
           }
         }
-        if (!done) {
-          for (const alt of others) {
-            const r = respond(eng, person, alt, kbContext, page);
-            if (r.kind !== 'none' && r.kind !== 'out_of_scope') {
-              kb = r;
-              heard = alt;
-              break;
-            }
+      }
+      // No rule fits: the nearest command. Clearly one → done; probably one → "Intendevi…?" below.
+      let guess = null as ReturnType<typeof guessCommand>;
+      if (!done && person.isOwner && message) {
+        const shopWords = await shopWordsFor(caller(app, req)).catch(() => undefined);
+        guess = guessCommand(message, { shopWords });
+        for (const alt of others) if (!guess?.act && !guess?.ask) guess = guessCommand(alt, { shopWords }) ?? guess;
+        if (guess?.act) done = await command(lang === 'en' ? guess.act.en : guess.act.it);
+      }
+      let kb = done ? null : respond(eng, person, message, kbContext, page);
+      if (!done && kb && (kb.kind === 'none' || kb.kind === 'out_of_scope')) {
+        for (const alt of others) {
+          const r = respond(eng, person, alt, kbContext, page);
+          if (r.kind !== 'none' && r.kind !== 'out_of_scope') {
+            kb = r;
+            heard = alt;
+            break;
           }
         }
       }
@@ -193,12 +210,23 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
         reply = { kind: 'command', text: done.text, feedback: false, command: done, confidence: 1 };
       } else {
         reply = kb ?? respond(eng, person, message, kbContext, page);
-        // Nothing understood, for the Owner: a kind "did you mean…?" with the closest commands.
-        if (person.isOwner && (reply.kind === 'none' || reply.kind === 'out_of_scope')) {
-          const lang = detectLang(message, actor.locale === 'en' ? 'en' : 'it');
-          // Only close help topics stay (not the generic ones): with the commands, at most a handful of choices.
+        // The knowledge base has nothing sure to say (nothing, or a choice it is not confident about).
+        // (For the Owner a weak answer too: his sentences without "how / why" are mostly about doing, and the question
+        // "Intendevi…?" costs one word.)
+        const unsure =
+          reply.kind === 'none' || reply.kind === 'out_of_scope' || ((reply.kind === 'suggest' || reply.kind === 'clarify' || reply.kind === 'answer') && (reply.confidence ?? 1) < 0.7);
+        if (person.isOwner && unsure && guess?.ask) {
+          // Probably this one: ask, and "sì" does it.
+          const say = lang === 'en' ? guess.ask.en : guess.ask.it;
+          const nearSay = guess.near.filter((c) => c !== guess!.ask).map((c) => (lang === 'en' ? c.en : c.it));
+          const text = lang === 'en' ? `Did you mean "${say}"? Say "yes", or pick below.` : `Intendevi «${say}»? Dimmi «sì», oppure scegli qui sotto.`;
+          reply = { kind: 'command', text, feedback: false, confidence: 0.5, command: { intent: 'guess', lang, text, guess: say, suggest: [say, ...nearSay].slice(0, 3) } };
+        } else if (person.isOwner && (reply.kind === 'none' || reply.kind === 'out_of_scope')) {
+          // Nothing understood: a kind "did you mean…?" with the closest commands (or a few useful ones).
           const near = reply.kind === 'none' ? (reply.options ?? []).slice(0, 2) : [];
-          reply = { ...reply, text: ownerFallback(lang, person.firstName, message, via), suggest: nearCommands(message, lang), options: near };
+          const closest = (guess?.near ?? []).map((c) => (lang === 'en' ? c.en : c.it));
+          const suggest = [...closest, ...nearCommands(message, lang).filter((x) => !closest.includes(x))].slice(0, 3);
+          reply = { ...reply, text: ownerFallback(lang, person.firstName, message, via), suggest, options: near };
         }
       }
     }
@@ -217,7 +245,7 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
         page: page ?? null,
       })
       .returning({ id: assistantMessages.id });
-    return { reply, messageId: row!.id, ...(heard ? { heard } : {}) };
+    return { reply: { ...reply, lang: reply.command?.lang ?? lang }, messageId: row!.id, ...(heard ? { heard } : {}) };
   });
 
   /** The Owner's "Sì" or "No" on a confirmation card. */

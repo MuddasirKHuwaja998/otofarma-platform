@@ -1,0 +1,159 @@
+[
+ {
+  "id": "general.platform",
+  "title": "What the Otofarma platform is",
+  "a": "It's Otofarma's platform for the whole network:\n- the **shops** register patients, run **AUDIOTEST** and **VISTATEST**, ask for **teleaudiology** and prepare the **ODIENS contracts** for hearing aids;\n- **head office** checks contracts, deliveries, commissions, materials and the acquisition of new shops.\nEveryone sees only the sections of their role."
+ },
+ {
+  "id": "general.menu",
+  "title": "How the menu is organised",
+  "a": "The menu is on the left (on a phone it opens with ☰ at the top left). In a shop you'll find:\n- **Dashboard**, **Calendar** and **Patients**\n- **Telemedicine**: AUDIOTEST, VISTATEST, Screening 112, Teleaudiology, Prices and takings\n- **Contracts and sales**: ODIENS contracts, Sales, Deliveries, Commissions\n- **Materials**: Requests, Shop stock, Selling list\nAt head office: **Home**, **Shops we’re buying**, **Deals**, **Approvals**, **Shops**, **Shop requests**, **Catalogue & warehouse**, then **Clinical area**, **Contracts office**, **Finance office**, **Shop view** and at the bottom **Users & access**, **Settings**, **Audit log**.\nYou only see the sections of your role."
+ },
+ {
+  "id": "general.dashboard",
+  "title": "The Dashboard",
+  "a": "The **Dashboard** is the first page: it shows what there is to do today (patients to follow up, contracts with missing documents, deliveries ready), the **Telemedicine** block with the tests and the blue **ODIENS contract** block. You always get back to it from **Dashboard** in the menu.",
+  "go": "Open the Dashboard"
+ },
+ {
+  "id": "general.start_day",
+  "title": "Where do I start",
+  "a": "The usual path with a patient is:\n1. **Patients → New patient**: details, tax code (worked out by itself), consents and signature.\n2. **Telemedicine**: AUDIOTEST and/or VISTATEST.\n3. If needed, **Teleaudiology** with the specialist.\n4. **New ODIENS contract** for the hearing aids.\n5. **Deliveries**: when the hearing aids arrive, you hand them over with the signed receipt."
+ },
+ {
+  "id": "general.whoami",
+  "title": "Which account I am signed in with",
+  "a": "You're signed in as {name}."
+ },
+ {
+  "id": "general.whichshop",
+  "title": "Which shop I am in",
+  "a": "I'll tell you which shop you're in."
+ },
+ {
+  "id": "general.search",
+  "title": "Searching quickly",
+  "a": "At head office press **Ctrl+K** (on a Mac **⌘+K**): the quick search opens, to jump straight to a page, a shop or a deal. In a shop use the search at the top of the pages (for example in **Patients** you search by name, phone or code)."
+ },
+ {
+  "id": "general.notifications",
+  "title": "Notifications",
+  "a": "**Notifications** are under the **bell** at the top right: the red number shows the unread ones (for example a request for documents from head office, or a delivery on its way). Tap it to open them; a notification takes you straight to the right page."
+ },
+ {
+  "id": "general.language",
+  "title": "Changing the language",
+  "a": "Tap your **name at the top right → Appearance → Language** and choose Italiano or English. The choice is saved in your account, on your other devices too. I answer in the language you write or speak to me in."
+ },
+ {
+  "id": "general.theme",
+  "title": "Light or dark theme",
+  "a": "From your **name at the top right → Appearance** choose the **Theme** (light, dark or like the device), the **Accent colour**, the **Typeface**, the **Density**, **Motion** and the **Opening sound**. It's saved in your account and follows you to your other devices.",
+  "go": "Open Appearance"
+ },
+ {
+  "id": "general.logout",
+  "title": "Signing out",
+  "a": "Tap your **name at the top right → Sign out**. On a shared tablet always sign out at the end of your shift, so nobody works under your name."
+ },
+ {
+  "id": "general.password_change",
+  "title": "Changing the password",
+  "a": "Go to your **name at the top right → Account → Change password**: type the current one and the new one twice. After the change you're signed out on your other devices.",
+  "go": "Open Account"
+ },
+ {
+  "id": "general.password_forgot",
+  "title": "I forgot my password",
+  "a": "Ask the **Owner** or a head-office **administrator**: from **Users & access → ⋯ next to your name → Set a new password** they give you a new one and tell you in person. Then sign in and change it from **Account → Change password**. Never send a password by chat or email."
+ },
+ {
+  "id": "general.mfa",
+  "title": "Two-step sign-in",
+  "a": "**Two-step sign-in** asks, besides the password, for a 6-digit code from the app on your phone. You turn it on from **Account → Two-step sign-in**. If you've lost your phone, ask a head-office administrator to reset it.",
+  "go": "Open Account"
+ },
+ {
+  "id": "general.photo",
+  "title": "Profile photo",
+  "a": "From **Account → Profile photo** you upload a JPG or PNG photo and position it. It appears next to your name across the platform; without a photo your initials are shown.",
+  "go": "Open Account"
+ },
+ {
+  "id": "general.devices",
+  "title": "Which devices it works on",
+  "a": "It works in the browser on **computers, tablets and phones**, with nothing to download. If you like, you can also **install it as an app**, with its own icon. For signatures and tests a **tablet** is ideal. Use an up-to-date browser (Chrome, Edge or Safari). AUDIOTEST needs headphones; VISTATEST a large enough screen."
+ },
+ {
+  "id": "general.blank",
+  "title": "Blank, stuck or slow page",
+  "a": "First check that the device is **connected to the internet** (Wi-Fi or mobile data). Then press **Reload the page** (or refresh the browser). After a platform update the page reloads by itself once: that's normal. What you had saved isn't lost. If the server is slow you'll see \"The server is responding slowly\": wait a few seconds. If it keeps happening, take a screenshot and tell head office what you were doing."
+ },
+ {
+  "id": "general.slow",
+  "title": "The platform is slow",
+  "a": "When the platform isn't used for a while, the server goes to sleep: the first opening can take **up to a minute**, with \"One moment: the server is starting…\". Then it's fast. If it's always slow, check the shop's internet connection."
+ },
+ {
+  "id": "general.save",
+  "title": "Do I need to save?",
+  "a": "In **ODIENS contracts** changes save by themselves (you'll see it written at the bottom: \"Changes are saved as you go\"). In the other forms press the green button (**Save**, **Register**, **Send**…) before closing. Tests are saved at the end of each step."
+ },
+ {
+  "id": "general.print",
+  "title": "Printing a document",
+  "a": "Open the PDF (patient form, ODIENS commission, report, receipt) with its button, then use **Print** in the browser or PDF reader (Ctrl+P on a computer, Share → Print on a tablet). The AUDIOTEST and VISTATEST reports also have a **Print** button on the page."
+ },
+ {
+  "id": "general.support",
+  "title": "Who to ask for help",
+  "a": "For the platform, contact **Otofarma head office** (your contact person or the Owner). When you report a problem, write what you were doing and attach a screenshot. The questions I can't answer already reach head office, so they can be added."
+ },
+ {
+  "id": "general.privacy",
+  "title": "Is the data safe?",
+  "a": "Everyone sees only what their role needs: a shop sees **only its own patients**, head office sees what its office needs. Every action is recorded with name and time. The patient gives consent at registration. Never share your password."
+ },
+ {
+  "id": "bot.capabilities",
+  "title": "What the assistant can do",
+  "a": "I know the whole platform: patients, Calendar, AUDIOTEST, VISTATEST, Screening 112, teleaudiology, prices and takings, ODIENS contracts, deliveries, sales, commissions, materials and all of head office.\n- Ask me \"how do I…\" or \"where do I find…\": I answer and take you to the right page.\n- Press **Topics** (the book at the top of the chat) to see everything I know, by section.\n- Press 🔊 under an answer and I'll read it aloud.\nI only answer with checked information."
+ },
+ {
+  "id": "bot.voice",
+  "title": "Talking to the assistant",
+  "a": "Press the **microphone** in the chat and ask your question out loud: I answer in writing and **out loud too**. If you type, I answer in writing only. The first time, the browser asks for permission to use the microphone: press **Allow**. It works on Chrome, Edge and Safari; on Firefox voice isn't available."
+ },
+ {
+  "id": "bot.mute",
+  "title": "Turning off the assistant’s voice",
+  "a": "Tap the **speaker** at the top of the chat to turn the voice off or on again. If you type instead of using the microphone, I answer in writing only anyway."
+ },
+ {
+  "id": "medical.advice",
+  "title": "Medical advice",
+  "a": "I can't give medical advice or diagnoses: AUDIOTEST and VISTATEST are indicative screenings. For a health concern the patient must talk to the **doctor**, the **audioprotesista** (hearing-aid specialist) or the specialist (also through **Teleaudiology**). In case of severe pain or a sudden loss of hearing or sight: **112** or the emergency department."
+ },
+ {
+  "id": "general.install_app",
+  "title": "Installing the platform as an app",
+  "a": "You can open the platform like an app, with its own icon and full screen:\n- **iPhone and iPad** (Safari): tap **Share** (the square with the arrow) → **Add to Home Screen** → **Add**.\n- **Android** (Chrome): tap **⋮** at the top right → **Install app** (or **Add to Home screen**).\n- **Computer** (Chrome or Edge): press the **Install** icon on the right of the address bar.\nNothing is downloaded from the stores and it updates by itself.",
+  "more": "Once installed it opens from its icon, without the browser bars, and you stay signed in as before. Updates arrive by themselves: if a page looks old, close and reopen the app."
+ },
+ {
+  "id": "general.startup_sound",
+  "title": "The opening sound",
+  "a": "When you open the platform a short **chime** plays.\n- If you're already signed in, the opening ends with **Hi, {name}! · Enter**: press **Enter** and the chime plays as the platform opens. Browsers (computer and phone) don't let a website play sound before a click or a tap: that's why there's the button.\n- From the sign-in page it plays when you press **Sign in** and go in.\n- If the browser already allows it (for example with the installed app), it plays by itself and you go in without the button.\n- With the phone on **silent** it doesn't play, and it never plays during a patient's test.\nTo turn it off (and go in without the **Enter** button) or to listen to it again: **Account → Appearance → Opening sound**.",
+  "go": "Open Appearance"
+ },
+ {
+  "id": "general.invite",
+  "title": "I received an invitation by email",
+  "a": "Open the link in the email: you'll see your name and your role. Choose a **password** (at least 10 characters, with letters and at least one number), repeat it and press **Create my account**: you're in straight away.\nIf you see **This invitation is no longer valid**, the link has expired or has already been used: ask whoever added you for a new invitation (at head office, **Users & access**)."
+ },
+ {
+  "id": "bot.commands",
+  "title": "The Owner’s voice commands",
+  "a": "As the **Owner** you can tell Oto what to do, by voice or typing, in English or Italian:\n- **open a page**: \"open the deals\"\n- **go into a shop**: \"go into the San Gennaro shop\", then \"back to head office\"\n- **the numbers right now**: \"what do I need to approve?\", \"how much did we take this month?\"\n- **today's summary**: \"how did today go?\"\n- **in a shop**: \"appointments today\", \"who's coming tomorrow?\", \"how is the shop doing?\"\n- **search** and **get things ready**: \"find Esposito\", \"new deal\"\nThe **microphone at the top** (next to the bell) opens a **command bar** at the bottom, over the page: you see the words as you speak, Oto does the job without opening the chat and **keeps listening**: say one command after another without touching anything, even two at once (\"go into the San Gennaro shop and then open the calendar\"), and hands-free \"scroll down\", \"go back\", \"repeat\". After a little silence it pauses by itself; \"that's all\" or \"thanks, that's it\" close it. If the browser can't listen to you (for example Firefox), the bar lets you **type** the command. **IT / EN** in the bar chooses the language I listen in (Italian by default). If something can't be undone, Oto asks for confirmation: answer \"yes\" or \"no\". You don't need the exact words: when Oto isn't sure it asks \"Did you mean…?\" and \"yes\" is enough. It answers in the language you speak. Decisions (approving, paying) stay yours: Oto takes you to the right page."
+ }
+]

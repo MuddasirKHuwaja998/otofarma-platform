@@ -66,6 +66,8 @@ export interface CommandReply {
   suggest?: string[];
   /** Shown but not said aloud (a scroll or a refresh needs no voice). */
   quiet?: boolean;
+  /** "Intendevi «…»?": the command done when the person says "sì" (or taps it). */
+  guess?: string;
 }
 
 export interface CommandPerson {
@@ -82,8 +84,12 @@ export interface CommandContext {
 // ---------------------------------------------------------------------------------------------------------------
 // Language
 
-const EN_WORDS = new Set('the what how many much show open go to my me is are any do does please can you find search take bring deals approvals shops stores today this month last week there we our need have waiting for of all into back home settings sales give tell new add create mark read'.split(' '));
-const IT_WORDS = new Set('il lo la le gli un una che cosa come quanti quante quanto mostra mostrami apri vai mi miei mio di del della delle dei negozi oggi questo mese scorso per favore cerca trova portami ci sono devo nel nella entra torna sede trattative approvazioni incassi abbiamo ho fammi dimmi nuova nuovo aggiungi segna tutte'.split(' '));
+const EN_WORDS = new Set(
+  'the what how many much show open go to my me is are any do does did please can could would should you your find search take bring deals approvals shops stores today this month last week there we our need have has had waiting for of all into back home settings sales give tell new add create mark read i it its where when why who which with from about want see get let make use done thanks thank yes up down scroll refresh page shop deal patient patients test tests contract contracts delivery deliveries hearing eye sign signature register booking appointment price prices how s what s it s don t can t i m there s'.split(' '),
+);
+const IT_WORDS = new Set(
+  'il lo la le gli un una uno che cosa come quanti quante quanto mostra mostrami apri vai mi miei mio di del della delle dei degli negozi negozio oggi questo questa mese scorso per favore cerca trova portami ci sono devo nel nella entra torna sede trattative trattativa approvazioni incassi abbiamo ho fammi dimmi nuova nuovo aggiungi segna tutte e non si cos perche quando dove chi quale quali posso faccio fare serve devo con su al alla alle ai sul sulla pazienti paziente contratto contratti consegne consegna udito vista firma firmare registrare registro prenotazione appuntamento prezzi prezzo grazie scorri aggiorna pagina voglio vorrei puoi sai'.split(' '),
+);
 
 export function detectLang(text: string, fallback: Lang = 'it'): Lang {
   let en = 0;
@@ -94,6 +100,19 @@ export function detectLang(text: string, fallback: Lang = 'it'): Lang {
   }
   if (en > it) return 'en';
   if (it > en) return 'it';
+  // Still even: the shape of the words ("utenti attivi" ends like Italian, "active users" like English).
+  let itShape = 0;
+  let enShape = 0;
+  // Names ("San Gennaro", "Esposito") say nothing about the language: only words written in small letters count.
+  for (const raw of text.split(/\s+/)) {
+    if (/^\p{Lu}/u.test(raw)) continue;
+    const w = fold(raw);
+    if (w.length < 4 || /\d/.test(w)) continue;
+    if (/[aio]$/.test(w) || /(zion|zz|gli|gn|cch)/.test(w)) itShape++;
+    else if (/([bcdfghklmnprstvwxyz]$|th|sh|wh|ck|ing$|ed$)/.test(w)) enShape++;
+  }
+  if (itShape > enShape) return 'it';
+  if (enShape > itShape) return 'en';
   return fallback;
 }
 
@@ -103,29 +122,29 @@ const tr = (lang: Lang, it: string, en: string) => (lang === 'en' ? en : it);
 // Concepts and places (both languages). Phrases are matched on folded text, whole words only.
 
 const CONCEPTS = {
-  open: ['apri', 'aprimi', 'apra', 'aprire', 'riapri', 'vai', 'andiamo', 'portami', 'porta', 'mostrami', 'mostra', 'mi mostri', 'fammi vedere', 'fai vedere', 'visualizza', 'voglio vedere', 'vorrei vedere', 'posso vedere', 'voglio aprire', 'vorrei aprire', 'fammi aprire', 'vedere', 'guardare', 'controllare', 'torna', 'ritorna', 'tornare', 'open', 'go to', 'go', 'show', 'show me', 'take me', 'bring up', 'navigate', 'display', 'view', 'pull up', 'let me see', 'i want to see', 'see', 'check', 'look at', 'go back to', 'back to', 'return to'],
+  open: ['apri', 'aprimi', 'apra', 'aprire', 'riapri', 'vai', 'andiamo', 'portami', 'porta', 'mostrami', 'mostra', 'mi mostri', 'fammi vedere', 'fai vedere', 'visualizza', 'voglio vedere', 'vorrei vedere', 'posso vedere', 'voglio aprire', 'vorrei aprire', 'fammi aprire', 'vedere', 'guardare', 'controllare', 'guarda', 'controlla', 'verifica', 'un occhiata', 'dai un occhiata', 'dare un occhiata', 'torna', 'ritorna', 'tornare', 'open', 'go to', 'go', 'show', 'show me', 'take me', 'bring up', 'navigate', 'display', 'view', 'pull up', 'let me see', 'i want to see', 'see', 'check', 'look at', 'go back to', 'back to', 'return to'],
   search: ['cerca', 'cercami', 'cercare', 'trova', 'trovami', 'ricerca', 'search', 'search for', 'find', 'look for', 'look up', 'lookup'],
   enter: ['entra', 'entrare', 'entriamo', 'lavora come', 'vista negozio', 'enter', 'go into', 'get into', 'switch to', 'shop view', 'work as', 'log into'],
   exit: ['esci dal negozio', 'esci dalla vista', 'esci dalla vista negozio', 'torna in sede', 'torna alla sede', 'tornare in sede', 'ritorna in sede', 'chiudi vista negozio', 'chiudi la vista negozio', 'back to head office', 'go back to head office', 'return to head office', 'exit the shop', 'exit shop', 'leave the shop', 'leave shop view', 'exit shop view'],
   count: ['quanti', 'quante', 'quanto', 'numero di', 'ci sono', 'c e', 'ce', 'ce ne sono', 'how many', 'how much', 'count', 'totale', 'total', 'any', 'are there', 'is there', 'do i have', 'do we have', 'abbiamo', 'ho'],
   todo: ['da decidere', 'da controllare', 'da approvare', 'da spedire', 'da pagare', 'da programmare', 'da guardare', 'to review', 'to approve', 'to decide', 'to ship', 'to pay', 'to schedule', 'cosa devo', 'che devo', 'cosa c e da', 'cosa ce da', 'cosa mi aspetta', 'che mi aspetta', 'cosa aspetta', 'in attesa', 'da fare', 'cosa resta', 'what do i need', 'what do i have', 'what s waiting', 'waiting for me', 'waiting', 'pending', 'to do', 'todo', 'needs my', 'need my', 'what should i do', 'what is waiting'],
-  late: ['in ritardo', 'ritardo', 'ritardi', 'scadute', 'scaduta', 'scaduti', 'scadute', 'overdue', 'late', 'behind', 'delayed', 'running late'],
+  late: ['in ritardo', 'ritardo', 'ritardi', 'scadute', 'scaduta', 'scaduti', 'ferme', 'ferma', 'fermi', 'fermo', 'bloccate', 'bloccata', 'bloccati', 'bloccato', 'indietro con', 'overdue', 'late', 'behind', 'delayed', 'running late', 'stuck', 'stalled', 'blocked'],
   expiring: ['in scadenza', 'scadono', 'stanno scadendo', 'che scadono', 'expiring', 'expire', 'about to expire', 'expiring soon'],
-  create: ['nuovo', 'nuova', 'nuovi', 'nuove', 'aggiungi', 'aggiungere', 'crea', 'creare', 'inserisci', 'registra', 'new', 'add', 'create'],
+  create: ['nuovo', 'nuova', 'nuovi', 'nuove', 'aggiungi', 'aggiungere', 'crea', 'creare', 'inserisci', 'registra', 'invita', 'invitare', 'new', 'add', 'create', 'invite'],
   progress: ['a che punto', 'come vanno', 'come va', 'come procede', 'come procedono', 'come stanno andando', 'come sta andando', 'novita su', 'how are', 'how is', 'how s', 'where are we with', 'status of', 'progress'],
-  brief: ['riepilogo', 'riassunto', 'briefing', 'situazione', 'panoramica', 'com e andata', 'come e andata', 'come va la rete', 'come vanno i negozi', 'come va oggi', 'come stiamo andando', 'come sta andando', 'aggiornami', 'fammi il punto', 'il punto della situazione', 'how are we doing', 'how is it going', 'how s it going', 'overview', 'summary', 'recap', 'status report', 'give me an update', 'update me', 'daily summary', 'how did today go', 'how was today'],
+  brief: ['riepilogo', 'riassunto', 'briefing', 'situazione', 'panoramica', 'com e andata', 'come e andata', 'come va la rete', 'come vanno i negozi', 'come va oggi', 'come stiamo andando', 'come sta andando', 'aggiornami', 'fammi il punto', 'il punto della situazione', 'cosa e successo', 'che e successo', 'che succede', 'cosa succede', 'che c e di nuovo', 'novita di oggi', 'come siamo messi', 'come siamo', 'dammi i numeri', 'i numeri di oggi', 'numeri di oggi', 'cose da sistemare', 'cosa c e da sistemare', 'any problems', 'any issues', 'the numbers', 'what happened', 'what s happening', 'what is happening', 'how are we doing', 'how is it going', 'how s it going', 'overview', 'summary', 'recap', 'status report', 'give me an update', 'update me', 'daily summary', 'how did today go', 'how was today'],
   money: ['did we take', 'have we taken', 'we took', 'did we make', 'did we earn', 'we made', 'incassato', 'incassati', 'incassi', 'incasso', 'guadagnato', 'fatturato', 'entrate', 'soldi', 'ricavi', 'revenue', 'takings', 'earned', 'made', 'income', 'collected', 'money'],
-  notif: ['notifiche', 'notifica', 'novita', 'notifications', 'notification', 'anything new', 'messaggi nuovi'],
+  notif: ['notifiche', 'notifica', 'novita', 'notifications', 'notification', 'anything new', 'messaggi nuovi', 'what s new', 'what is new', 'campanella'],
   readAll: ['segna come lette', 'segna tutte come lette', 'segnale come lette', 'segnale tutte come lette', 'segna le notifiche come lette', 'segna tutto come letto', 'mark as read', 'mark all as read', 'mark them as read', 'mark notifications as read', 'mark all notifications as read', 'clear notifications', 'clear all notifications'],
   back: ['torna indietro', 'indietro', 'pagina precedente', 'go back', 'back'],
   help: ['cosa puoi fare', 'cosa sai fare', 'che comandi', 'quali comandi', 'i comandi', 'comandi vocali', 'cosa posso dire', 'cosa posso chiederti', 'what can you do', 'commands', 'voice commands', 'what can i say', 'what can i ask', 'help me'],
-  themeDark: ['tema scuro', 'modalita scura', 'modalita notte', 'sfondo scuro', 'dark mode', 'dark theme', 'night mode'],
-  themeLight: ['tema chiaro', 'modalita chiara', 'sfondo chiaro', 'light mode', 'light theme', 'day mode'],
+  themeDark: ['tema scuro', 'modalita scura', 'modalita notte', 'sfondo scuro', 'tema notte', 'schermo scuro', 'tema nero', 'dark mode', 'dark theme', 'night mode', 'dark'],
+  themeLight: ['tema chiaro', 'modalita chiara', 'sfondo chiaro', 'schermo chiaro', 'tema bianco', 'modalita giorno', 'light mode', 'light theme', 'day mode'],
   langEn: ['in inglese', 'passa all inglese', 'english'],
   langIt: ['in italiano', 'passa all italiano', 'italian'],
   soundOff: ['spegni il suono', 'spegni il carillon', 'togli il suono', 'togli il carillon', 'disattiva il suono', 'senza suono', 'turn off the sound', 'turn the sound off', 'mute the sound', 'sound off', 'disable the sound', 'mute the chime', 'turn off the chime'],
   soundOn: ['accendi il suono', 'riattiva il suono', 'attiva il suono', 'rimetti il suono', 'accendi il carillon', 'turn on the sound', 'turn the sound on', 'sound on', 'enable the sound', 'turn on the chime'],
-  alerts: ['allarmi', 'allarme', 'avvisi rossi', 'avviso rosso', 'alert', 'alerts', 'warnings', 'warning', 'segnalazioni cliniche', 'red flags'],
+  alerts: ['allarmi', 'allarme', 'avvisi rossi', 'avviso rosso', 'avvisi clinici', 'allarmi clinici', 'problemi clinici', 'alert', 'alerts', 'warnings', 'warning', 'segnalazioni cliniche', 'red flags', 'clinical alerts'],
   close: ['chiudi la chat', 'chiudi oto', 'chiudi l assistente', 'close the chat', 'close chat', 'close oto'],
   howto: ['come si', 'come faccio', 'come posso', 'come funziona', 'come funzionano', 'cos e', 'cosa e', 'che cos', 'che cosa e', 'perche', 'a cosa serve', 'spiegami', 'how do', 'how does', 'how can', 'how to', 'what is', 'what are', 'why', 'explain'],
   deal: ['trattativa', 'trattative', 'deal', 'deals', 'negoziazione'],
@@ -150,7 +169,7 @@ const PLACES: Place[] = [
   { id: 'deals', it: 'le Trattative', en: 'the deals', hq: '/hq/deals', words: ['trattative', 'trattativa', 'pipeline', 'deals', 'deal', 'negotiations', 'negoziazioni', 'tabellone'] },
   { id: 'approvals', it: 'le Approvazioni', en: 'your approvals', hq: '/hq/approvals', words: ['approvazioni', 'approvazione', 'approvare', 'approvals', 'approval', 'approve'] },
   { id: 'locations', it: 'i Negozi', en: 'the shops', hq: '/hq/locations', words: ['negozi', 'rete', 'elenco dei negozi', 'elenco negozi', 'punti vendita', 'farmacie', 'shops', 'stores', 'network', 'locations', 'shop list'] },
-  { id: 'requests', it: 'le Richieste dei negozi', en: 'the shop requests', hq: '/hq/requests', shop: '/centre/requests', words: ['richieste dei negozi', 'richieste', 'richieste di materiale', 'materiale', 'materiali', 'ordini di materiale', 'toner', 'shop requests', 'requests', 'supplies', 'supply requests', 'materials'] },
+  { id: 'requests', it: 'le Richieste dei negozi', en: 'the shop requests', hq: '/hq/requests', shop: '/centre/requests', words: ['richieste dei negozi', 'richieste', 'richieste di materiale', 'materiale', 'materiali', 'ordini di materiale', 'ordini', 'toner', 'shop requests', 'requests', 'supplies', 'supply requests', 'materials'] },
   { id: 'catalogues', it: 'il Catalogo e magazzino', en: 'the catalogue and warehouse', hq: '/hq/catalogues', words: ['catalogo', 'magazzino', 'articoli', 'catalogue', 'catalog', 'warehouse', 'inventory'] },
   { id: 'tele', it: 'lo Sportello teleaudiologia', en: 'the teleaudiology desk', hq: '/hq/tele', shop: '/centre/tele', words: ['sportello teleaudiologia', 'teleaudiologia', 'consulti', 'consulto', 'televisite', 'televisita', 'teleaudiology', 'tele desk', 'consults', 'consultations', 'video visits'] },
   { id: 'screenings', it: 'gli Screening dell’udito', en: 'hearing screenings', hq: '/hq/screenings', shop: '/centre/audiotest', words: ['screening dell udito', 'screening udito', 'audiotest', 'audio test', 'risultati audiotest', 'test dell udito', 'test udito', 'hearing screenings', 'hearing tests', 'hearing test', 'screenings', 'screening'] },
@@ -186,7 +205,7 @@ const WORD_VOCAB = new Set<string>();
 for (const list of Object.values(CONCEPTS)) for (const p of list) for (const w of p.split(' ')) WORD_VOCAB.add(w);
 for (const pl of PLACES) for (const p of pl.words) for (const w of p.split(' ')) WORD_VOCAB.add(w);
 // Words of the hands-free orders (kept as said, not "corrected" into another command: "ricarica" is not "ricerca").
-for (const w of 'aggiorna ricarica scorri scendi sali fondo basso alto inizio pagina refresh reload scroll down bottom top dimmi dirmi dicci sapere quali quale quelle quelli sono'.split(' ')) WORD_VOCAB.add(w);
+for (const w of 'aggiorna ricarica scorri scendi sali fondo basso alto inizio pagina refresh reload scroll down bottom top dimmi dirmi dicci sapere quali quale quelle quelli sono firma firme firmare firmato lista elenco gestione successo succede'.split(' ')) WORD_VOCAB.add(w);
 
 /**
  * What a spoken sentence says once the talk around it is gone: "ehm", "ok Oto", "ciao", "senti", "puoi…",
@@ -289,7 +308,7 @@ function placeIn(f: string): Place | null {
 }
 
 /** All the words of a sentence belong to one place ("trattative", "le approvazioni"): just a page name. */
-const FILLER = new Set('il lo la le gli i un una di del della delle dei degli al alla alle ai a in nel nella per the my our to please per favore ora adesso subito grazie oto ok okay allora dai su e and then pagina page sezione section'.split(' '));
+const FILLER = new Set('il lo la le gli i un una di del della delle dei degli al alla alle ai a in nel nella per the my our to please per favore ora adesso subito grazie oto ok okay allora dai su e and then pagina page sezione section lista elenco gestione list risultati results tutti tutte all'.split(' '));
 function onlyPlace(f: string, place: Place): boolean {
   let rest = ` ${f} `;
   const words = [...place.words].sort((a, b) => b.length - a.length);
@@ -552,9 +571,27 @@ export function nameIn(text: string): string {
   return out.join(' ').trim();
 }
 
+/** The live numbers for a page ("quante trattative?", "a che punto sono i contratti?"). */
+const STATUS_BY_PLACE: Record<string, string> = {
+  approvals: 'status.approvals',
+  deals: 'status.deals',
+  buying: 'status.deals',
+  locations: 'status.shops',
+  requests: 'status.supplies',
+  contracts: 'status.contracts',
+  deliveries: 'status.contracts',
+  commissions: 'status.commissions',
+  payments: 'status.commissions',
+  takings: 'status.takings',
+  tele: 'status.clinical',
+  screenings: 'status.clinical',
+  checkups: 'status.clinical',
+  vision: 'status.clinical',
+};
+
 /** What a sentence asks, by rules (null: not a command; the knowledge base answers it). */
-export function understand(text: string, opts: { uiLang?: Lang; ctx?: CommandContext; shopWords?: Set<string> } = {}): Understood | null {
-  const lang = detectLang(text, opts.uiLang ?? 'it');
+export function understand(text: string, opts: { uiLang?: Lang; lang?: Lang; ctx?: CommandContext; shopWords?: Set<string> } = {}): Understood | null {
+  const lang = opts.lang ?? detectLang(text, opts.uiLang ?? 'it');
   const core = speechCore(text);
   if (!core) return null;
   const f = normalise(core, opts.shopWords);
@@ -585,7 +622,10 @@ export function understand(text: string, opts: { uiLang?: Lang; ctx?: CommandCon
     if (hit) return { ...u('pick'), rest: String(hit[1]) };
   }
 
-  if (c('help')) return u('help');
+  if (c('help') || /^(aiuto|aiutami|help|help me|sos)$/.test(f)) return u('help');
+  // Before the "how / what is" questions: "cosa è successo oggi?", "what's new?".
+  if (/^(?:(?:cosa|che) (?:e|c e) successo|(?:che|cosa) succede|what happened|what s happening)\b/.test(f)) return u('brief');
+  if (/^(?:what s new|what is new|anything new|novita)\b/.test(f)) return u('notifications');
   // "How do I…", "what is…": an explanation, not an order (the knowledge base answers).
   if (c('howto')) return null;
   if (c('readAll') || readAll(f)) return u('notifications.readAll');
@@ -593,10 +633,20 @@ export function understand(text: string, opts: { uiLang?: Lang; ctx?: CommandCon
   if (c('themeLight')) return u('theme.light');
   if (c('soundOff') || soundOff(f)) return u('sound.off');
   if (c('soundOn') || soundOn(f)) return u('sound.on');
-  if ((c('langEn') || c('langIt')) && /\b(passa|metti|cambia|imposta|switch|change|set|lingua|language)\b/.test(f)) return u(c('langEn') ? 'lang.en' : 'lang.it');
+  if ((c('langEn') || c('langIt')) && /\b(passa|metti|cambia|imposta|parla|parlami|rispondi|rispondimi|switch|change|set|lingua|language|speak|answer|talk)\b/.test(f)) return u(c('langEn') ? 'lang.en' : 'lang.it');
   if (c('exit')) return u('shop.exit');
+  // "Esci" alone: out of the shop when in one, otherwise the chat or the bar closes (decided with the person).
+  if (/^(esci|exit|leave|esci pure)$/.test(f)) return u('exit.any');
   if (c('close')) return u('close');
-  if (c('brief')) return u('brief');
+  // A shop's day and numbers ("appuntamenti di oggi", "chi viene domani", "come va il negozio", "quanti pazienti"): in
+  // the shop the Owner is in, or the one named.
+  const namesAShop = !!opts.shopWords && f.split(' ').some((w) => opts.shopWords!.has(w));
+  const dayWord = /\b(oggi|domani|today|tomorrow|stamattina|stasera|pomeriggio)\b/.test(f);
+  if (!c('open') && ((place?.id === 'agenda' && (dayWord || c('count') || /\?$/.test(text.trim()))) || /\b(chi (viene|arriva)|who s coming|who is coming)\b/.test(f))) return u('shop.agenda');
+  const oneShop = /\b(negozio|farmacia|shop|store|pharmacy)\b/.test(f) && !/\b(negozi|farmacie|shops|stores|rete|network)\b/.test(f);
+  if (!c('enter') && !c('open') && !c('create') && ((c('brief') || c('progress')) && (oneShop || namesAShop))) return u('shop.status');
+  if (!c('open') && place?.id === 'patients' && (c('count') || /\?$/.test(text.trim()))) return u('shop.status');
+  if (c('brief') && !(place && place.id !== 'locations' && STATUS_BY_PLACE[place.id])) return u('brief');
 
   // A follow-up on the takings: "e il mese scorso?", "and in November?".
   if (opts.ctx?.intent === 'status.takings' && monthOf(f, '2000-06-01').said) return u('status.takings');
@@ -623,24 +673,8 @@ export function understand(text: string, opts: { uiLang?: Lang; ctx?: CommandCon
     if (asking || /approvare|approve/.test(f)) return u('status.approvals');
   }
   if (c('todo') && (!place || place.id === 'home')) return u('status.today');
-  if (asking && place) {
-    const byPlace: Record<string, string> = {
-      approvals: 'status.approvals',
-      deals: 'status.deals',
-      buying: 'status.deals',
-      locations: 'status.shops',
-      requests: 'status.supplies',
-      contracts: 'status.contracts',
-      deliveries: 'status.contracts',
-      commissions: 'status.commissions',
-      payments: 'status.commissions',
-      takings: 'status.takings',
-      tele: 'status.clinical',
-      screenings: 'status.clinical',
-      checkups: 'status.clinical',
-      vision: 'status.clinical',
-    };
-    const k = byPlace[place.id];
+  if ((asking || c('brief')) && place) {
+    const k = STATUS_BY_PLACE[place.id];
     if (k && !c('open')) return u(k);
   }
 
@@ -667,6 +701,8 @@ export interface RunInput {
   person: CommandPerson;
   userId: string;
   uiLang: Lang;
+  /** The language to answer in, when already decided (speech: the microphone's language). */
+  lang?: Lang;
   today: string;
   /** Hour of the day where the platform works (for "Buongiorno"). */
   hour: number;
@@ -696,6 +732,7 @@ function bestShops(f: string, shops: Shop[]): { shop: Shop; score: number }[] {
 }
 
 /** Words that belong to shop names (so they are not "corrected" into command words). */
+export const shopWordsFor = (call: Call) => shopWordsOf(call);
 async function shopWordsOf(call: Call): Promise<Set<string>> {
   const out = new Set<string>();
   for (const s of await shopsOf(call)) for (const w of fold(`${s.name} ${s.town ?? ''}`).split(' ')) if (w.length >= 3 && !GENERIC.has(w)) out.add(w);
@@ -704,7 +741,7 @@ async function shopWordsOf(call: Call): Promise<Set<string>> {
 
 export async function runCommand(input: RunInput): Promise<CommandReply | null> {
   const shopWords = await shopWordsOf(input.call);
-  const un = understand(input.text, { uiLang: input.uiLang, ctx: input.ctx, shopWords });
+  const un = understand(input.text, { uiLang: input.uiLang, lang: input.lang, ctx: input.ctx, shopWords });
   if (!un) return null;
   return act(un, input);
 }
@@ -714,6 +751,48 @@ function shopChoices(shops: Shop[], lang: Lang, say: (s: Shop) => string): Comma
     .filter((s) => s.status !== 'closed')
     .slice(0, 6)
     .map((s) => ({ title: s.name, sub: [s.code, s.town].filter(Boolean).join(' · '), send: say(s), tone: s.status === 'active' ? undefined : ('neutral' as Tone), right: s.status === 'onboarding' ? tr(lang, 'in apertura', 'opening') : undefined }));
+}
+
+interface AgendaDay {
+  items: { date: string; time: string; status: string; service: string; firstName: string | null; lastName: string | null }[];
+}
+interface CentreDash {
+  stats: { patients: number; screeningsMonth: number; teleOpen: number; reservationsAction: number; docsRequired: number; readyForDelivery: number };
+}
+interface CentreCharges {
+  totals: { dueCents: number; todayCents: number; monthCents: number };
+}
+const SERVICE_NAMES: Record<string, [string, string]> = {
+  hearing_test: ['Test dell’udito', 'Hearing test'],
+  vision_test: ['Test della vista', 'Eye test'],
+  hearing_bundle: ['Test dell’udito + consulto', 'Hearing test + consultation'],
+  vision_bundle: ['Test della vista + consulto', 'Eye test + consultation'],
+  checkup: ['Screening 112', 'Screening 112'],
+  consult: ['Consulto con il medico', 'Doctor consultation'],
+  fitting: ['Apparecchi: prova o consegna', 'Hearing aids: fitting or delivery'],
+};
+const STATUS_NAMES: Record<string, [string, string]> = { arrived: ['Arrivato', 'Arrived'], done: ['Fatto', 'Done'], no_show: ['Non presentato', 'Did not come'] };
+function shiftDay(day: string, k: number): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + k);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The shop a sentence is about: the one named (entered for the Owner, like the shop-view button), else the one he is in. */
+async function shopFor(un: Understood, input: RunInput, say: (s: Shop) => string): Promise<{ name: string; entered: boolean } | CommandReply> {
+  const { person, call } = input;
+  const lang = un.lang;
+  const T = (it: string, en: string) => tr(lang, it, en);
+  const shops = await shopsOf(call);
+  const found = bestShops(un.f, shops);
+  const named = found[0] && (found.length === 1 || found[0].score - found[1]!.score >= 0.15) ? found[0].shop : null;
+  if (named && !(person.inShopView && person.shopName === named.name)) {
+    const r = await call('POST', '/api/shop-view', { locationId: named.id });
+    if (!r.ok) return { intent: un.intent, lang, text: T(`Non riesco a entrare in **${named.name}** in questo momento. Riprova tra poco.`, `I can't get into **${named.name}** right now. Try again shortly.`) };
+    return { name: named.name, entered: true };
+  }
+  if (person.inShopView && person.shopName) return { name: person.shopName, entered: false };
+  return { intent: 'shop.choose', lang, text: found.length > 1 ? T('Ho trovato più negozi con quel nome. Quale?', 'I found more than one shop with that name. Which one?') : T('Di quale negozio?', 'Which shop?'), items: shopChoices(found.length > 1 ? found.map((x) => x.shop) : shops, lang, say) };
 }
 
 async function act(un: Understood, input: RunInput): Promise<CommandReply | null> {
@@ -738,8 +817,8 @@ async function act(un: Understood, input: RunInput): Promise<CommandReply | null
       return {
         ...base,
         text: T(
-          `Ecco cosa puoi chiedermi, ${name || 'Miko'}, a voce o per scritto, in italiano o in inglese:\n- **Aprire una pagina**: «apri le trattative», «portami alle approvazioni»\n- **Entrare in un negozio**: «entra nel negozio San Gennaro», «torna in sede»\n- **Numeri di adesso**: «cosa devo approvare?», «quante trattative abbiamo?», «quanto abbiamo incassato questo mese?»\n- **Il punto della giornata**: «com’è andata oggi?»\n- **Cercare**: «cerca Esposito», «apri la trattativa Farmacia Rossi»\n- **Preparare**: «nuova trattativa», «aggiungi un negozio», «aggiungi una persona»\n- **Aspetto**: «tema scuro», «spegni il suono di avvio»\n- **A mani libere**: «scorri giù», «torna su», «torna indietro», «aggiorna», «ripeti»\n- **Più cose insieme**: «entra nel negozio San Gennaro e poi apri l’agenda»\nCon il microfono in alto ti ascolto di continuo: dimmi un comando dopo l’altro, e «basta» quando hai finito. Le decisioni (approvare, pagare) le prendi tu: io ti porto alla pagina giusta.`,
-          `Here's what you can ask me, ${name || 'Miko'}, by voice or typing, in English or Italian:\n- **Open a page**: "open the deals", "take me to approvals"\n- **Enter a shop**: "go into the San Gennaro shop", "back to head office"\n- **Live numbers**: "what do I need to approve?", "how many deals do we have?", "how much did we take this month?"\n- **Today's summary**: "how did today go?"\n- **Search**: "find Esposito", "open the Farmacia Rossi deal"\n- **Get things ready**: "new deal", "add a shop", "add a person"\n- **Appearance**: "dark mode", "turn off the opening sound"\n- **Hands-free**: "scroll down", "back to the top", "go back", "refresh", "repeat"\n- **Several at once**: "go into the San Gennaro shop and then open the agenda"\nWith the microphone at the top I keep listening: one command after another, and "that's all" when you're done. Decisions (approving, paying) stay with you: I take you to the right page.`,
+          `Ecco cosa puoi chiedermi, ${name || 'Miko'}, a voce o per scritto, in italiano o in inglese:\n- **Aprire una pagina**: «apri le trattative», «portami alle approvazioni»\n- **Entrare in un negozio**: «entra nel negozio San Gennaro», «torna in sede»\n- **Numeri di adesso**: «cosa devo approvare?», «quante trattative abbiamo?», «quanto abbiamo incassato questo mese?»\n- **Il punto della giornata**: «com’è andata oggi?»\n- **In un negozio**: «appuntamenti di oggi», «chi viene domani?», «come va il negozio?», «quanti pazienti abbiamo?» (anche «appuntamenti di oggi a San Gennaro»)\n- **Cercare**: «cerca Esposito», «apri la trattativa Farmacia Rossi»\n- **Preparare**: «nuova trattativa», «aggiungi un negozio», «aggiungi una persona»\n- **Aspetto**: «tema scuro», «spegni il suono di avvio»\n- **A mani libere**: «scorri giù», «torna su», «torna indietro», «aggiorna», «ripeti»\n- **Più cose insieme**: «entra nel negozio San Gennaro e poi apri l’agenda»\nCon il microfono in alto ti ascolto di continuo: dimmi un comando dopo l’altro, e «basta» quando hai finito. Le decisioni (approvare, pagare) le prendi tu: io ti porto alla pagina giusta.`,
+          `Here's what you can ask me, ${name || 'Miko'}, by voice or typing, in English or Italian:\n- **Open a page**: "open the deals", "take me to approvals"\n- **Enter a shop**: "go into the San Gennaro shop", "back to head office"\n- **Live numbers**: "what do I need to approve?", "how many deals do we have?", "how much did we take this month?"\n- **Today's summary**: "how did today go?"\n- **In a shop**: "appointments today", "who's coming tomorrow?", "how is the shop doing?", "how many patients do we have?" (also "appointments today at San Gennaro")\n- **Search**: "find Esposito", "open the Farmacia Rossi deal"\n- **Get things ready**: "new deal", "add a shop", "add a person"\n- **Appearance**: "dark mode", "turn off the opening sound"\n- **Hands-free**: "scroll down", "back to the top", "go back", "refresh", "repeat"\n- **Several at once**: "go into the San Gennaro shop and then open the agenda"\nWith the microphone at the top I keep listening: one command after another, and "that's all" when you're done. Decisions (approving, paying) stay with you: I take you to the right page.`,
         ),
         suggest: [T('Com’è andata oggi?', 'How did today go?'), T('Cosa devo approvare?', 'What do I need to approve?'), T('Entra in un negozio', 'Go into a shop')],
       };
@@ -776,6 +855,9 @@ async function act(un: Understood, input: RunInput): Promise<CommandReply | null
       return { ...base, lang: en ? 'en' : 'it', text: en ? 'Done: the platform is now in English.' : 'Fatto: la piattaforma ora è in italiano.', effects: [{ type: 'appearance', patch: { locale: en ? 'en' : 'it' } }] };
     }
 
+    case 'exit.any':
+      if (!person.inShopView) return { ...base, intent: 'close', quiet: true, text: T('A dopo!', 'See you later!'), effects: [{ type: 'close' }] };
+    // falls through: in a shop, "esci" leaves it
     case 'shop.exit': {
       if (!person.inShopView) return { ...base, text: T('Sei già in sede. 🙂', "You're already at head office. 🙂"), effects: [{ type: 'navigate', to: '/hq' }] };
       const r = await call('DELETE', '/api/shop-view');
@@ -1121,7 +1203,85 @@ async function act(un: Understood, input: RunInput): Promise<CommandReply | null
       };
     }
 
+    case 'shop.agenda':
+    case 'shop.status': {
+      const agenda = un.intent === 'shop.agenda';
+      const where = await shopFor(un, input, (sh) => (agenda ? T(`appuntamenti di oggi a ${sh.name}`, `appointments today at ${sh.name}`) : T(`come va ${sh.name}`, `how is ${sh.name} doing`)));
+      if ('text' in where) return where;
+      const enterFx: CommandEffect[] = where.entered ? [{ type: 'session' }] : [];
+      if (agenda) {
+        const tomorrow = /\b(domani|tomorrow)\b/.test(f);
+        const day = tomorrow ? shiftDay(input.today, 1) : input.today;
+        const r = await call<AgendaDay>('GET', `/api/centre/agenda?day=${day}`);
+        if (!r.ok) return null;
+        const list = r.data.items.filter((x) => x.date === day && x.status !== 'cancelled').sort((a, b) => a.time.localeCompare(b.time));
+        const when = tomorrow ? T('Domani', 'Tomorrow') : T('Oggi', 'Today');
+        const to = `/centre/agenda?day=${day}`;
+        const fx: CommandEffect[] = [...enterFx, ...(where.entered ? [{ type: 'navigate' as const, to }] : [])];
+        if (!list.length) return { ...base, text: T(`${when} a **${where.name}** non ci sono appuntamenti.`, `${when} there are no appointments at **${where.name}**.`), effects: fx, more: { label: T('Apri l’Agenda', 'Open the Calendar'), to } };
+        const done = list.filter((x) => x.status === 'arrived' || x.status === 'done').length;
+        const first = list[0]!.time.slice(0, 5);
+        const lastT = list[list.length - 1]!.time.slice(0, 5);
+        return {
+          ...base,
+          text: T(
+            `${when} a **${where.name}** ${list.length === 1 ? `c’è **1 appuntamento**, alle ${first}` : `ci sono **${list.length} appuntamenti**, dalle ${first} alle ${lastT}`}.${done ? ` ${plural(done, 'paziente è già arrivato', 'pazienti sono già arrivati')}.` : ''}`,
+            `${when} **${where.name}** has ${list.length === 1 ? `**1 appointment**, at ${first}` : `**${list.length} appointments**, from ${first} to ${lastT}`}.${done ? ` ${plural(done, 'patient has', 'patients have')} already arrived.` : ''}`,
+          ),
+          items: list.slice(0, 6).map((x) => ({
+            title: `${x.time.slice(0, 5)} · ${[x.firstName, x.lastName].filter(Boolean).join(' ') || T('Paziente', 'Patient')}`,
+            sub: SERVICE_NAMES[x.service]?.[lang === 'en' ? 1 : 0] ?? x.service,
+            right: x.status === 'booked' ? undefined : (STATUS_NAMES[x.status]?.[lang === 'en' ? 1 : 0] ?? x.status),
+            tone: x.status === 'no_show' ? ('warning' as Tone) : x.status === 'arrived' || x.status === 'done' ? ('success' as Tone) : undefined,
+            to,
+          })),
+          more: { label: T('Apri l’Agenda', 'Open the Calendar'), to },
+          effects: fx,
+          suggest: tomorrow ? undefined : [T('E domani?', 'And tomorrow?')],
+        };
+      }
+      const [dash, money2] = await Promise.all([call<CentreDash>('GET', '/api/centre/dashboard'), call<CentreCharges>('GET', '/api/centre/telemed/charges')]);
+      if (!dash.ok) return null;
+      const st = dash.data.stats;
+      const tt = money2.ok ? money2.data.totals : null;
+      const parts = {
+        it: [
+          `**${plural(st.patients, 'paziente', 'pazienti')}**`,
+          `${plural(st.screeningsMonth, 'screening', 'screening')} questo mese`,
+          st.teleOpen ? `${plural(st.teleOpen, 'consulto', 'consulti')} di teleaudiologia aperti` : '',
+        ].filter(Boolean),
+        en: [`**${plural(st.patients, 'patient', 'patients')}**`, `${plural(st.screeningsMonth, 'screening', 'screenings')} this month`, st.teleOpen ? `${plural(st.teleOpen, 'teleaudiology consultation', 'teleaudiology consultations')} open` : ''].filter(Boolean),
+      };
+      const todo = {
+        it: [st.reservationsAction ? `${plural(st.reservationsAction, 'contratto ODIENS da sistemare', 'contratti ODIENS da sistemare')}${st.docsRequired ? ` (${st.docsRequired} con documenti chiesti dalla sede)` : ''}` : '', st.readyForDelivery ? `${plural(st.readyForDelivery, 'consegna pronta', 'consegne pronte')} da fare` : ''].filter(Boolean),
+        en: [st.reservationsAction ? `${plural(st.reservationsAction, 'ODIENS contract to fix', 'ODIENS contracts to fix')}${st.docsRequired ? ` (${st.docsRequired} with documents asked for by head office)` : ''}` : '', st.readyForDelivery ? `${plural(st.readyForDelivery, 'delivery', 'deliveries')} ready to hand over` : ''].filter(Boolean),
+      };
+      const join = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} ${lang === 'en' ? 'and' : 'e'} ${xs[xs.length - 1]}` : (xs[0] ?? ''));
+      const moneyLine = tt
+        ? T(` Telemedicina: ${money(tt.monthCents, lang)} questo mese${tt.dueCents ? `, ${money(tt.dueCents, lang)} da incassare` : ''}.`, ` Telemedicine: ${money(tt.monthCents, lang)} this month${tt.dueCents ? `, ${money(tt.dueCents, lang)} to collect` : ''}.`)
+        : '';
+      return {
+        ...base,
+        intent: 'shop.status',
+        text: T(
+          `**${where.name}**: ${join(parts.it)}.${todo.it.length ? ` Da fare: ${join(todo.it)}.` : ' Niente in sospeso.'}${moneyLine}`,
+          `**${where.name}**: ${join(parts.en)}.${todo.en.length ? ` To do: ${join(todo.en)}.` : ' Nothing pending.'}${moneyLine}`,
+        ),
+        cards: [
+          { label: T('Pazienti', 'Patients'), value: String(st.patients), to: '/centre/patients' },
+          { label: T('Screening del mese', 'Screenings this month'), value: String(st.screeningsMonth), to: '/centre/audiotest' },
+          { label: T('Contratti da sistemare', 'Contracts to fix'), value: String(st.reservationsAction), tone: st.reservationsAction ? 'warning' : undefined, to: '/centre/reservations' },
+          ...(tt ? [{ label: T('Da incassare', 'To collect'), value: money(tt.dueCents, lang), tone: tt.dueCents ? ('warning' as Tone) : undefined, to: '/centre/incassi' }] : []),
+        ],
+        more: { label: T('Apri la Dashboard del negozio', 'Open the shop dashboard'), to: '/centre' },
+        effects: [...enterFx, ...(where.entered ? [{ type: 'navigate' as const, to: '/centre' }] : [])],
+        suggest: [T('Appuntamenti di oggi', 'Appointments today'), T('Torna in sede', 'Back to head office')],
+      };
+    }
+
     case 'brief': {
+      // In a shop, "com'è andata oggi?" is about that shop (the whole network when the sentence says so).
+      if (person.inShopView && person.shopName && !/\b(rete|sede|network|negozi|shops|tutti|everything|head office)\b/.test(f)) return act({ ...un, intent: 'shop.status' }, input);
       const { month } = monthOf('', input.today);
       const [home, buy, takings] = await Promise.all([call<Home>('GET', '/api/home'), call<Buying>('GET', '/api/buying'), call<Takings>('GET', `/api/hq/telemed/summary?month=${month}`)]);
       if (!home.ok) return null;
@@ -1177,6 +1337,166 @@ export async function confirmCommand(token: string, userId: string, yes: boolean
 }
 
 /** The closest commands to a sentence nobody understood (for a kind "did you mean…?"). */
+// ---------------------------------------------------------------------------------------------------------------
+// The nearest command: when no rule fits, the sentence is compared with everything Oto can do, word by word (typos
+// and word endings forgiven). Clearly one: done. Probably one: "Intendevi «…»?" ("sì" does it). Otherwise the closest
+// few are offered.
+
+interface Candidate {
+  /** What it does (the intent the sentence below is understood as). */
+  intent: string;
+  /** The sentence that does it, in both languages (said to Oto when chosen). */
+  it: string;
+  en: string;
+  /** Words that name it (any one is needed). */
+  keys: string[];
+  /** Words that fit it (help, never enough alone). */
+  also?: string[];
+  /** The pages it is about: a page and its numbers are the same thing ("apri le richieste" / "ci sono richieste?"). */
+  family: string[];
+  /** The page's own name, in both languages ("provvigioni", "commissions"): saying it points here first. */
+  names?: string[];
+}
+
+const words = (list: string[]) => [...new Set(list.flatMap((p) => fold(p).split(' ')).filter((w) => w.length >= 3 && !FILLER.has(w)))];
+
+const PLACE_KEY_SKIP: Record<string, string[]> = { settings: ['firma', 'poteri', 'approvazione', 'regole'], rules: ['regole'], shopview: ['entra'] };
+
+let CANDIDATES: Candidate[] | null = null;
+export function candidates(): Candidate[] {
+  if (CANDIDATES) return CANDIDATES;
+  const out: Candidate[] = [];
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  for (const pl of PLACES) {
+    if (pl.id === 'appearance' || pl.id === 'security') continue;
+    // Words that belong to another page's job are not this page's name ("poteri di firma" in Settings).
+    const skip = PLACE_KEY_SKIP[pl.id] ?? [];
+    const names = words([pl.words[0]!, pl.en.replace(/^(the|your)\s+/i, '')]).filter((w) => !['and', 'the', 'your', 'shop', 'head'].includes(w));
+    out.push({ intent: 'navigate', it: `Apri ${pl.it}`, en: `Open ${pl.en}`, keys: words(pl.words).filter((w) => !skip.includes(w)), also: words(['pagina', 'sezione', 'page', 'vai', 'apri', 'mostra', 'open', 'show']), family: [pl.id], names });
+  }
+  const FAMILY: Record<string, string[]> = {
+    'status.approvals': ['approvals'],
+    'status.overdue': ['deals', 'buying'],
+    'status.expiring': ['deals', 'approvals'],
+    'status.deals': ['deals', 'buying'],
+    'status.shops': ['locations'],
+    'status.supplies': ['requests'],
+    'status.contracts': ['contracts', 'deliveries'],
+    'status.commissions': ['commissions', 'payments'],
+    'status.takings': ['takings'],
+    'status.clinical': ['tele', 'screenings', 'checkups', 'vision'],
+    'create.deal': ['deals'],
+    'create.shop': ['locations'],
+    'create.user': ['users'],
+  };
+  const add = (intent: string, it: string, en: string, keys: string[], also: string[] = []) => out.push({ intent, it, en, keys: words(keys), also: words(also), family: FAMILY[intent] ?? [intent] });
+  add('status.approvals', 'Cosa devo approvare?', 'What do I need to approve?', ['approvare', 'approvazioni', 'approvazione', 'approve', 'approvals', 'firmare', 'via libera', 'autorizzare', 'authorise', 'sign off'], ['attesa', 'devo', 'decidere', 'waiting', 'pending', 'need']);
+  add('status.overdue', 'Quali trattative sono in ritardo?', 'Which deals are overdue?', ['ritardo', 'ritardi', 'ferme', 'bloccate', 'scadute', 'overdue', 'late', 'stuck', 'delayed'], ['trattative', 'deals', 'azioni']);
+  add('status.expiring', 'Quali offerte stanno scadendo?', 'Which offers are expiring?', ['scadenza', 'scadono', 'scadendo', 'expiring', 'expire'], ['offerte', 'offers', 'lettere']);
+  add('status.today', 'Cosa mi aspetta oggi?', "What's waiting for me today?", ['aspetta', 'impegni', 'fare oggi', 'todo', 'tasks', 'waiting'], ['oggi', 'today', 'giornata']);
+  add('status.deals', 'Quante trattative abbiamo?', 'How many deals do we have?', ['trattative', 'acquisizioni', 'pipeline', 'deals', 'acquisitions'], ['quante', 'numero', 'many', 'punto', 'stato', 'andamento']);
+  add('status.shops', 'Quanti negozi sono aperti?', 'How many shops are open?', ['negozi', 'farmacie', 'punti vendita', 'shops', 'stores'], ['aperti', 'attivi', 'quanti', 'open', 'active', 'many']);
+  add('status.supplies', 'Ci sono richieste di materiale?', 'Any materials requests?', ['richieste', 'materiale', 'materiali', 'toner', 'ordini', 'spedire', 'supplies', 'requests', 'materials', 'orders'], ['negozi', 'shops']);
+  add('status.contracts', 'Ci sono contratti da controllare?', 'Any contracts to check?', ['contratti', 'prenotazioni', 'consegne', 'odiens', 'contracts', 'reservations', 'deliveries'], ['controllare', 'documenti', 'check', 'documents']);
+  add('status.commissions', 'Provvigioni da approvare', 'Commissions to approve', ['provvigioni', 'pagamenti', 'bonifici', 'commissions', 'payouts', 'transfers'], ['approvare', 'pagare', 'approve', 'pay']);
+  add('status.takings', 'Quanto abbiamo incassato questo mese?', 'How much did we take this month?', ['incassato', 'incassi', 'soldi', 'guadagnato', 'fatturato', 'ricavi', 'euro', 'telemedicina', 'takings', 'money', 'revenue', 'earned', 'income'], ['mese', 'month', 'oggi', 'today']);
+  add('status.clinical', 'Ci sono avvisi clinici?', 'Any clinical alerts?', ['avvisi', 'allarmi', 'clinici', 'clinica', 'consulti', 'teleaudiologia', 'screening', 'referti', 'alerts', 'clinical', 'consults'], ['medico', 'doctor']);
+  add('brief', 'Com’è andata oggi?', 'How did today go?', ['riepilogo', 'riassunto', 'situazione', 'panoramica', 'giornata', 'andata', 'punto', 'problemi', 'sistemare', 'numeri', 'messi', 'summary', 'overview', 'recap', 'briefing', 'problems', 'issues', 'numbers'], ['oggi', 'today', 'rete', 'network']);
+  add('notifications', 'Ho notifiche?', 'Any notifications?', ['notifiche', 'notifica', 'novita', 'messaggi', 'campanella', 'notifications', 'messages', 'bell'], ['nuove', 'new', 'leggi', 'read']);
+  add('help', 'Cosa puoi fare?', 'What can you do?', ['comandi', 'aiuto', 'help', 'commands', 'capacita'], ['puoi', 'fare', 'can']);
+  add('shop.agenda', 'Appuntamenti di oggi', 'Appointments today', ['appuntamenti', 'appuntamento', 'calendario', 'prenotati', 'visite', 'appointments', 'appointment', 'bookings'], ['oggi', 'domani', 'today', 'tomorrow', 'agenda']);
+  add('shop.status', 'Come va il negozio?', 'How is the shop doing?', ['pazienti', 'patients', 'clienti'], ['negozio', 'farmacia', 'shop', 'numeri', 'situazione', 'quanti', 'many']);
+  add('shop.enter', 'Entra in un negozio', 'Go into a shop', ['entra', 'entrare', 'dentro', 'enter', 'inside', 'vista negozio', 'shop view'], ['negozio', 'farmacia', 'shop', 'store']);
+  add('shop.exit', 'Torna in sede', 'Back to head office', ['sede', 'head office', 'headquarters', 'esci', 'uscire', 'leave'], ['torna', 'back', 'centrale']);
+  add('create.deal', 'Nuova trattativa', 'New deal', ['trattativa', 'deal'], ['nuova', 'nuovo', 'crea', 'aggiungi', 'new', 'add', 'create']);
+  add('create.shop', 'Aggiungi un negozio', 'Add a shop', ['negozio', 'farmacia', 'shop', 'store'], ['nuovo', 'aggiungi', 'crea', 'new', 'add', 'create']);
+  add('create.user', 'Aggiungi una persona', 'Add a person', ['persona', 'utente', 'collega', 'dipendente', 'person', 'user', 'colleague', 'staff'], ['nuovo', 'nuova', 'aggiungi', 'invita', 'new', 'add', 'invite']);
+  add('theme.dark', 'Tema scuro', 'Dark mode', ['scuro', 'notte', 'nero', 'dark', 'night'], ['tema', 'schermo', 'theme', 'mode']);
+  add('theme.light', 'Tema chiaro', 'Light mode', ['chiaro', 'giorno', 'bianco', 'light', 'day'], ['tema', 'schermo', 'theme', 'mode']);
+  add('sound.off', 'Spegni il suono di avvio', 'Turn off the opening sound', ['suono', 'carillon', 'musica', 'musichetta', 'sound', 'chime'], ['spegni', 'togli', 'off']);
+  CANDIDATES = out;
+  return out;
+}
+
+/** Whether a word said fits a word of a command (same word, same root, or a slip of a letter or two). */
+function fits(w: string, k: string): boolean {
+  if (w === k) return true;
+  const short = Math.min(w.length, k.length);
+  // Same root: "richiesto" / "richieste", "firma" / "firmare" (not "settimana" / "settings").
+  const root = Math.min(6, short);
+  if (short >= 5 && w.slice(0, root) === k.slice(0, root) && Math.abs(w.length - k.length) <= 4) return true;
+  if (short >= 4) return editDistance(w, k, 2) <= (short >= 9 ? 2 : 1);
+  return false;
+}
+
+export interface Guess {
+  /** The command to do now (clearly the one). */
+  act?: Candidate;
+  /** The command to offer as "Intendevi…?" (probably the one). */
+  ask?: Candidate;
+  /** The closest commands, best first. */
+  near: Candidate[];
+}
+
+/** The nearest commands to a sentence the rules did not understand (null: nothing near, or a "how do I" question). */
+export function guessCommand(text: string, opts: { shopWords?: Set<string> } = {}): Guess | null {
+  const core = speechCore(text);
+  if (!core) return null;
+  // Filler words stay as they are (never "corrected" into a command word: "stuff" is not "staff").
+  const f = normalise(core, new Set([...(opts.shopWords ?? []), ...LEAD_WORDS, ...NEUTRAL]));
+  if (hasConcept(f, 'howto')) return null;
+  // Words about when or which ("della settimana", "this month", "nuovi") do not name a command: left out.
+  const said = f.split(' ').filter((w) => w.length >= 3 && !FILLER.has(w) && !/^\d+$/.test(w) && !LEAD_WORDS.has(w) && !NEUTRAL.has(w));
+  if (!said.length) return null;
+  // Adding something needs a word for adding ("utenti attivi" is not "add a user").
+  const creating = hasConcept(f, 'create');
+  const all = candidates().filter((c) => creating || !c.intent.startsWith('create.'));
+  // A word that names many commands ("negozi") says less than one that names a single one ("bonifici").
+  const weight = said.map((w) => {
+    const n = all.filter((c) => c.keys.some((k) => fits(w, k))).length;
+    return n ? 1 / Math.sqrt(n) : 0.6;
+  });
+  const total = weight.reduce((a, b) => a + b, 0);
+  const scored = all
+    .map((c) => {
+      let got = 0;
+      let keyHits = 0;
+      let named = false;
+      said.forEach((w, i) => {
+        if (c.keys.some((k) => fits(w, k))) {
+          got += weight[i]!;
+          keyHits++;
+          // The page's own name ("provvigioni" for Commissions, not for its Payments sub-page).
+          if (c.names?.some((n) => fits(w, n))) named = true;
+        } else if (c.also?.some((k) => fits(w, k))) got += weight[i]! * 0.5;
+      });
+      return { c, score: keyHits ? Math.min(1, got / total) + (named && c.intent === 'navigate' ? 0.12 : 0) : 0 };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+  if (!scored.length) return null;
+  const same = (a: Candidate, b: Candidate) => a.family.some((x) => b.family.includes(x));
+  // A page and its numbers about equally near: the numbers when the sentence asks, the page when it says "open".
+  if (scored[1] && same(scored[0]!.c, scored[1].c) && scored[0]!.score - scored[1].score < 0.08) {
+    const opening = hasConcept(f, 'open');
+    const pick = scored.slice(0, 2).find((x) => (x.c.intent === 'navigate') === opening && (opening || x.c.intent.startsWith('status.')));
+    if (pick && pick !== scored[0]) scored.splice(scored.indexOf(pick), 1), scored.unshift(pick);
+  }
+  const [top, ...rest] = scored;
+  const second = rest.find((x) => !same(x.c, top!.c));
+  const gap = top!.score - (second?.score ?? 0);
+  // The closest few, one per page.
+  const near: Candidate[] = [];
+  for (const x of scored) if (x.score >= 0.3 && near.length < 3 && !near.some((n) => same(n, x.c))) near.push(x.c);
+  if (top!.score >= 0.75 && gap >= 0.2) return { act: top!.c, near };
+  if (top!.score >= 0.45 && gap >= 0.1) return { ask: top!.c, near };
+  return near.length ? { near } : null;
+}
+const NEUTRAL = new Set(
+  'oggi ieri domani settimana mese anno giorno giorni stamattina stasera adesso ora today yesterday tomorrow week month year day days now this that these those questa questo questi queste quella quello quelli quelle mio mia miei mie my our nostro nostra nostri nostre tutti tutte all every ultimo ultima ultimi last scorso scorsa previous'.split(' '),
+);
+const LEAD_WORDS = new Set('oto otto ok okay dai allora ora adesso per favore please can you could would puoi potresti mi me ehi hey and then poi vorrei voglio fammi dimmi dammi sapere quella quello cosa cose qualcosa thing things something the stuff about regarding riguardo circa roba tipo'.split(' '));
+
 export function nearCommands(text: string, lang: Lang): string[] {
   const f = fold(text);
   const out: string[] = [];

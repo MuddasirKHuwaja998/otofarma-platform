@@ -1,0 +1,194 @@
+[
+ {
+  "id": "telemed.overview",
+  "title": "The Telemedicine section",
+  "a": "**Telemedicine** is the green box highlighted in the menu and on the Dashboard, with the shop's services:\n- **AUDIOTEST**: hearing test with headphones\n- **VISTATEST**: vision test on the screen\n- **Screening 112**: the check-up by areas (112 tests in 16 areas)\n- **Teleaudiology**: video visit with head office's specialist",
+  "go": "Open the Dashboard"
+ },
+ {
+  "id": "telemed.prices",
+  "title": "Test prices",
+  "a": "Price of each screening (AUDIOTEST, VISTATEST), **VAT included**:\n- **Test on its own: € 20**\n- **Doctor consultation after the test: + € 29**\n- **Test + consultation booked together: € 49**\n**Screening 112: € 20 per area**, with all the tests of the area.\nWhen a test is completed, the price appears under the result and in **Telemedicine → Prices and takings**, to be collected in the shop.",
+  "go": "Open Prices and takings"
+ },
+ {
+  "id": "audiotest.overview",
+  "title": "What AUDIOTEST is",
+  "a": "**AUDIOTEST** is a short hearing screening with headphones, **ear by ear**, at **500, 1,000, 2,000 and 4,000 Hz**. The patient presses **I heard it** each time they hear a sound. At the end you get a clear result to explain to the patient; the result also reaches head office.",
+  "go": "Open AUDIOTEST"
+ },
+ {
+  "id": "audiotest.start",
+  "title": "Starting an AUDIOTEST",
+  "a": "1. **Dashboard → Hearing test** (or the **AUDIOTEST** menu).\n2. Choose the patient (or **New patient**) → **Start the test**.\n3. Follow the screen: **Next** → **headphone** check → **room and volume** → **Hand over to the patient** → **Start the test**.\n4. The patient presses **I heard it** at each sound. At the end the result opens.",
+  "more": "Step by step:\n1. Seat the patient in a quiet room and plug in the headphones (wired is best).\n2. **Hearing test** → choose the patient → **Start the test** → **Next**.\n3. **Headphones**: **Play sound 1** → the patient points **Right**; **Play sound 2** → **Left** → **Next**.\n4. **Room and volume**: the noise is measured by itself; tick **Volume set as indicated** → **Hand over to the patient**.\n5. The patient reads **Ready? Let’s begin**, presses **Start the test** and then **I heard it** at each sound. Halfway: **Continue** for the other ear.\n6. At the end the result opens: explain it and, if needed, suggest Teleaudiology.",
+  "go": "Open AUDIOTEST"
+ },
+ {
+  "id": "audiotest.duration",
+  "title": "How long AUDIOTEST takes",
+  "a": "The test itself takes about **3–4 minutes** (two ears, four frequencies), plus a minute for the headphone and room checks. The pauses between sounds vary on purpose, so the patient can't guess."
+ },
+ {
+  "id": "audiotest.headphones",
+  "title": "The headphone check",
+  "a": "Before the test: **Play sound 1** (it must be heard on the **Right**) and **Play sound 2** (on the **Left**). If they're swapped, turn the headphones round (R on the right ear). If nothing is heard, try **louder** or check the connection. Wired headphones are best: Bluetooth ones can delay the sounds."
+ },
+ {
+  "id": "audiotest.room",
+  "title": "Room and volume",
+  "a": "The **Room and volume** step measures the room's noise by itself for 3 seconds with the microphone. If it's noisy, move somewhere quieter or tick **I confirm the room is quiet**. Then tick **Volume set as indicated** and press **Hand over to the patient**."
+ },
+ {
+  "id": "audiotest.mic",
+  "title": "Microphone permission",
+  "a": "The microphone is only used to **measure the room's noise**: it records nothing. Press **Allow**. If you blocked it, the test runs anyway: tick **I confirm the room is quiet**. To turn it back on, tap the padlock next to the site's address and allow the microphone."
+ },
+ {
+  "id": "audiotest.no_sound",
+  "title": "No sound is heard",
+  "a": "Check: **headphones plugged in** and chosen as the audio output, **device volume** up, silent mode off (on iPhone/iPad the side switch), Bluetooth on if the headphones are wireless. Then press **Play sound 1** again. If the patient still can't hear one ear, choose **Heard nothing**: the test carries on anyway."
+ },
+ {
+  "id": "audiotest.pause",
+  "title": "Pausing the test",
+  "a": "During the test press **Pause**, then **Resume**. If the screen turns off or you switch app, the test **pauses by itself** and waits for you to tap **Resume**: the interrupted sound isn't counted."
+ },
+ {
+  "id": "audiotest.exit",
+  "title": "Leaving a test halfway",
+  "a": "Tap the **X** at the top right and confirm: the test is **cancelled** and you go back to the patient's file. You can start a new one straight away."
+ },
+ {
+  "id": "audiotest.press",
+  "title": "How the patient answers",
+  "a": "The patient presses the big **I heard it** button (or the **space bar**) every time they hear a sound, even a faint one. There are check pauses **with no sound**: if they press at random, the result is marked as less reliable. Halfway, **\"Now the other ear\"** appears → **Continue**."
+ },
+ {
+  "id": "audiotest.result",
+  "title": "Reading the AUDIOTEST result",
+  "a": "The result says whether hearing is **Within range** or **Assessment recommended**, ear by ear, with the **hearing profile** (chart). It can come out **Incomplete** or **less reliable** if the test was interrupted or the patient pressed at random. It isn't a diagnosis: when an assessment is recommended, suggest **Teleaudiology**."
+ },
+ {
+  "id": "audiotest.next",
+  "title": "After AUDIOTEST",
+  "a": "From the result you can: suggest a **Teleaudiology visit** with the specialist, or start an **ODIENS contract** for hearing aids (button under the result, or from the patient's file). Print the result for the patient."
+ },
+ {
+  "id": "audiotest.print",
+  "title": "Printing the AUDIOTEST result",
+  "a": "On the result page press **Print**: out comes the hearing profile to give the patient. You'll always find it in the patient's file, **Screenings** section."
+ },
+ {
+  "id": "audiotest.trial",
+  "title": "Trial mode",
+  "a": "Until the **Otofarma clinical team** approves the protocol, AUDIOTEST (and VISTATEST) are in **trial mode**: results are for demonstration and training. When head office approves the protocol, the label disappears."
+ },
+ {
+  "id": "audiotest.calibration",
+  "title": "Calibrated headphones",
+  "a": "With **ordinary headphones** the result is **indicative** (not in dB HL). With headphones **calibrated** by head office (in **Clinical settings**) the levels are measured. Before the test, in the **Get ready** window, you can see which kind you're using."
+ },
+ {
+  "id": "audiotest.stuck",
+  "title": "AUDIOTEST won’t start or gets stuck",
+  "a": "Check: **headphones plugged in** and **volume** up. In the **Room and volume** step, the button to go on becomes active when you tick **Volume set as indicated** and, if the noise wasn't measured (for example the microphone wasn't allowed), also **I confirm the room is quiet**. The test **pauses by itself** if you switch app or turn off the screen: press **Resume**. If the page stays frozen, **Reload the page**: results already recorded aren't lost."
+ },
+ {
+  "id": "vista.overview",
+  "title": "What VISTATEST is",
+  "a": "**VISTATEST** is a vision screening on the screen, guided by the operator, with **7 tests**: distance and near acuity, astigmatism, duochrome, Amsler grid, contrast and colours. It takes about **10 minutes**, a **tape measure** and a **credit card** to calibrate the screen. It's indicative: it doesn't replace the ophthalmologist.",
+  "go": "Open VISTATEST"
+ },
+ {
+  "id": "vista.start",
+  "title": "Starting a VISTATEST",
+  "a": "1. **Dashboard → Eye test** (or the **VISTATEST** menu) and choose the patient.\n2. **Calibration**: credit card on the rectangle (only the first time on the device).\n3. Choose **distance**, **correction** and tick the 4 **test conditions**.\n4. In the green box **Run the tests in order** press **Start the tests**.",
+  "more": "Step by step:\n1. **Eye test** → choose the patient.\n2. **Calibration**: lay a credit card on the green rectangle and move the slider until they match.\n3. **Distance**: with a tablet usually 2 m, measured with a tape measure.\n4. **Correction**: glasses, lenses or none; tick the 4 conditions (brightness at maximum, room well lit, night mode off, distance measured).\n5. **Start the tests**: the patient says where the E points and you tap the arrow. Between one test and the next press **Next**.\n6. **Finish screening** and print the report.",
+  "go": "Open VISTATEST"
+ },
+ {
+  "id": "vista.calibration",
+  "title": "Screen calibration",
+  "a": "Lay a **credit card** (or the health card) on the green rectangle and move the **slider** until the widths match. That way the letters are the right size. The calibration stays saved **on that device**: you redo it only if you change tablet or screen."
+ },
+ {
+  "id": "vista.distance",
+  "title": "Distance from the screen",
+  "a": "Choose **50 cm, 1 m, 2 m or 3 m** in **Distance from the screen**: with a tablet usually **2 m**. Measure the distance with a **tape measure** (it's one of the conditions to tick). Near vision, instead, is always done at **40 cm**."
+ },
+ {
+  "id": "vista.conditions",
+  "title": "Test conditions",
+  "a": "Before the tests tick the 4 **Test conditions**: **screen brightness at maximum**, **room well lit without reflections**, **night mode and blue-light filter off**, **distance measured with a tape measure**. They go into the report."
+ },
+ {
+  "id": "vista.glasses",
+  "title": "With or without glasses",
+  "a": "The test is done with the **glasses or lenses the patient normally wears**. Note it in **Correction worn during the tests** (glasses, contact lenses, none). For near vision they need their reading glasses, if they use them."
+ },
+ {
+  "id": "vista.guided",
+  "title": "The tests in order",
+  "a": "Press **Start the tests**: the screen moves from one test to the next by itself. At the end of each one **Test complete** → **Next: …** appears. You can **Skip this test** at the top, or **Exit** to go back to the summary. At the last test press **Finish screening**."
+ },
+ {
+  "id": "vista.answer",
+  "title": "How to answer the E letters",
+  "a": "The patient says **which way the E is open** (up, down, right, left) and you tap the matching **arrow** (or use the keyboard arrows). If they're not sure, they must **try to guess**: it's part of the method. There are **2 series per eye**, with the other eye covered by the palm."
+ },
+ {
+  "id": "vista.near",
+  "title": "Near vision",
+  "a": "In **near vision** the patient holds the screen at **40 cm** (measured with the tape measure), **with both eyes open** and their reading glasses if they use them, and says where the E points. Two series."
+ },
+ {
+  "id": "vista.other_tests",
+  "title": "Astigmatism, duochrome, Amsler, contrast and colours",
+  "a": "- **Astigmatism**: a fan of lines; the patient says whether some look darker.\n- **Duochrome**: letters on red and green, to see on which they're sharper.\n- **Amsler grid**: one eye at a time at 30–35 cm, reporting wavy or missing areas.\n- **Contrast**: Es getting fainter and fainter.\n- **Colours**: finding the tile that's different."
+ },
+ {
+  "id": "vista.result",
+  "title": "VISTATEST results",
+  "a": "Each test has an outcome: **Within range**, **Borderline** or **To look into**, with its reliability and a recommendation (for example a visit to the optometrist or the ophthalmologist). Acuity is in **logMAR** and in **tenths**. After **Finish screening** the report can be printed and is visible at head office."
+ },
+ {
+  "id": "vista.print",
+  "title": "Printing the VISTATEST report",
+  "a": "After **Finish screening** open the VISTATEST and press **Print**: the report holds results, test conditions and recommendations. You'll find it in the patient's file, **VISTATEST** section."
+ },
+ {
+  "id": "vista.emergency",
+  "title": "Emergency signs for the eyes",
+  "a": "If the patient has a **sudden loss of sight**, **flashes**, a **dark curtain** or **eye pain**: call **112** straight away or send them to the **emergency department**. VISTATEST is only a screening and must not be done in these cases."
+ },
+ {
+  "id": "vista.resume",
+  "title": "Resuming a VISTATEST left halfway",
+  "a": "Open **VISTATEST**: the half-done screening is in the list as **In progress**. Open it and press **Continue with the next test**: you pick up from the tests still missing.",
+  "go": "Open VISTATEST"
+ },
+ {
+  "id": "vista.stuck",
+  "title": "VISTATEST won’t start or gets stuck",
+  "a": "Check in order: 1) **Calibration**: lay a card on the rectangle and move the slider until it matches (while it says **Not calibrated** the tests don't start). 2) **Distance**: if \"too small for the screen\" appears, choose a shorter distance. 3) To go on press **Next** (or **Skip this test**). If the page stays frozen, press **Reload the page**: tests already done stay saved and you pick up where you were."
+ },
+ {
+  "id": "tele.overview",
+  "title": "What Teleaudiology is",
+  "a": "With **Teleaudiology** the shop asks for a **video visit** with an Otofarma Holding specialist. Head office's **Teleaudiology desk** sets the time, does the visit and sends the **report**, which you'll find in the patient's file.",
+  "go": "Open Teleaudiology"
+ },
+ {
+  "id": "tele.request",
+  "title": "Asking for a teleaudiology visit",
+  "a": "Go to **Teleaudiology → New consultation**, choose the patient, give the reason and the preferred time and confirm the consent. Head office's desk answers with the time set.",
+  "go": "Open Teleaudiology"
+ },
+ {
+  "id": "tele.status",
+  "title": "Following a consultation",
+  "a": "In **Teleaudiology** you see each consultation with its status (requested, scheduled, completed) and the time. When the specialist has finished, the **report** is in the consultation and in the patient's file.",
+  "go": "Open Teleaudiology"
+ }
+]

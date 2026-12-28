@@ -4,14 +4,16 @@ import { ASSISTANT_DIR } from './knowledge.js';
 import { fold, STOPWORDS } from './nlp.js';
 
 /**
- * A little conversation, in Italian only (Miko, December 2026: "a little hi, hello, how are you, come va"): greetings,
- * thanks, who are you… From smalltalk.json, so the lines can be changed without touching code.
+ * A little conversation (Miko, December 2026: "a little hi, hello, how are you, come va"): greetings, thanks, who are
+ * you… in Italian and English. From smalltalk.json, so the lines can be changed without touching code.
  */
 
 interface RuleFile {
   id: string;
   patterns: string[];
   replies: string[];
+  /** The same lines in English (said when the person writes or speaks English). */
+  replies_en?: string[];
   /** Only when the message is nothing but this (no real question in it). */
   alone?: boolean;
 }
@@ -81,16 +83,18 @@ export function matchSmallTalk(text: string, isQuestion: (rest: string) => boole
   return null;
 }
 
-/** "Buongiorno", "Buon pomeriggio" or "Buonasera", by the time in Italy. */
-export function greetingNow(now = new Date()): string {
+/** "Buongiorno", "Buon pomeriggio" or "Buonasera" (or the English ones), by the time in Italy. */
+export function greetingNow(now = new Date(), lang: 'it' | 'en' = 'it'): string {
   const h = Number(new Intl.DateTimeFormat('it-IT', { hour: 'numeric', hour12: false, timeZone: 'Europe/Rome' }).format(now));
+  if (lang === 'en') return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   return h < 12 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera';
 }
 
-export function fillSmallTalk(line: string, name: string, now = new Date()): string {
-  const time = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(now);
-  const date = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Rome' }).format(now);
-  let s = line.replace(/\{greeting\}/g, greetingNow(now)).replace(/\{time\}/g, time).replace(/\{date\}/g, date);
+export function fillSmallTalk(line: string, name: string, now = new Date(), lang: 'it' | 'en' = 'it'): string {
+  const loc = lang === 'en' ? 'en-GB' : 'it-IT';
+  const time = new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(now);
+  const date = new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Rome' }).format(now);
+  let s = line.replace(/\{greeting\}/g, greetingNow(now, lang)).replace(/\{time\}/g, time).replace(/\{date\}/g, date);
   s = name ? s.replace(/\{name\}/g, name) : s.replace(/\s*\{name\}/g, '').replace(/,\s*([,:!.?])/g, '$1');
   return s.replace(/\s+([,.:!?])/g, '$1').trim();
 }

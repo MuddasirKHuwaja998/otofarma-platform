@@ -43,6 +43,8 @@ interface Reply {
   more?: boolean;
   suggest?: string[];
   command?: CommandReply;
+  /** The language the reply is written in (the voice reads it in that language). */
+  lang?: 'it' | 'en';
 }
 interface TopicSection {
   id: string;
@@ -277,7 +279,9 @@ export function Assistant() {
   const { i18n } = useTranslation();
   const owner = !!(s as { owner?: boolean } | undefined)?.owner;
   const [micLang, setMicLang] = useState<'it' | 'en'>(() => (store.get('oto-mic-lang') === 'en' ? 'en' : 'it'));
-  const listenLang: 'it' | 'en' = owner ? micLang : 'it';
+  const uiLang: 'it' | 'en' = i18n.language === 'en' ? 'en' : 'it';
+  // The Owner chooses the listening language (IT / EN); everyone else is heard in the platform's language.
+  const listenLang: 'it' | 'en' = owner ? micLang : uiLang;
   const rec = useRef<Listening | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -480,6 +484,7 @@ export function Assistant() {
     }
     primeSpeech();
     speak(m.text, {
+      lang: m.reply?.lang ?? uiLang,
       onStart: () => {
         setReading(m.key);
         setSpeaking(true);
@@ -519,6 +524,19 @@ export function Assistant() {
         void answerConfirm(waiting, YES.test(said), via);
         return;
       }
+      // "Intendevi «…»?" answered: "sì" does it, "no" asks for other words.
+      const lastBot = [...msgs].reverse().find((m) => m.from === 'bot');
+      const guess = lastBot?.reply?.command?.guess;
+      if (guess && (YES.test(said) || NO.test(said))) {
+        if (YES.test(said)) {
+          void ask({ message: guess }, shown, via);
+          return;
+        }
+        const text = t('voice.guessNo', { lng: lastBot?.reply?.lang ?? uiLang });
+        setMsgs((m) => [...m, { key: nextKey(), from: 'me', text: shown }, { key: nextKey(), from: 'bot', text, reply: { kind: 'smalltalk', text, feedback: false, lang: lastBot?.reply?.lang } as Reply }]);
+        if (via === 'voice') say(text, lastBot?.reply?.lang ?? listenLang);
+        return;
+      }
     }
     busyRef.current = true;
     stopSpeaking();
@@ -528,7 +546,10 @@ export function Assistant() {
     setBusy(true);
     const started = Date.now();
     try {
-      const r = await post<{ reply: Reply; messageId: string; heard?: string }>('/api/assistant/ask', { ...body, via, page: location.pathname, context: ctx.current });
+      // Spoken: the listening language. Typed or tapped: the words decide; a tie ("2", "sì", a choice) stays in the
+      // language the conversation is in, else the platform's.
+      const talking = [...msgs].reverse().find((m) => m.from === 'bot' && m.reply?.lang)?.reply?.lang;
+      const r = await post<{ reply: Reply; messageId: string; heard?: string }>('/api/assistant/ask', { ...body, via, lang: via === 'voice' ? listenLang : (talking ?? uiLang), page: location.pathname, context: ctx.current });
       // Understood from another hearing of the same words: the message shows what was understood.
       if (r.heard) {
         const heard = r.heard;
@@ -540,7 +561,7 @@ export function Assistant() {
       setMsgs((m) => [...m, { key: nextKey(), from: 'bot', text: r.reply.text, reply: r.reply, messageId: r.messageId, rated: null }]);
       remember(r.reply);
       if (r.reply.command) void applyEffects(r.reply.command);
-      if (via === 'voice' && !r.reply.command?.quiet) say(r.reply.text, r.reply.command?.lang ?? (owner && r.reply.kind !== 'answer' ? listenLang : 'it'));
+      if (via === 'voice' && !r.reply.command?.quiet) say(r.reply.text, r.reply.lang ?? r.reply.command?.lang ?? listenLang);
     } catch {
       setMsgs((m) => [...m, { key: nextKey(), from: 'bot', text: t('assistant.offline') }]);
     } finally {
@@ -863,7 +884,7 @@ export function Assistant() {
                       <p className="max-w-[84%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-accent px-3.5 py-2 text-[15px] text-accent-fg sm:text-[14px]">{m.text}</p>
                     </div>
                   ) : (
-                    <div key={m.key} className="flex items-end gap-2">
+                    <div key={m.key} className="flex items-end gap-2" data-from="bot">
                       <BotFace size={30} />
                       <div className="grid min-w-0 max-w-[90%] flex-1 gap-2 sm:max-w-[88%]">
                         <div className="w-fit max-w-full rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5 text-[15px] leading-relaxed sm:text-[14px]">

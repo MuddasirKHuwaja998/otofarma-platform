@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hello, respond, starters, topics, type Person } from '../modules/assistant/conversation.js';
 import { Engine } from '../modules/assistant/engine.js';
 import { loadKnowledge } from '../modules/assistant/knowledge.js';
+import { candidates, understand } from '../modules/assistant/commands.js';
 import { redact } from '../modules/assistant/routes.js';
 import { login, type Client, type TestCtx, setup } from './helpers.js';
 
@@ -130,6 +131,39 @@ describe('assistant: understanding', () => {
     const both = respond(engine, shop, 'buongiorno, dove trovo odiens?');
     expect(both.entryId).toBe('odiens.overview');
     expect(both.text).toMatch(/^(Buongiorno|Buon pomeriggio|Buonasera), Anna!/);
+  });
+
+  it('answers in English when the person writes or speaks English: every topic, small talk, choices and fallbacks', () => {
+    // Every topic has its English answer (and button and "explain more" where the Italian one has them).
+    for (const e of engine.entries) {
+      expect(e.en?.a, e.id).toBeTruthy();
+      expect(!!e.en?.go, `${e.id} go`).toBe(!!e.go);
+      expect(!!e.en?.more, `${e.id} more`).toBe(!!e.more);
+    }
+    const anna = { ...shop, lang: 'en' as const };
+    const r = respond(engine, anna, 'how do I register a new patient?');
+    expect(r.kind).toBe('answer');
+    expect(r.text).toContain('Patients → New patient');
+    expect(r.actions?.[0]?.label).toBe('Open Patients');
+    expect(r.related?.every((x) => /^[A-Z]/.test(x.title))).toBe(true);
+    // The same question in Italian, from the same person with Italian chosen: Italian.
+    expect(respond(engine, { ...shop, lang: 'it' }, 'come registro un nuovo paziente').text).toContain('Pazienti → Nuovo paziente');
+    expect(respond(engine, anna, 'hello').text).toMatch(/How can I help|Tell me|I'm here/);
+    expect(respond(engine, anna, 'thank you').text).toMatch(/welcome|Not at all|pleasure/);
+    expect(respond(engine, anna, 'what is the weather like tomorrow').text).not.toMatch(/Di questo|Posso aiutarti/);
+    const more = respond(engine, anna, 'explain more', { last: 'patients.register' });
+    expect(more.text).toContain('Here it is in detail');
+    const lost = respond(engine, anna, 'blorp the frobnicator settings quantum');
+    expect(lost.text).not.toMatch(/Mi dispiace|Non sono sicuro|Posso aiutarti/);
+  });
+
+  it('can say every command it offers as "Intendevi…?" (each one is understood as itself)', () => {
+    const shopWords = new Set(['san', 'gennaro']);
+    for (const c of candidates())
+      for (const said of [c.it, c.en]) {
+        const u = understand(said, { shopWords });
+        expect(u?.intent === c.intent || (c.intent === 'navigate' && u?.intent === 'shop.enter'), `${said} → ${u?.intent}`).toBe(true);
+      }
   });
 
   it('masks personal details typed into a question', () => {
@@ -262,6 +296,79 @@ describe('assistant: API', () => {
     // "Aggiornami" is still the summary, not a refresh; "a che punto sono" asks for the numbers.
     expect((await ask('aggiornami')).body.reply.command.intent).toBe('brief');
     expect((await ask('a che punto sono le trattative?')).body.reply.command.intent).toBe('status.deals');
+  });
+
+  it('replies in the language spoken (the microphone’s choice) or typed, whatever the platform’s language', async () => {
+    const ask = (message: string, via: 'text' | 'voice', lang?: 'it' | 'en') => miko.post('/api/assistant/ask', { message, via, lang, page: '/hq' });
+    // Spoken: the microphone's language decides.
+    const en1 = await ask('open the deals', 'voice', 'en');
+    expect(en1.body.reply.lang).toBe('en');
+    expect(en1.body.reply.text).toBe('Opening the deals.');
+    const it1 = await ask('apri le trattative', 'voice', 'it');
+    expect(it1.body.reply.lang).toBe('it');
+    expect(it1.body.reply.text).toBe('Ecco le Trattative.');
+    // A name only (no language in the words): the microphone's language, not the platform's.
+    expect((await ask('San Gennaro', 'voice', 'en')).body.reply.lang).toBe('en');
+    expect((await ask('San Gennaro', 'voice', 'it')).body.reply.lang).toBe('it');
+    // Typed: the words decide; the chosen language only breaks a tie.
+    const typed = await ask('how many deals do we have?', 'text', 'it');
+    expect(typed.body.reply.lang).toBe('en');
+    expect(typed.body.reply.text).toMatch(/deal|shops/i);
+    expect((await ask('quante trattative abbiamo?', 'text', 'en')).body.reply.lang).toBe('it');
+    // Questions for the knowledge base too, and the kind "did you mean" when nothing fits.
+    const kb = await anna.post('/api/assistant/ask', { message: 'how do I sign the ODIENS contract?', via: 'text' });
+    expect(kb.body.reply.lang).toBe('en');
+    expect(kb.body.reply.text).toMatch(/Have the customer sign|signature/i);
+    const lostEn = await ask('flurbo zanzibar quindici', 'voice', 'en');
+    expect(lostEn.body.reply.text).toMatch(/^I heard/);
+    const lostIt = await ask('flurbo zanzibar quindici', 'voice', 'it');
+    expect(lostIt.body.reply.text).toMatch(/^Ho sentito/);
+  });
+
+  it('finds the nearest command when no rule fits: does it when clear, asks when likely, offers the closest otherwise', async () => {
+    const ask = (message: string, lang: 'it' | 'en' = 'it') => miko.post('/api/assistant/ask', { message, via: 'voice', lang, page: '/hq' });
+    // Clearly one: done.
+    const clear = await ask('materiale richiesto dai negozi');
+    expect(clear.body.reply.command?.effects).toContainEqual({ type: 'navigate', to: '/hq/requests' });
+    // Probably one: "Intendevi…?", and the sentence offered works as a command.
+    expect((await ask('consegne della settimana')).body.reply.command?.effects).toContainEqual({ type: 'navigate', to: '/hq/deliveries' });
+    expect((await ask('deliveries this week', 'en')).body.reply.command?.effects).toContainEqual({ type: 'navigate', to: '/hq/deliveries' });
+    // Probably one (even where the knowledge base has an unsure choice): "Intendevi…?", and the sentence offered works.
+    const likely = await ask('utenti attivi');
+    expect(likely.body.reply.command?.intent, JSON.stringify(likely.body.reply).slice(0, 300)).toBe('guess');
+    expect(likely.body.reply.text).toMatch(/^Intendevi «Apri la pagina Utenti e accessi»\?/);
+    const yes = await ask(likely.body.reply.command.guess);
+    expect(yes.body.reply.command?.effects).toContainEqual({ type: 'navigate', to: '/hq/users' });
+    const likelyEn = await ask('active users', 'en');
+    expect(likelyEn.body.reply.text).toMatch(/^Did you mean "Open users and access"\?/);
+    // Two pages near: never a dead end (a sure explanation with its button, the question, or the closest ones).
+    const two = (await ask('bonifici ai negozi')).body.reply;
+    expect(two.command?.intent === 'guess' || (two.suggest ?? []).length > 1 || (two.kind === 'answer' && two.actions?.length > 0)).toBe(true);
+    // How-to questions are never taken for commands.
+    expect((await ask('come funzionano le provvigioni?')).body.reply.kind).not.toBe('command');
+  });
+
+  it('knows a shop’s day and numbers: in the shop the Owner is in, or the one he names', async () => {
+    const ask = (message: string) => miko.post('/api/assistant/ask', { message, via: 'voice', lang: 'it', page: '/hq' });
+    // From head office, naming the shop: he is taken in, and gets its numbers.
+    const st = await ask('come va San Gennaro?');
+    expect(st.body.reply.command?.intent).toBe('shop.status');
+    expect(st.body.reply.command.effects).toContainEqual({ type: 'session' });
+    expect(st.body.reply.text).toMatch(/Farmacia San Gennaro.*pazient/);
+    expect(st.body.reply.command.cards.length).toBeGreaterThanOrEqual(3);
+    // Inside: today's appointments, tomorrow's, the summary of the day is the shop's.
+    const ag = await ask('appuntamenti di oggi');
+    expect(ag.body.reply.command?.intent).toBe('shop.agenda');
+    expect(ag.body.reply.text).toMatch(/^Oggi .*Farmacia San Gennaro/);
+    expect((await ask('chi viene domani?')).body.reply.text).toMatch(/^Domani/);
+    expect((await ask('com’è andata oggi?')).body.reply.command.intent).toBe('shop.status');
+    expect((await ask('com’è andata oggi in tutta la rete?')).body.reply.command.intent).toBe('brief');
+    expect((await ask('quanti pazienti abbiamo?')).body.reply.command.intent).toBe('shop.status');
+    await ask('torna in sede');
+    // At head office without a shop named: which shop?
+    const which = await ask('appuntamenti di oggi');
+    expect(which.body.reply.command.intent).toBe('shop.choose');
+    expect(which.body.reply.command.items.length).toBeGreaterThan(0);
   });
 
   it('keeps commands for the Owner only', async () => {
