@@ -10,6 +10,7 @@ import {
   Clock,
   Ear,
   Eye,
+  LayoutGrid,
   Factory,
   FilePenLine,
   Plus,
@@ -200,11 +201,12 @@ export function FacilityHome() {
             <h2 id="telemed" className="text-[17px] font-semibold tracking-[-0.01em]">{t('facility.telemed.title')}</h2>
             <span className="text-[13px] text-muted">{t('facility.telemed.body')}</span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             {data.can.audiotest && (
               <TeleTile icon={Ear} title={t('facility.telemed.audiotest')} body={t('facility.telemed.audiotestBody')} onClick={() => setStartOpen(true)} primary />
             )}
             {data.can.audiotest && <TeleTile icon={Eye} title={t('facility.telemed.vista')} body={t('facility.telemed.vistaBody')} to="/centre/vista?new=1" />}
+            {data.can.audiotest && <TeleTile icon={LayoutGrid} title={t('facility.telemed.checkup')} body={t('facility.telemed.checkupBody')} to="/centre/screening112?new=1" />}
             {data.can.tele && <TeleTile icon={Video} title={t('facility.telemed.tele')} body={t('facility.telemed.teleBody')} to="/centre/tele" />}
           </div>
           <TodayStrip />
@@ -340,7 +342,7 @@ export function FacilityHome() {
             <p className="text-[13px] text-muted">{t('facility.journeyBody')}</p>
           </div>
         </div>
-        <ol className="scroll-thin -mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
+        <ol className="scroll-thin -mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 focus-visible:outline-2 focus-visible:outline-accent" tabIndex={0} aria-label={t('facility.journeyTitle')}>
           {JOURNEY.map((j, i) => {
             const Icon = j.icon;
             return (
@@ -507,6 +509,7 @@ function TodayStrip() {
       <Link to="/centre/incassi" className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-medium hover:bg-surface-2">
         <Euro className="size-4 text-accent-text" />
         {t('facility.telemed.prices', { test: money(2000), bundle: money(4900) })}
+        <span className="text-muted max-sm:hidden">· {t('facility.telemed.pricesArea', { price: money(2000) })}</span>
       </Link>
     </div>
   );

@@ -20,6 +20,7 @@ import { seedReservationDemo } from './seed-reservations.js';
 import { demoIdentity, demoSex, demoSign } from './seed-identity.js';
 import { seedCommissionDemo } from './seed-commissions.js';
 import { seedVisionDemo } from './seed-vision.js';
+import { seedAgendaDemo, seedCheckupDemo } from './seed-checkups.js';
 
 type Truth = Record<Ear, Record<AudioFrequency, number>>;
 
@@ -165,6 +166,10 @@ export async function seedFacilityDemo(
   });
   // VISTATEST: vision screenings in trial mode.
   await seedVisionDemo(tx, { shopId: shop!.id, anna, year, at });
+  // Screening 112: Miko's check-up by areas (one completed, one in progress).
+  await seedCheckupDemo(tx, { shopId: shop!.id, anna, year, today: day(0), at });
+  // Agenda: a few appointments around now, among them a Screening 112 to start.
+  await seedAgendaDemo(tx, { shopId: shop!.id, anna });
   // Module 06: the agreements and a year of commissions, approvals and payments.
   await seedCommissionDemo(tx, { shopId: shop!.id, anna, finance: lorenzo, tz: opts.tz, day, at });
   return { shopId: shop!.id, anna, valeria, federica, lorenzo };

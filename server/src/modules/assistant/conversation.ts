@@ -49,6 +49,8 @@ export interface Reply {
   feedback: boolean;
   /** Words read as something else ("audiotes" → "audiotest"). */
   corrected?: [string, string][];
+  /** There is a longer explanation ("Spiegami meglio" is offered). */
+  more?: boolean;
 }
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -77,6 +79,7 @@ const AREA_RULES: [RegExp, string, string][] = [
   [/^\/centre\/commissions/, 'commissions', 'Provvigioni'],
   [/^\/centre\/(requests|stock|listino)/, 'materials', 'Materiali'],
   [/^\/centre\/agenda/, 'agenda', 'Agenda'],
+  [/^\/centre\/screening112/, 'screening112', 'Screening 112'],
   [/^\/centre\/incassi/, 'charges', 'Prezzi e incassi'],
   [/^\/centre\/?$/, 'home', 'Dashboard'],
   [/^\/hq/, 'hq', 'Sede'],
@@ -103,14 +106,32 @@ const STARTERS: Record<string, string[]> = {
   account: ['general.password_change', 'general.language', 'general.mfa'],
   agenda: ['agenda.new', 'agenda.link', 'agenda.hours', 'agenda.arrived'],
   charges: ['telemed.pay', 'telemed.prices', 'telemed.consult_addon'],
-  ownerHq: ['hq.shop_view', 'hq.buying', 'hq.contracts_review', 'hq.users_invite'],
-  hq: ['hq.contracts_review', 'hq.users_password', 'hq.commissions', 'hq.screenings'],
+  screening112: ['s112.start', 's112.areas', 's112.price', 's112.report'],
+  ownerHq: ['hq.shop_view', 'hq.buying', 'hq.home', 'hq.users_invite'],
+  hq: ['hq.home', 'hq.contracts_review', 'hq.users_password', 'hq.commissions'],
 };
+
+/** Head-office pages: what people ask most on each one. */
+const HQ_PAGE_STARTERS: [RegExp, string[]][] = [
+  [/^\/hq\/(buying|deals|offers)/, ['hq.buying', 'hq.deals', 'hq.offers', 'hq.invites']],
+  [/^\/hq\/approvals/, ['hq.approvals', 'hq.offers', 'hq.settings']],
+  [/^\/hq\/locations/, ['hq.locations', 'hq.shop_view', 'hq.users_invite']],
+  [/^\/hq\/(requests|catalogues)/, ['hq.requests', 'hq.catalogue', 'hq.locations']],
+  [/^\/hq\/(tele|screenings|vision|screening112|clinical)/, ['hq.screenings', 's112.hq', 'hq.clinical', 'hq.tele_desk']],
+  [/^\/hq\/(reservations|sales|deliveries)/, ['hq.contracts_review', 'hq.deliveries', 'hq.sales']],
+  [/^\/hq\/(commissions|telemedicina)/, ['hq.commissions', 'hq.telemed_takings', 'hq.sales']],
+  [/^\/hq\/shop-view/, ['hq.shop_view', 'hq.change_shop']],
+  [/^\/hq\/users/, ['hq.users_invite', 'hq.users_password', 'hq.make_owner', 'hq.users_remove']],
+  [/^\/hq\/settings/, ['hq.settings', 'hq.approvals', 'hq.invites']],
+  [/^\/hq\/(audit|assistant)/, ['hq.audit', 'hq.assistant_questions', 'hq.roles']],
+];
 
 export function starters(engine: Engine, person: Person, page?: string | null): Choice[] {
   const area = areaOf(page)?.id;
   let ids: string[];
-  if (area === 'hq' || (!area && !person.canCentre)) ids = person.isOwner ? STARTERS.ownerHq! : STARTERS.hq!;
+  const hqPage = page ? HQ_PAGE_STARTERS.find(([re]) => re.test(page))?.[1] : undefined;
+  if (hqPage) ids = hqPage;
+  else if (area === 'hq' || (!area && !person.canCentre)) ids = person.isOwner ? STARTERS.ownerHq! : STARTERS.hq!;
   else ids = STARTERS[area ?? 'home'] ?? STARTERS.home!;
   return ids.map((id) => engine.byId.get(id)).filter((e): e is KbEntry => !!e && suits(e, person)).map(choice);
 }
@@ -186,6 +207,7 @@ export function answer(engine: Engine, e: KbEntry, p: Person, opts: { confidence
     related,
     feedback: true,
     corrected: opts.corrected?.length ? opts.corrected : undefined,
+    more: e.more ? true : undefined,
   };
 }
 
@@ -326,6 +348,53 @@ export function respond(engine: Engine, person: Person, message: string, ctx: Tu
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/** The sections of the "Argomenti" list, in the order of the menu. */
+const TOPIC_SECTIONS: [string, string][] = [
+  ['home', 'Dashboard e Telemedicina'],
+  ['agenda', 'Agenda'],
+  ['patients', 'Pazienti'],
+  ['audiotest', 'AUDIOTEST'],
+  ['vista', 'VISTATEST'],
+  ['screening112', 'Screening 112'],
+  ['tele', 'Teleaudiologia'],
+  ['charges', 'Prezzi e incassi'],
+  ['odiens', 'Contratti ODIENS'],
+  ['deliveries', 'Consegne'],
+  ['sales', 'Vendite'],
+  ['commissions', 'Provvigioni'],
+  ['materials', 'Materiali'],
+  ['hq', 'Sede'],
+  ['general', 'Uso della piattaforma'],
+  ['account', 'Il tuo account'],
+  ['assistant', 'Oto, l’assistente'],
+];
+
+export interface TopicSection {
+  id: string;
+  label: string;
+  topics: Choice[];
+}
+
+/**
+ * Everything Oto knows, for this person, by section ("Argomenti" in the chat). The section of the current page comes
+ * first; head office's own section comes first for head-office people.
+ */
+export function topics(engine: Engine, person: Person, page?: string | null): TopicSection[] {
+  const here = areaOf(page)?.id ?? (person.canCentre ? 'home' : 'hq');
+  const known = new Set(TOPIC_SECTIONS.map(([id]) => id));
+  const sections: TopicSection[] = TOPIC_SECTIONS.map(([id, label]) => ({
+    id,
+    label,
+    topics: engine.entries.filter((e) => e.area === id && suits(e, person) && e.id !== 'medical.advice').map(choice),
+  }));
+  const other = engine.entries.filter((e) => !known.has(e.area) && suits(e, person)).map(choice);
+  if (other.length) sections.find((x) => x.id === 'general')!.topics.push(...other);
+  const shown = sections.filter((x) => x.topics.length);
+  const i = shown.findIndex((x) => x.id === here);
+  if (i > 0) shown.unshift(...shown.splice(i, 1));
+  return shown;
+}
 
 /** Plain text of an answer (for the voice and for summaries). */
 export function stripFormatting(s: string): string {

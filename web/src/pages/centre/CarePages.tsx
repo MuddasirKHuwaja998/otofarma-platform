@@ -12,6 +12,7 @@ import {
   FileText,
   FlaskConical,
   Headphones,
+  LayoutGrid,
   PenLine,
   Pencil,
   Phone,
@@ -351,6 +352,7 @@ function PatientList() {
 }
 
 interface PatientFileData {
+  checkups: { id: string; number: string; status: 'open' | 'completed' | 'cancelled'; trial: boolean; tests: number; startedAt: string; completedAt: string | null }[] | null;
   vision: { id: string; number: string; status: 'in_progress' | 'completed' | 'abandoned'; outcome: VisionOutcome | null; trial: boolean; startedAt: string; completedAt: string | null }[] | null;
   reservations: { id: string; number: string | null; status: ReservationStatus; totalCents: number; statusChangedAt: string }[] | null;
   patient: Patient;
@@ -366,6 +368,12 @@ function PatientFile({ id }: { id: string }) {
   const [signing, setSigning] = useState(false);
   const startRes = useStartReservation();
   const startVision = useStartVision();
+  const navigate = useNavigate();
+  // Screening 112 (kept here as a plain request, so the patient file does not load Miko's test engine).
+  const startCheckup = useMutation({
+    mutationFn: (patientId: string) => post<{ checkup: { id: string } }>('/api/centre/checkups', { patientId }),
+    onSuccess: (r) => navigate(`/centre/screening112/${r.checkup.id}`),
+  });
   const { data, isLoading } = useQuery({ queryKey: ['patient', id], queryFn: () => get<PatientFileData>(`/api/centre/patients/${id}`) });
   if (isLoading || !data) return <Skeleton className="h-[60vh] rounded-[var(--radius)]" />;
   const p = data.patient;
@@ -490,6 +498,39 @@ function PatientFile({ id }: { id: string }) {
                         <span className="truncate text-xs text-muted">{dateTime(x.completedAt ?? x.startedAt)}</span>
                       </span>
                       <VisionOutcomeBadge outcome={x.outcome} status={x.status} />
+                      <ChevronRight className="size-4 shrink-0 text-subtle" />
+                    </Link>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
+          {data.checkups && (
+            <section className="card">
+              <header className="flex items-center gap-2.5 border-b border-line px-[var(--pad-card)] py-3.5">
+                <LayoutGrid className="size-4 text-accent-text" />
+                <h2 className="flex-1 text-[15px] font-semibold">Screening 112</h2>
+                <Button variant="ghost" size="sm" onClick={() => startCheckup.mutate(p.id)} loading={startCheckup.isPending}>
+                  <Plus />
+                  {data.checkups.some((x) => x.status === 'open') ? t('checkup.goOn') : t('checkup.new')}
+                </Button>
+              </header>
+              <div className="grid gap-0.5 p-2">
+                {!data.checkups.length ? (
+                  <p className="px-3 py-8 text-center text-sm text-muted">{t('checkup.noneForPatient')}</p>
+                ) : (
+                  data.checkups.map((x) => (
+                    <Link key={x.id} to={`/centre/screening112/${x.id}`} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-3 text-muted">
+                        <LayoutGrid className="size-4" />
+                      </span>
+                      <span className="grid min-w-0 flex-1">
+                        <span className="truncate text-sm font-medium">{x.number}</span>
+                        <span className="truncate text-xs text-muted">
+                          {t('checkup.testsCount', { count: x.tests })} · {dateTime(x.completedAt ?? x.startedAt)}
+                        </span>
+                      </span>
+                      <Badge tone={x.status === 'completed' ? 'success' : x.status === 'cancelled' ? 'neutral' : 'accent'}>{t(`checkup.status.${x.status}`)}</Badge>
                       <ChevronRight className="size-4 shrink-0 text-subtle" />
                     </Link>
                   ))
@@ -764,7 +805,7 @@ function TeleList() {
         {(['open', 'done', 'all'] as const).map((k) => (
           <button key={k} onClick={() => setParams(k === 'open' ? {} : { view: k }, { replace: true })} aria-pressed={view === k} className={cn('flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors', view === k ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-muted hover:text-fg')}>
             {t(`tele.view.${k}`)}
-            {k !== 'all' && data && <span className="tabular-nums opacity-70">{data.counts[k]}</span>}
+            {k !== 'all' && data && <span className="tabular-nums text-subtle">{data.counts[k]}</span>}
           </button>
         ))}
       </div>
@@ -807,7 +848,7 @@ export function ConsultLine({ c, to, showLocation }: { c: ConsultRow; to: string
       <span className="grid min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-medium">{fullName(c.patient)}</span>
-          {c.kind === 'immediate' && c.status === 'requested' && <span className="shrink-0 rounded-full bg-[oklch(0.62_0.17_35/0.15)] px-2 py-px text-[10.5px] font-bold uppercase tracking-wide text-[oklch(0.55_0.17_35)]">{t('tele.now')}</span>}
+          {c.kind === 'immediate' && c.status === 'requested' && <span className="shrink-0 rounded-full bg-[oklch(0.62_0.17_35/0.15)] px-2 py-px text-[10.5px] font-bold uppercase tracking-wide text-[oklch(0.5_0.17_35)] dark:text-[oklch(0.8_0.12_35)]">{t('tele.now')}</span>}
         </span>
         <span className="truncate text-xs text-muted">
           {c.number} · {when}

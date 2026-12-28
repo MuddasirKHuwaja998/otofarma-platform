@@ -1,7 +1,8 @@
 import { AnimatePresence, m as motion } from 'motion/react';
 import { greetName } from '@oto/shared';
-import { ArrowRight, Mic, RotateCcw, Send, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronRight, Mic, RotateCcw, Search, Send, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { get, post } from '@/lib/api';
@@ -12,7 +13,8 @@ import { canListen, canSpeak, isSpeaking, listen, primeSpeech, speak, stopSpeaki
 /**
  * Oto, the platform assistant (December 2026): the animated robot at the bottom right opens a small chat. Typing gets
  * a written answer; the microphone listens and answers in writing and out loud. Answers come from the knowledge base
- * on the server, never made up, with a button to the right page.
+ * on the server, never made up, with a button to the right page. "Argomenti" lists everything it knows, by section;
+ * every answer can be read aloud. On a phone the chat fills the screen and stays above the keyboard.
  */
 
 interface Choice {
@@ -28,6 +30,12 @@ interface Reply {
   related?: Choice[];
   feedback: boolean;
   corrected?: [string, string][];
+  more?: boolean;
+}
+interface TopicSection {
+  id: string;
+  label: string;
+  topics: Choice[];
 }
 interface Msg {
   key: number;
@@ -36,6 +44,8 @@ interface Msg {
   reply?: Reply;
   messageId?: string;
   rated?: boolean | null;
+  /** The first message: its suggestions are shown as a list. */
+  welcome?: boolean;
 }
 
 const MUTE_KEY = 'oto-assistant-muted';
@@ -59,6 +69,40 @@ const store = {
 
 let seq = 0;
 const nextKey = () => ++seq;
+
+/** Lower case, no accents: "Già" and "gia" match in the topics search. */
+const fold = (v: string) => v.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+const PHONE = '(max-width: 639.98px)';
+function usePhone() {
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(PHONE).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(PHONE);
+    if (!mq) return;
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+/** The part of the screen not covered by the phone's keyboard, so the chat stays above it. */
+function useVisibleArea(active: boolean) {
+  const [area, setArea] = useState<{ height: number; top: number } | null>(null);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!active || !v) return;
+    const on = () => setArea({ height: Math.round(v.height), top: Math.round(v.offsetTop) });
+    on();
+    v.addEventListener('resize', on);
+    v.addEventListener('scroll', on);
+    return () => {
+      v.removeEventListener('resize', on);
+      v.removeEventListener('scroll', on);
+    };
+  }, [active]);
+  return area;
+}
 
 /** **bold**, "- " bullets and "1. " steps, everything else as plain text. */
 function Rich({ text }: { text: string }) {
@@ -125,6 +169,26 @@ export function Assistant() {
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const firstName = greetName(s?.user?.name);
   const voiceOk = canListen();
+  const speakOk = canSpeak();
+  const phone = usePhone();
+  const visible = useVisibleArea(open && phone);
+  const [view, setView] = useState<'chat' | 'topics'>('chat');
+  const [filter, setFilter] = useState('');
+  const [section, setSection] = useState<string | null>(null);
+  const [reading, setReading] = useState<number | null>(null);
+  const topicsQ = useQuery({
+    queryKey: ['assistant-topics', location.pathname],
+    queryFn: () => get<{ sections: TopicSection[]; total: number }>(`/api/assistant/topics?page=${encodeURIComponent(location.pathname)}`),
+    enabled: open && view === 'topics',
+    staleTime: 5 * 60_000,
+  });
+  const shownSections = useMemo(() => {
+    const all = topicsQ.data?.sections ?? [];
+    const f = fold(filter.trim());
+    if (!f) return all;
+    const words = f.split(/\s+/);
+    return all.map((x) => ({ ...x, topics: x.topics.filter((tp) => words.every((w) => fold(`${tp.title} ${x.label}`).includes(w))) })).filter((x) => x.topics.length);
+  }, [topicsQ.data, filter]);
 
   // A small "Ciao Miko! Serve aiuto?" once per session, a few seconds after arriving.
   useEffect(() => {
@@ -156,7 +220,7 @@ export function Assistant() {
     setBusy(true);
     try {
       const h = await get<{ reply: Reply }>(`/api/assistant/hello?page=${encodeURIComponent(location.pathname)}`);
-      setMsgs([{ key: nextKey(), from: 'bot', text: h.reply.text, reply: h.reply }]);
+      setMsgs([{ key: nextKey(), from: 'bot', text: h.reply.text, reply: h.reply, welcome: true }]);
       remember(h.reply);
     } catch {
       setMsgs([{ key: nextKey(), from: 'bot', text: t('assistant.offline') }]);
@@ -198,9 +262,46 @@ export function Assistant() {
 
   const close = () => {
     setOpen(false);
+    setView('chat');
     rec.current?.abort();
     stopSpeaking();
     setSpeaking(false);
+    setReading(null);
+  };
+
+  /** Reads one answer aloud (or stops it). From a tap, so it works on iPhone too. */
+  const readAloud = (m: Msg) => {
+    if (reading === m.key) {
+      stopSpeaking();
+      setReading(null);
+      setSpeaking(false);
+      return;
+    }
+    primeSpeech();
+    speak(m.text, {
+      onStart: () => {
+        setReading(m.key);
+        setSpeaking(true);
+      },
+      onEnd: () => {
+        setReading((k) => (k === m.key ? null : k));
+        setSpeaking(false);
+      },
+    });
+    setReading(m.key);
+  };
+
+  const openTopics = () => {
+    stopSpeaking();
+    setReading(null);
+    setFilter('');
+    setSection(null);
+    setView('topics');
+  };
+
+  const pickTopic = (c: Choice) => {
+    setView('chat');
+    void ask({ pick: c.id }, c.title, 'text');
   };
 
   const ask = async (body: { message?: string; pick?: string }, shown: string, via: 'text' | 'voice') => {
@@ -208,6 +309,7 @@ export function Assistant() {
     busyRef.current = true;
     stopSpeaking();
     setSpeaking(false);
+    setReading(null);
     setMsgs((m) => [...m, { key: nextKey(), from: 'me', text: shown }]);
     setBusy(true);
     const started = Date.now();
@@ -308,6 +410,8 @@ export function Assistant() {
 
   const restart = () => {
     stopSpeaking();
+    setReading(null);
+    setView('chat');
     ctx.current = {};
     greeted.current = false;
     setMsgs([]);
@@ -321,13 +425,36 @@ export function Assistant() {
 
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (view === 'topics') setView('chat');
+      else close();
+    };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [open]);
+  }, [open, view]);
+
+  // The question box grows with the text (up to a few lines).
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [input, open]);
+
+  // Phones: the page behind the full-screen chat does not scroll.
+  useEffect(() => {
+    if (!open || !phone) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open, phone]);
 
   // Not on the full-screen hearing test: the patient must not be distracted.
-  if (/^\/centre\/audiotest\/[^/]+\/test/.test(location.pathname)) return null;
+  // Not over a test being taken (AUDIOTEST, a Screening 112 test): the patient needs the whole screen.
+  if (/^\/centre\/(audiotest\/[^/]+\/test|screening112\/[^/]+\/[^/]+)/.test(location.pathname)) return null;
 
   return (
     <div className="print:hidden">
@@ -363,22 +490,51 @@ export function Assistant() {
           <motion.section
             role="dialog"
             aria-label={t('assistant.title')}
-            initial={{ opacity: 0, y: 18, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.98 }}
+            initial={phone ? { opacity: 0, y: 24 } : { opacity: 0, y: 18, scale: 0.98 }}
+            animate={phone ? { opacity: 1, y: 0 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={phone ? { opacity: 0, y: 24 } : { opacity: 0, y: 14, scale: 0.98 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-x-2 bottom-2 z-40 flex h-[min(640px,calc(100dvh-16px))] print:hidden flex-col overflow-hidden rounded-[20px] border border-line bg-surface shadow-2xl sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[min(620px,calc(100dvh-32px))] sm:w-[390px]"
+            style={phone ? { top: visible?.top ?? 0, height: visible?.height ?? '100dvh' } : undefined}
+            data-keyboard={phone && visible && visible.height < window.innerHeight * 0.8 ? '' : undefined}
+            className={cn(
+              'oto-chat fixed flex flex-col overflow-hidden bg-surface print:hidden',
+              phone
+                ? 'inset-x-0 top-0 z-50'
+                : 'z-40 bottom-4 right-4 h-[min(660px,calc(100dvh-32px))] w-[min(410px,calc(100vw-32px))] rounded-[20px] border border-line shadow-2xl lg:w-[420px]',
+            )}
           >
-            <header className="flex items-center gap-2.5 border-b border-line bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_12%,var(--surface)),var(--surface)_80%)] px-3.5 py-2.5">
-              <div className="relative">
-                <img src={reduced || !speaking ? '/assistant/oto-bot.png' : '/assistant/oto-bot.webp'} alt="" width={44} height={44} className="size-11 object-contain" />
-                <span className={cn('absolute bottom-0.5 right-0.5 size-2.5 rounded-full ring-2 ring-surface', listening ? 'animate-pulse bg-danger' : 'bg-success')} aria-hidden />
-              </div>
+            <header className="oto-chat-head flex items-center gap-1.5 border-b border-line bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_12%,var(--surface)),var(--surface)_80%)] px-3 py-2.5 sm:gap-2 sm:px-3.5">
+              {view === 'topics' ? (
+                <button type="button" onClick={() => setView('chat')} className="grid size-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('assistant.backToChat')} title={t('assistant.backToChat')}>
+                  <ArrowLeft className="size-5" />
+                </button>
+              ) : (
+                <div className="relative">
+                  <img src={reduced || !speaking ? '/assistant/oto-bot.png' : '/assistant/oto-bot.webp'} alt="" width={44} height={44} className="size-11 object-contain" />
+                  <span className={cn('absolute bottom-0.5 right-0.5 size-2.5 rounded-full ring-2 ring-surface', listening ? 'animate-pulse bg-danger' : 'bg-success')} aria-hidden />
+                </div>
+              )}
               <div className="grid min-w-0 flex-1 leading-tight">
-                <span className="text-[15px] font-semibold">Oto</span>
-                <span className="truncate text-[12px] text-muted">{listening ? t('assistant.listening') : speaking ? t('assistant.speaking') : t('assistant.subtitle')}</span>
+                <span className="text-[15px] font-semibold">{view === 'topics' ? t('assistant.topicsTitle') : 'Oto'}</span>
+                <span className="truncate text-[12px] text-muted">
+                  {view === 'topics'
+                    ? topicsQ.data
+                      ? t('assistant.topicsCount', { count: topicsQ.data.total })
+                      : t('assistant.topicsLoading')
+                    : listening
+                      ? t('assistant.listening')
+                      : speaking
+                        ? t('assistant.speaking')
+                        : t('assistant.subtitle')}
+                </span>
               </div>
-              {canSpeak() && (
+              {view === 'chat' && (
+                <button type="button" onClick={openTopics} className="inline-flex h-10 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('assistant.topics')} title={t('assistant.topicsHint')}>
+                  <BookOpen className="size-[18px]" />
+                  <span className="hidden min-[380px]:inline">{t('assistant.topics')}</span>
+                </button>
+              )}
+              {speakOk && view === 'chat' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -388,142 +544,251 @@ export function Assistant() {
                     if (v) {
                       stopSpeaking();
                       setSpeaking(false);
+                      setReading(null);
                     }
                   }}
-                  className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
+                  className="grid size-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
                   aria-label={muted ? t('assistant.unmute') : t('assistant.mute')}
                   title={muted ? t('assistant.unmute') : t('assistant.mute')}
                 >
                   {muted ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}
                 </button>
               )}
-              <button type="button" onClick={restart} className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('assistant.restart')} title={t('assistant.restart')}>
-                <RotateCcw className="size-[17px]" />
-              </button>
-              <button type="button" onClick={close} className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('common.close')}>
+              {view === 'chat' && (
+                <button type="button" onClick={restart} className="grid size-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('assistant.restart')} title={t('assistant.restart')}>
+                  <RotateCcw className="size-[17px]" />
+                </button>
+              )}
+              <button type="button" onClick={close} className="grid size-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('common.close')} title={t('common.close')}>
                 <X className="size-5" />
               </button>
             </header>
 
-            <div ref={list} className="scroll-thin flex-1 space-y-3 overflow-y-auto px-3.5 py-4" aria-live="polite">
-              {msgs.map((m) =>
-                m.from === 'me' ? (
-                  <div key={m.key} className="flex justify-end" data-from="me">
-                    <p className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-accent px-3.5 py-2 text-[14px] text-accent-fg">{m.text}</p>
-                  </div>
-                ) : (
-                  <div key={m.key} className="flex items-end gap-2">
-                    <BotFace size={30} />
-                    <div className="grid min-w-0 max-w-[88%] gap-2">
-                      <div className="rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5 text-[14px] leading-relaxed">
-                        <Rich text={m.text} />
-                        {m.reply?.corrected?.length ? (
-                          <p className="mt-1.5 text-[11.5px] text-subtle">{t('assistant.readAs', { words: m.reply.corrected.map(([a, b]) => `“${a}” → “${b}”`).join(', ') })}</p>
-                        ) : null}
+            {view === 'topics' ? (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="border-b border-line p-3">
+                  <label className="relative block">
+                    <span className="sr-only">{t('assistant.topicsSearch')}</span>
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
+                    <input
+                      type="search"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                      placeholder={t('assistant.topicsSearch')}
+                      autoFocus={!phone}
+                      className="h-11 w-full rounded-2xl border border-line bg-surface-2 pl-10 pr-3.5 text-base outline-none focus:border-accent sm:text-[14px]"
+                    />
+                  </label>
+                </div>
+                <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
+                  {topicsQ.isLoading && <p className="px-3 py-6 text-center text-[13px] text-muted">{t('assistant.topicsLoading')}</p>}
+                  {topicsQ.isError && <p className="px-3 py-6 text-center text-[13px] text-muted">{t('assistant.offline')}</p>}
+                  {topicsQ.data && !shownSections.length && (
+                    <div className="grid gap-3 px-3 py-6 text-center text-[13.5px] text-muted">
+                      <p>{t('assistant.topicsEmpty')}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const q = filter.trim();
+                          setView('chat');
+                          if (q) void ask({ message: q }, q, 'text');
+                        }}
+                        className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-accent-fg hover:bg-accent-hover"
+                      >
+                        {t('assistant.askOto')}
+                        <ArrowRight className="size-3.5" />
+                      </button>
+                    </div>
+                  )}
+                  {shownSections.map((x, idx) => {
+                    const searching = !!filter.trim();
+                    const expanded = searching || (section ?? shownSections[0]?.id) === x.id;
+                    return (
+                      <div key={x.id} className="border-b border-line/70 last:border-b-0">
+                        <button
+                          type="button"
+                          onClick={() => setSection(expanded && !searching ? '' : x.id)}
+                          aria-expanded={expanded}
+                          className="flex min-h-12 w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-surface-2"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[14px] font-semibold">{x.label}</span>
+                            {idx === 0 && !searching && x.id !== 'general' && <span className="block text-[11.5px] text-subtle">{t('assistant.topicsHere')}</span>}
+                          </span>
+                          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11.5px] tabular-nums text-muted">{x.topics.length}</span>
+                          <ChevronDown className={cn('size-4 shrink-0 text-subtle transition-transform', expanded && 'rotate-180')} aria-hidden />
+                        </button>
+                        {expanded && (
+                          <ul className="grid gap-0.5 pb-2 pl-2">
+                            {x.topics.map((tp) => (
+                              <li key={tp.id}>
+                                <button type="button" onClick={() => pickTopic(tp)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[14px] text-fg hover:bg-accent-soft hover:text-accent-text">
+                                  <span className="min-w-0 flex-1">{tp.title}</span>
+                                  <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
-                      {!!m.reply?.actions?.length && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {m.reply.actions.map((a) => (
-                            <button key={a.to} type="button" onClick={() => go(a.to)} className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-medium text-accent-fg shadow-sm hover:bg-accent-hover">
-                              {a.label}
-                              <ArrowRight className="size-3.5" />
-                            </button>
-                          ))}
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div ref={list} className="scroll-thin min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-4 sm:px-3.5" aria-live="polite">
+                {msgs.map((m) =>
+                  m.from === 'me' ? (
+                    <div key={m.key} className="flex justify-end" data-from="me">
+                      <p className="max-w-[84%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-accent px-3.5 py-2 text-[15px] text-accent-fg sm:text-[14px]">{m.text}</p>
+                    </div>
+                  ) : (
+                    <div key={m.key} className="flex items-end gap-2">
+                      <BotFace size={30} />
+                      <div className="grid min-w-0 max-w-[90%] flex-1 gap-2 sm:max-w-[88%]">
+                        <div className="w-fit max-w-full rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5 text-[15px] leading-relaxed sm:text-[14px]">
+                          <Rich text={m.text} />
+                          {m.reply?.corrected?.length ? (
+                            <p className="mt-1.5 text-[11.5px] text-subtle">{t('assistant.readAs', { words: m.reply.corrected.map(([a, b]) => `“${a}” → “${b}”`).join(', ') })}</p>
+                          ) : null}
                         </div>
-                      )}
-                      {!!m.reply?.options?.length && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {m.reply.options.map((o) => (
-                            <button key={o.id} type="button" onClick={() => choose(o)} disabled={busy} className="rounded-full border border-accent/40 bg-surface px-3 py-1.5 text-left text-[13px] font-medium text-accent-text hover:bg-accent-soft disabled:opacity-60">
-                              {o.title}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      {!!m.reply?.related?.length && (
-                        <div className="grid gap-1">
-                          <span className="text-[11.5px] text-subtle">{t('assistant.related')}</span>
+                        {!!m.reply?.actions?.length && (
                           <div className="flex flex-wrap gap-1.5">
-                            {m.reply.related.map((o) => (
-                              <button key={o.id} type="button" onClick={() => choose(o)} disabled={busy} className="rounded-full border border-line bg-surface px-3 py-1 text-left text-[12.5px] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60">
+                            {m.reply.actions.map((a) => (
+                              <button key={a.to} type="button" onClick={() => go(a.to)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[13.5px] font-medium text-accent-fg shadow-sm hover:bg-accent-hover">
+                                {a.label}
+                                <ArrowRight className="size-3.5" />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {m.welcome && !!m.reply?.options?.length && (
+                          <div className="grid gap-1.5">
+                            {m.reply.options.map((o) => (
+                              <button key={o.id} type="button" onClick={() => choose(o)} disabled={busy} className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-left text-[14px] font-medium hover:border-accent/50 hover:bg-accent-soft hover:text-accent-text disabled:opacity-60">
+                                <Sparkles className="size-4 shrink-0 text-accent-text" aria-hidden />
+                                <span className="min-w-0 flex-1">{o.title}</span>
+                                <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+                              </button>
+                            ))}
+                            <button type="button" onClick={openTopics} className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-left text-[14px] text-muted hover:border-accent/50 hover:bg-surface-2 hover:text-fg">
+                              <BookOpen className="size-4 shrink-0" aria-hidden />
+                              <span className="min-w-0 flex-1">{t('assistant.allTopics')}</span>
+                              <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+                            </button>
+                          </div>
+                        )}
+                        {!m.welcome && !!m.reply?.options?.length && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {m.reply.options.map((o) => (
+                              <button key={o.id} type="button" onClick={() => choose(o)} disabled={busy} className="min-h-9 rounded-full border border-accent/40 bg-surface px-3 py-1.5 text-left text-[13.5px] font-medium text-accent-text hover:bg-accent-soft disabled:opacity-60">
                                 {o.title}
                               </button>
                             ))}
                           </div>
-                        </div>
-                      )}
-                      {m.reply?.feedback && m.messageId && (
-                        <div className="flex items-center gap-1 text-subtle">
-                          {m.rated === null || m.rated === undefined ? (
-                            <>
-                              <span className="mr-1 text-[11.5px]">{t('assistant.helpful')}</span>
-                              <button type="button" onClick={() => void rate(m, true)} className="grid size-7 place-items-center rounded-full hover:bg-surface-2 hover:text-success" aria-label={t('assistant.yes')}>
-                                <ThumbsUp className="size-3.5" />
+                        )}
+                        {!!m.reply?.related?.length && (
+                          <div className="grid gap-1">
+                            <span className="text-[11.5px] text-subtle">{t('assistant.related')}</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {m.reply.related.map((o) => (
+                                <button key={o.id} type="button" onClick={() => choose(o)} disabled={busy} className="min-h-8 rounded-full border border-line bg-surface px-3 py-1 text-left text-[13px] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60">
+                                  {o.title}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {(m.reply?.feedback || (speakOk && m.reply && !m.welcome)) && (
+                          <div className="flex flex-wrap items-center gap-1 text-subtle">
+                            {m.reply?.more && m.reply.kind === 'answer' && (
+                              <button type="button" onClick={() => void ask({ message: 'spiegami meglio' }, t('assistant.more'), 'text')} disabled={busy} className="mr-1 inline-flex min-h-8 items-center gap-1 rounded-full border border-line px-2.5 text-[12.5px] font-medium text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60">
+                                {t('assistant.more')}
                               </button>
-                              <button type="button" onClick={() => void rate(m, false)} className="grid size-7 place-items-center rounded-full hover:bg-surface-2 hover:text-danger" aria-label={t('assistant.no')}>
-                                <ThumbsDown className="size-3.5" />
+                            )}
+                            {speakOk && m.reply && !m.welcome && (
+                              <button type="button" onClick={() => readAloud(m)} className={cn('grid size-8 place-items-center rounded-full hover:bg-surface-2 hover:text-fg', reading === m.key && 'bg-accent-soft text-accent-text')} aria-label={reading === m.key ? t('assistant.stopReading') : t('assistant.readAloud')} title={reading === m.key ? t('assistant.stopReading') : t('assistant.readAloud')} aria-pressed={reading === m.key}>
+                                {reading === m.key ? <Square className="size-3.5" /> : <Volume2 className="size-4" />}
                               </button>
-                            </>
-                          ) : (
-                            <span className="text-[11.5px]">{m.rated ? t('assistant.thanksYes') : t('assistant.thanksNo')}</span>
-                          )}
-                        </div>
-                      )}
+                            )}
+                            {m.reply?.feedback && m.messageId && (
+                              <>
+                                {m.rated === null || m.rated === undefined ? (
+                                  <>
+                                    <span className="ml-1 mr-0.5 text-[11.5px]">{t('assistant.helpful')}</span>
+                                    <button type="button" onClick={() => void rate(m, true)} className="grid size-8 place-items-center rounded-full hover:bg-surface-2 hover:text-success" aria-label={t('assistant.yes')}>
+                                      <ThumbsUp className="size-3.5" />
+                                    </button>
+                                    <button type="button" onClick={() => void rate(m, false)} className="grid size-8 place-items-center rounded-full hover:bg-surface-2 hover:text-danger" aria-label={t('assistant.no')}>
+                                      <ThumbsDown className="size-3.5" />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <span className="ml-1 text-[11.5px]">{m.rated ? t('assistant.thanksYes') : t('assistant.thanksNo')}</span>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ),
+                )}
+                {busy && (
+                  <div className="flex items-end gap-2" aria-label={t('assistant.typing')}>
+                    <BotFace size={30} />
+                    <div className="flex gap-1 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-3">
+                      {[0, 1, 2].map((i) => (
+                        <span key={i} className="size-1.5 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 120}ms` }} />
+                      ))}
                     </div>
                   </div>
-                ),
-              )}
-              {busy && (
-                <div className="flex items-end gap-2" aria-label={t('assistant.typing')}>
-                  <BotFace size={30} />
-                  <div className="flex gap-1 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-3">
-                    {[0, 1, 2].map((i) => (
-                      <span key={i} className="size-1.5 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 120}ms` }} />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <footer className="border-t border-line p-2.5">
-              {micError && <p className="px-1.5 pb-1.5 text-[12px] text-danger">{micError}</p>}
-              {listening && <p className="px-1.5 pb-1.5 text-[12px] text-accent-text">{t('assistant.listeningHint')}</p>}
-              <div className="flex items-end gap-1.5">
-                <textarea
-                  ref={field}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      send();
-                    }
-                  }}
-                  rows={1}
-                  maxLength={500}
-                  placeholder={listening ? t('assistant.listening') : t('assistant.placeholder')}
-                  aria-label={t('assistant.placeholder')}
-                  className="max-h-28 min-h-[42px] flex-1 resize-none rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5 text-[14px] outline-none focus:border-accent"
-                />
-                {voiceOk && (
-                  <button
-                    type="button"
-                    onClick={toggleMic}
-                    disabled={busy}
-                    className={cn('relative grid size-[42px] shrink-0 place-items-center rounded-full transition-colors disabled:opacity-50', listening ? 'bg-danger text-white' : 'bg-surface-2 text-fg hover:bg-accent-soft hover:text-accent-text')}
-                    aria-label={listening ? t('assistant.stopListening') : t('assistant.speak')}
-                    title={listening ? t('assistant.stopListening') : t('assistant.speak')}
-                  >
-                    {listening && <span className="absolute inset-0 animate-ping rounded-full bg-danger/40" aria-hidden />}
-                    <Mic className="relative size-[19px]" />
-                  </button>
                 )}
-                <button type="button" onClick={send} disabled={busy || !input.trim()} className="grid size-[42px] shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-opacity disabled:opacity-40" aria-label={t('assistant.send')}>
-                  <Send className="size-[18px]" />
-                </button>
               </div>
-              <p className="px-1.5 pt-1.5 text-[10.5px] text-subtle">{voiceOk ? t('assistant.footnoteVoice') : t('assistant.footnote')}</p>
-            </footer>
+            )}
+
+            {view === 'chat' && (
+              <footer className="oto-chat-foot border-t border-line p-2.5">
+                {micError && <p className="px-1.5 pb-1.5 text-[12px] text-danger">{micError}</p>}
+                {listening && <p className="px-1.5 pb-1.5 text-[12px] text-accent-text">{t('assistant.listeningHint')}</p>}
+                <div className="flex items-end gap-1.5">
+                  <textarea
+                    ref={field}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        send();
+                      }
+                    }}
+                    rows={1}
+                    maxLength={500}
+                    enterKeyHint="send"
+                    placeholder={listening ? t('assistant.listening') : t('assistant.placeholder')}
+                    aria-label={t('assistant.placeholder')}
+                    className="max-h-[140px] min-h-[44px] flex-1 resize-none rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5 text-base outline-none focus:border-accent sm:text-[14px]"
+                  />
+                  {voiceOk && (
+                    <button
+                      type="button"
+                      onClick={toggleMic}
+                      disabled={busy}
+                      className={cn('relative grid size-11 shrink-0 place-items-center rounded-full transition-colors disabled:opacity-50', listening ? 'bg-danger text-white' : 'bg-surface-2 text-fg hover:bg-accent-soft hover:text-accent-text')}
+                      aria-label={listening ? t('assistant.stopListening') : t('assistant.speak')}
+                      title={listening ? t('assistant.stopListening') : t('assistant.speak')}
+                    >
+                      {listening && <span className="absolute inset-0 animate-ping rounded-full bg-danger/40" aria-hidden />}
+                      <Mic className="relative size-[19px]" />
+                    </button>
+                  )}
+                  <button type="button" onClick={send} disabled={busy || !input.trim()} className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-opacity disabled:opacity-40" aria-label={t('assistant.send')}>
+                    <Send className="size-[18px]" />
+                  </button>
+                </div>
+                <p className="px-1.5 pt-1.5 text-[11px] text-subtle">{voiceOk ? t('assistant.footnoteVoice') : t('assistant.footnote')}</p>
+              </footer>
+            )}
           </motion.section>
         )}
       </AnimatePresence>

@@ -1,0 +1,264 @@
+[
+ {
+  "id": "s112.overview",
+  "area": "screening112",
+  "title": "Cos’è Screening 112",
+  "q": [
+   "cos'è screening 112",
+   "a cosa serve lo screening 112",
+   "come funziona lo screening per aree",
+   "quali prove ci sono nello screening 112",
+   "screening 112 spiegato",
+   "what is screening 112",
+   "screening 112",
+   "le 112 prove",
+   "percorso per aree",
+   "check up per aree",
+   "checkup completo del paziente"
+  ],
+  "a": "**Screening 112** è il check-up per aree di Otofarma: **112 prove in 16 aree** (orecchio, occhio, cuore, metabolismo, reni, equilibrio, pelle, polmoni, bocca, ossa, medicina generale, vie urinarie, cervello, salute mentale, alcol e fumo, salute femminile). La piattaforma propone solo le prove **adatte all’età e al sesso** del paziente, le guida una dopo l’altra e alla fine crea il **report per il medico**. Prezzo: **€ 20 per area**, tutte le prove dell’area incluse.",
+  "more": "Ci sono tre tipi di prove:\n- **Questionari e moduli**: domande al paziente o valori trascritti da un referto o da uno strumento (pressione, glicata, colesterolo…).\n- **Prove guidate sullo schermo**: cifre nel rumore in cuffia, simboli per la vista da lontano e da vicino, griglia di Amsler.\n- **Strumenti**: valori letti da un apparecchio del centro (ECG, saturimetro, audiometro…).\nOgni risultato ha la spiegazione, **cosa fare** e la domanda da porre al medico. Non è una diagnosi.",
+  "go": {
+   "to": "/centre/screening112",
+   "label": "Apri Screening 112"
+  },
+  "rel": [
+   "s112.start",
+   "s112.price",
+   "s112.report"
+  ]
+ },
+ {
+  "id": "s112.start",
+  "area": "screening112",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Iniziare uno Screening 112",
+  "q": [
+   "come inizio lo screening 112",
+   "nuovo percorso screening 112",
+   "fare lo screening 112 a un paziente",
+   "avviare il check up per aree",
+   "come faccio il percorso per aree",
+   "start screening 112",
+   "dove si fa lo screening 112",
+   "creare un percorso di screening",
+   "prenotare lo screening 112",
+   "appuntamento per lo screening 112"
+  ],
+  "a": "1. **Telemedicina → Screening 112 → Nuovo percorso** e scegli il paziente (servono data di nascita e sesso).\n2. **Scegli le aree**: tocca un’area per prenderla tutta, oppure **Personalizza le prove**.\n3. **Conferma le prove**, poi premi **Comincia**: il percorso ti porta da una prova all’altra.\n4. Alla fine **Chiudi e crea il report**.\n\nSi può anche **prenotare in Agenda** (servizio **Screening 112**, anche dal link per i pazienti) e poi premere **Inizia lo Screening 112** sull’appuntamento.",
+  "go": {
+   "to": "/centre/screening112",
+   "label": "Apri Screening 112"
+  },
+  "rel": [
+   "s112.areas",
+   "s112.redo",
+   "s112.report"
+  ]
+ },
+ {
+  "id": "s112.areas",
+  "area": "screening112",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Scegliere le aree e le prove",
+  "q": [
+   "come scelgo le aree",
+   "personalizzare le prove dello screening",
+   "perché alcune prove non ci sono",
+   "prove non adatte al paziente",
+   "aggiungere un'area al percorso",
+   "togliere una prova dal percorso",
+   "cambiare le prove dello screening 112",
+   "cosa sono le nuove prove",
+   "prove con strumento"
+  ],
+  "a": "Nella scelta delle aree compaiono solo le prove **adatte al paziente** (età, sesso, adulti o bambini): le altre restano grigie con il motivo, per esempio “Da 35 a 69 anni”. Tocca un’area per sceglierla tutta o apri **Personalizza le prove**. I filtri **Nuove prove** e **Con strumento** mostrano solo quei gruppi. Puoi cambiare le prove anche dopo, con **Modifica le prove**: quelle già fatte restano.",
+  "rel": [
+   "s112.start",
+   "s112.price"
+  ]
+ },
+ {
+  "id": "s112.price",
+  "area": "screening112",
+  "title": "Prezzo di Screening 112",
+  "q": [
+   "quanto costa lo screening 112",
+   "prezzo dello screening per aree",
+   "quanto si paga per area",
+   "costo del check up 112",
+   "screening 112 prezzo",
+   "quanto costa un'area",
+   "price of screening 112",
+   "quanto facciamo pagare lo screening 112"
+  ],
+  "a": "**€ 20 per area**, IVA inclusa, con tutte le prove dell’area. Si paga solo un’area con **almeno una prova fatta**: il prezzo compare con la prima prova dell’area, nel percorso (riquadro **Prezzo del percorso**) e in **Telemedicina → Prezzi e incassi**. Il **consulto con il medico** si aggiunge a **+ € 29**.",
+  "go": {
+   "to": "/centre/incassi",
+   "label": "Apri Prezzi e incassi"
+  },
+  "rel": [
+   "telemed.pay",
+   "s112.overview"
+  ]
+ },
+ {
+  "id": "s112.digits",
+  "area": "screening112",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Cifre nel rumore (Screening 112)",
+  "q": [
+   "come si fa la prova delle cifre nel rumore",
+   "cifre nel rumore",
+   "non sento le cifre",
+   "la prova delle cifre non suona",
+   "terne di cifre",
+   "quante terne",
+   "prova audio dello screening 112",
+   "digits in noise"
+  ],
+  "a": "1. Metti le **cuffie** al paziente, in un posto tranquillo, e scegli **6 terne (2 min)** o **24 terne (5 min)**.\n2. **Ascolta l’esempio** a volume basso: si devono sentire uno, quattro, sette.\n3. Per ogni terna premi **Ascolta le cifre**, poi digita le tre cifre (o **Non so**) e **Conferma la terna**.\nSe non si sente nulla: togli la modalità silenziosa, alza un po’ il volume e usa Chrome o Safari.",
+  "rel": [
+   "s112.redo",
+   "audiotest.headphones"
+  ]
+ },
+ {
+  "id": "s112.eye",
+  "area": "screening112",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Prove della vista in Screening 112",
+  "q": [
+   "come si fa la vista da lontano nello screening 112",
+   "prova dei simboli",
+   "la e di screening 112",
+   "regolare la scala dello schermo",
+   "vista da vicino screening 112",
+   "sequenza dei simboli",
+   "conto alla rovescia vista",
+   "provare l'altro occhio",
+   "griglia nello screening 112"
+  ],
+  "a": "1. **Regola lo schermo**: carta di credito o tessera sanitaria sul riquadro, muovi il cursore finché coincide e spunta la verifica.\n2. Scegli l’**occhio** (si copre l’altro) e, da lontano, la **distanza** (2 o 3 metri).\n3. **Da vicino**: per ogni E tocca da che parte si apre. **Da lontano**: telefono su un supporto, **conto alla rovescia** di 10 secondi, tre simboli, poi le risposte; due sequenze.\n4. Dopo il risultato premi **Ora l’occhio sinistro**.",
+  "rel": [
+   "s112.redo",
+   "vista.calibration"
+  ]
+ },
+ {
+  "id": "s112.redo",
+  "area": "screening112",
+  "aud": [
+   "shop",
+   "owner"
+  ],
+  "title": "Rifare o saltare una prova",
+  "q": [
+   "come rifaccio una prova dello screening",
+   "ho sbagliato una risposta nello screening 112",
+   "saltare una prova",
+   "recuperare una prova saltata",
+   "il paziente non vuole fare una prova",
+   "continuare il percorso più tardi",
+   "riprendere lo screening 112"
+  ],
+  "a": "- Per **rifare** una prova aprila dal percorso e premi **Rifai la prova**: il nuovo risultato sostituisce il vecchio.\n- Per **saltarla** premi **Salta** accanto alla prova; con **Recupera** torna da fare.\n- Puoi interrompere quando vuoi (**Più tardi**): il percorso resta **In corso** e riparte dalla prova successiva.",
+  "rel": [
+   "s112.report",
+   "s112.start"
+  ]
+ },
+ {
+  "id": "s112.report",
+  "area": "screening112",
+  "title": "Report di Screening 112 per il medico",
+  "q": [
+   "come stampo il report dello screening 112",
+   "report per il medico",
+   "chiudere il percorso",
+   "finire lo screening 112",
+   "pdf dello screening 112",
+   "dove trovo il report del check up",
+   "consegnare il report al paziente"
+  ],
+  "a": "Quando le prove sono fatte premi **Chiudi e crea il report** (le prove non fatte saranno indicate come non eseguite). Poi **Report per il medico (PDF)**: area per area ci sono i risultati, la spiegazione, **cosa fare** e la **domanda per il medico**. Stampalo o scaricalo per il paziente. Prima della chiusura c’è l’**Anteprima del report**.",
+  "go": {
+   "to": "/centre/screening112",
+   "label": "Apri Screening 112"
+  },
+  "rel": [
+   "s112.alert",
+   "s112.price"
+  ]
+ },
+ {
+  "id": "s112.alert",
+  "area": "screening112",
+  "title": "Avviso rosso in una prova",
+  "q": [
+   "cosa faccio se compare un avviso rosso",
+   "avviso nello screening 112",
+   "risultato con avviso",
+   "pressione troppo alta nello screening",
+   "il paziente ha un valore pericoloso",
+   "cosa significa l'avviso per il medico"
+  ],
+  "a": "Un **avviso rosso** indica un risultato da far vedere presto al medico, con le istruzioni scritte nell’avviso stesso. Leggilo con il paziente e seguilo: se parla di **sintomi gravi** (dolore al petto, affanno, debolezza improvvisa…) chiama subito il **112**. Gli avvisi restano in cima al report e nella sede.",
+  "rel": [
+   "s112.report",
+   "vista.emergency"
+  ]
+ },
+ {
+  "id": "s112.trial",
+  "area": "screening112",
+  "title": "Screening 112 “In prova”",
+  "q": [
+   "perché lo screening 112 è in prova",
+   "cosa vuol dire in prova nello screening 112",
+   "approvare lo screening 112",
+   "screening 112 approvazione",
+   "togliere in prova dallo screening"
+  ],
+  "a": "Screening 112 è **In prova** finché il **team clinico** della sede non lo approva per i pazienti: puoi usarlo normalmente, ma ogni percorso resta segnato “In prova”. L’approvazione si dà in **Area clinica → Screening 112**.",
+  "rel": [
+   "s112.overview"
+  ]
+ },
+ {
+  "id": "s112.hq",
+  "area": "hq",
+  "aud": [
+   "hq",
+   "owner"
+  ],
+  "title": "Vedere gli Screening 112 dei negozi",
+  "q": [
+   "dove vedo gli screening 112 dei negozi",
+   "percorsi screening 112 completati",
+   "screening 112 in sede",
+   "report screening 112 dei negozi",
+   "screening con avvisi"
+  ],
+  "a": "In **Area clinica → Screening 112** ci sono i percorsi completati dai negozi, con il filtro **Con avvisi**. Aprine uno per vedere i risultati e scaricare il **report per il medico**. Lì il team clinico può anche **approvare** Screening 112 per i pazienti.",
+  "go": {
+   "to": "/hq/screening112",
+   "label": "Apri Screening 112"
+  },
+  "rel": [
+   "s112.trial"
+  ]
+ }
+]

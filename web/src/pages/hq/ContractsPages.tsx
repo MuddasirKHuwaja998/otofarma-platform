@@ -123,7 +123,7 @@ function ContractQueue() {
             className={cn('flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors', tab === k ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-muted hover:text-fg')}
           >
             {t(`contracts.tab.${k}`)}
-            {count(k) !== undefined && <span className="tabular-nums opacity-70">{count(k)}</span>}
+            {count(k) !== undefined && <span className="tabular-nums text-subtle">{count(k)}</span>}
           </button>
         ))}
         <div className="relative ml-auto w-full sm:w-64">

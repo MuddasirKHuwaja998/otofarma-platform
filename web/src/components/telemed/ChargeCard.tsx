@@ -18,6 +18,9 @@ export interface Charge {
   note: string | null;
   parentId: string | null;
   createdAt: string;
+  /** Screening 112: the check-up and the area charged. */
+  checkupId?: string | null;
+  areaName?: string | null;
   patient: { id: string; firstName?: string; lastName?: string; code?: string };
 }
 

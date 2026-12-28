@@ -43,7 +43,7 @@
    "navigation",
    "the menu"
   ],
-  "a": "Il menu è a sinistra (sul telefono si apre con ☰ in alto a sinistra). Nel negozio trovi:\n- **Dashboard** e **Pazienti**\n- **Telemedicina**: AUDIOTEST, VISTATEST, Teleaudiologia\n- **Contratti e vendite**: Contratti ODIENS, Vendite, Consegne, Provvigioni\n- **Materiali**: Richieste, Scorte del negozio, Listino vendita\nIn sede ci sono le sezioni dell’ufficio (Acquisizioni, Trattative, Area clinica, Ufficio contratti, Ufficio finanza, Utenti e accessi…).",
+  "a": "Il menu è a sinistra (sul telefono si apre con ☰ in alto a sinistra). Nel negozio trovi:\n- **Dashboard**, **Agenda** e **Pazienti**\n- **Telemedicina**: AUDIOTEST, VISTATEST, Screening 112, Teleaudiologia, Prezzi e incassi\n- **Contratti e vendite**: Contratti ODIENS, Vendite, Consegne, Provvigioni\n- **Materiali**: Richieste, Scorte del negozio, Listino vendita\nIn sede: **Home**, **Acquisizioni**, **Trattative**, **Approvazioni**, **Negozi**, **Richieste dei negozi**, **Catalogo e magazzino**, poi **Area clinica**, **Ufficio contratti**, **Ufficio finanza**, **Vista negozio** e in fondo **Utenti e accessi**, **Impostazioni**, **Registro attività**.\nVedi solo le sezioni del tuo ruolo.",
   "rel": [
    "general.dashboard",
    "telemed.overview",
@@ -233,10 +233,15 @@
    "densità della pagina",
    "schermo troppo luminoso"
   ],
-  "a": "Dal tuo **nome in alto a destra → Aspetto** scegli il **tema** (chiaro, scuro o come il dispositivo), il **colore principale** e la **densità**. Viene salvato nel tuo account.",
+  "a": "Dal tuo **nome in alto a destra → Aspetto** scegli il **tema** (chiaro, scuro o come il dispositivo), il **colore principale**, il **carattere**, la **densità**, le **animazioni** e il **suono di avvio**. Viene salvato nel tuo account e ti segue sugli altri dispositivi.",
   "rel": [
-   "general.language"
-  ]
+   "general.language",
+   "general.startup_sound"
+  ],
+  "go": {
+   "to": "/account#appearance",
+   "label": "Apri Aspetto"
+  }
  },
  {
   "id": "general.logout",
@@ -371,8 +376,9 @@
    "app da scaricare",
    "posso usarlo da telefono"
   ],
-  "a": "Funziona nel browser su **computer, tablet e telefono**, senza installare nulla. Per firme e test il **tablet** è l’ideale. Usa un browser aggiornato (Chrome, Edge o Safari). Per AUDIOTEST servono le cuffie; per VISTATEST uno schermo abbastanza grande.",
+  "a": "Funziona nel browser su **computer, tablet e telefono**, senza scaricare nulla. Se vuoi, la puoi anche **installare come un’app**, con la sua icona. Per firme e test il **tablet** è l’ideale. Usa un browser aggiornato (Chrome, Edge o Safari). Per AUDIOTEST servono le cuffie; per VISTATEST uno schermo abbastanza grande.",
   "rel": [
+   "general.install_app",
    "general.slow",
    "audiotest.headphones"
   ]
@@ -526,9 +532,13 @@
    "quali domande posso farti",
    "come usare il chatbot",
    "che domande capisci",
-   "help assistant"
+   "help assistant",
+   "tutti gli argomenti",
+   "elenco degli argomenti",
+   "lista degli argomenti",
+   "indice degli argomenti"
   ],
-  "a": "Conosco tutta la piattaforma: pazienti, AUDIOTEST, VISTATEST, teleaudiologia, contratti ODIENS, consegne, vendite, provvigioni, materiali e la parte della sede. Chiedimi “come si fa…” o “dove trovo…”: ti rispondo e ti porto alla pagina giusta. Rispondo solo con informazioni verificate.",
+  "a": "Conosco tutta la piattaforma: pazienti, Agenda, AUDIOTEST, VISTATEST, Screening 112, teleaudiologia, prezzi e incassi, contratti ODIENS, consegne, vendite, provvigioni, materiali e tutta la parte della sede.\n- Chiedimi “come si fa…” o “dove trovo…”: ti rispondo e ti porto alla pagina giusta.\n- Premi **Argomenti** (il libro in alto nella chat) per vedere tutto quello che so, diviso per sezione.\n- Premi 🔊 sotto una risposta e te la leggo ad alta voce.\nRispondo solo con informazioni verificate.",
   "rel": [
    "bot.voice",
    "general.start_day"
@@ -599,5 +609,89 @@
    "tele.request",
    "vista.emergency"
   ]
+ },
+ {
+  "id": "general.install_app",
+  "area": "general",
+  "title": "Installare la piattaforma come app",
+  "q": [
+   "installare l'app",
+   "come la installo sul telefono",
+   "aggiungere alla schermata home",
+   "icona sul telefono",
+   "mettere l'icona sul desktop",
+   "app sul cellulare",
+   "aprirla come un'app",
+   "salvare il sito sul telefono",
+   "install the app",
+   "add to home screen",
+   "scorciatoia sul telefono",
+   "app per iphone",
+   "app per android",
+   "installare sul computer"
+  ],
+  "a": "Puoi aprire la piattaforma come un’app, con la sua icona e a schermo intero:\n- **iPhone e iPad** (Safari): tocca **Condividi** (il quadrato con la freccia) → **Aggiungi alla schermata Home** → **Aggiungi**.\n- **Android** (Chrome): tocca **⋮** in alto a destra → **Installa app** (o **Aggiungi a schermata Home**).\n- **Computer** (Chrome o Edge): premi l’icona **Installa** a destra nella barra dell’indirizzo.\nNon si scarica nulla dagli store e si aggiorna da sola.",
+  "more": "Una volta installata si apre dalla sua icona, senza le barre del browser, e resti collegato come prima. Gli aggiornamenti arrivano da soli: se una pagina sembra vecchia, chiudi e riapri l’app.",
+  "rel": [
+   "general.devices",
+   "general.startup_sound"
+  ],
+  "aud": []
+ },
+ {
+  "id": "general.startup_sound",
+  "area": "account",
+  "title": "Il suono di avvio",
+  "q": [
+   "suono di avvio",
+   "suono all'apertura",
+   "cos'è il suono quando apro",
+   "musichetta all'avvio",
+   "togliere il suono di avvio",
+   "disattivare il suono",
+   "carillon",
+   "il suono di avvio non si sente",
+   "perché non suona all'apertura",
+   "startup sound",
+   "opening sound",
+   "suono quando si apre la piattaforma",
+   "spegnere la musica iniziale",
+   "riascoltare il suono"
+  ],
+  "a": "Quando apri la piattaforma suona un breve **carillon**.\n- Sul **computer** suona appena si apre; se il browser non lo permette ancora, al primo clic.\n- Sul **telefono e sul tablet** suona al **primo tocco**: i telefoni non lasciano suonare un sito prima che tu lo tocchi.\n- Con il telefono in **silenzioso** non suona, e non suona mai durante un test del paziente.\nPer spegnerlo o riascoltarlo: **Account → Aspetto → Suono di avvio**.",
+  "go": {
+   "to": "/account#appearance",
+   "label": "Apri Aspetto"
+  },
+  "rel": [
+   "general.theme",
+   "general.install_app"
+  ],
+  "aud": []
+ },
+ {
+  "id": "general.invite",
+  "area": "account",
+  "title": "Ho ricevuto un invito via email",
+  "q": [
+   "ho ricevuto un invito",
+   "link di invito",
+   "invito via email",
+   "ho ricevuto l'email di invito",
+   "accettare l'invito",
+   "aprire il link dell'invito",
+   "invito scaduto",
+   "l'invito non funziona",
+   "invito non più valido",
+   "come entro la prima volta",
+   "invitation link",
+   "mi hanno mandato un link per entrare"
+  ],
+  "a": "Apri il link dell’email: vedi il tuo nome e il tuo ruolo. Scegli una **password** (almeno 10 caratteri, con lettere e almeno un numero), ripetila e premi **Crea il mio account**: entri subito.\nSe compare **Invito non più valido**, il link è scaduto o è già stato usato: chiedi un nuovo invito a chi ti ha aggiunto (in sede, **Utenti e accessi**).",
+  "rel": [
+   "general.password_forgot",
+   "hq.users_invite"
+  ],
+  "aud": []
  }
 ]

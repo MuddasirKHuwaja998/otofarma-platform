@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CalendarCheck, CalendarPlus, Check, Ear, Eye, MapPin, Phone, Stethoscope } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, CalendarPlus, Check, Ear, Eye, LayoutGrid, MapPin, Phone, Stethoscope } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -12,12 +12,12 @@ import { cn } from '@/lib/utils';
 
 interface Info {
   shop: { name: string; town: string | null; address: string; phone: string | null };
-  services: { key: string; minutes: number; priceCents: number }[];
+  services: { key: string; minutes: number; priceCents: number; perArea?: boolean }[];
   today: string;
   days: { date: string; open: boolean; holiday?: string | null }[];
 }
 
-const ICON: Record<string, typeof Ear> = { hearing_test: Ear, vision_test: Eye, hearing_bundle: Stethoscope, vision_bundle: Stethoscope };
+const ICON: Record<string, typeof Ear> = { hearing_test: Ear, vision_test: Eye, hearing_bundle: Stethoscope, vision_bundle: Stethoscope, checkup: LayoutGrid };
 
 /**
  * The shop's booking page for patients (Miko, December 2026): no sign-in. The patient picks the service, the day and a
@@ -160,7 +160,7 @@ export function PublicBookingPage() {
                       <span className="grid gap-0.5">
                         <span className="font-semibold">{t(`agenda.service.${s.key}`)}</span>
                         <span className="text-[13px] text-muted">{t(`booking.desc.${s.key}`)}</span>
-                        <span className="text-[15px] font-semibold">{money(s.priceCents)}</span>
+                        <span className="text-[15px] font-semibold">{s.perArea ? t('agenda.perArea', { price: money(s.priceCents) }) : money(s.priceCents)}</span>
                       </span>
                     </button>
                   );
@@ -220,7 +220,10 @@ export function PublicBookingPage() {
                   <span>{t('booking.consent', { shop: data.shop.name })}</span>
                 </label>
                 <div className="rounded-xl bg-surface-2 p-3 text-[14px]">
-                  <b>{t(`agenda.service.${service}`)}</b> · <span className="capitalize">{day ? fmtLong.format(new Date(`${day}T12:00:00Z`)) : ''}</span> · {t('booking.at')} <b>{time}</b> · {money(data.services.find((s) => s.key === service)?.priceCents)}
+                  <b>{t(`agenda.service.${service}`)}</b> · <span className="capitalize">{day ? fmtLong.format(new Date(`${day}T12:00:00Z`)) : ''}</span> · {t('booking.at')} <b>{time}</b> · {(() => {
+                    const x = data.services.find((s) => s.key === service);
+                    return x?.perArea ? t('agenda.perArea', { price: money(x.priceCents) }) : money(x?.priceCents);
+                  })()}
                   <p className="mt-1 text-[12.5px] text-muted">{t('booking.payAtShop')}</p>
                 </div>
                 {errors.form && <p className="text-[14px] text-danger">{errors.form}</p>}

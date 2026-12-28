@@ -347,7 +347,7 @@ export function MonthlyChart({ perf, onYear }: { perf: SalesPerformance; onYear:
                 >
                   <span className="text-[12px] font-semibold text-muted">{yy.year}</span>
                   <span className="text-[15px] font-semibold tabular-nums">{money(yy.revenueCents)}</span>
-                  <span className="text-[11.5px] text-subtle">
+                  <span className="text-[11.5px] text-muted">
                     {t('sales.chart.contracts', { count: yy.contracts })} · {t('sales.chart.devices', { count: yy.devices })}
                     {prev && prev.revenueCents > 0 && ` · ${pct(yy.revenueCents, prev.revenueCents)}`}
                   </span>
@@ -814,7 +814,7 @@ export function DeliveriesBoard({ hq }: { hq: boolean }) {
             className={cn('flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors', view === v ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-muted hover:text-fg', v === 'delayed' && !!contracts(v) && view !== v && 'border-danger/40 text-danger')}
           >
             {t(`delivery.view.${v}`)}
-            {contracts(v) !== undefined && <span className="tabular-nums opacity-70">{contracts(v)}</span>}
+            {contracts(v) !== undefined && <span className="tabular-nums text-subtle">{contracts(v)}</span>}
           </button>
         ))}
         <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">

@@ -148,5 +148,14 @@
  ["quanto fa 2 più 2", "@notanswer"],
  ["xyzzy blorp", "@notanswer"],
  ["ciao, come registro un paziente?", "patients.register"],
- ["buongiorno come faccio il test della vista", "vista.start"]
+ ["buongiorno come faccio il test della vista", "vista.start"],
+ ["come metto la piattaforma sulla schermata del telefono", "general.install_app"],
+ ["si può installare come app su iphone?", "general.install_app"],
+ ["perché sento un suono quando apro il sito", "general.startup_sound"],
+ ["come tolgo la musica quando si apre", "general.startup_sound"],
+ ["dove approvo le richieste di toner dei negozi", "hq.requests"],
+ ["come preparo un offerta per comprare una farmacia", "hq.offers"],
+ ["dove cambio i poteri di firma", "hq.settings"],
+ ["cosa c è nella home della sede", "hq.home"],
+ ["il link di invito dice non più valido", "general.invite"]
 ]

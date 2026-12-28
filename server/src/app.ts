@@ -41,6 +41,7 @@ import { registerBuyingRoutes } from './modules/buying/routes.js';
 import { registerShopViewRoutes } from './modules/shopview/routes.js';
 import { registerPlaceRoutes } from './modules/care/places.js';
 import { registerVisionRoutes } from './modules/care/vision.js';
+import { registerCheckupRoutes } from './modules/care/checkups.js';
 import { registerAssistantRoutes } from './modules/assistant/routes.js';
 import { registerAgendaRoutes } from './modules/telemed/agenda.js';
 import { registerTelemedChargeRoutes } from './modules/telemed/charges.js';
@@ -189,6 +190,7 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
   registerShopViewRoutes(app, ctx);
   registerPlaceRoutes(app);
   registerVisionRoutes(app, ctx);
+  registerCheckupRoutes(app, ctx);
   registerAssistantRoutes(app, ctx);
   registerTelemedChargeRoutes(app, ctx);
   registerAgendaRoutes(app, ctx);

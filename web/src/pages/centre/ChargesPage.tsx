@@ -75,7 +75,14 @@ export function ChargesPage() {
                   {c.patient.firstName} {c.patient.lastName} <span className="text-[12px] font-normal text-subtle">{c.patient.code}</span>
                 </Link>
                 <span className="text-[12.5px] text-muted">
-                  {t(`telemed.service.${c.service}`)} · {dateTime(c.createdAt)}
+                  {c.checkupId ? (
+                    <Link to={`/centre/screening112/${c.checkupId}`} className="hover:underline">
+                      Screening 112{c.areaName ? ` · ${c.areaName}` : ''}
+                    </Link>
+                  ) : (
+                    t(`telemed.service.${c.service}`)
+                  )}{' '}
+                  · {dateTime(c.createdAt)}
                   {c.note ? ` · ${c.note}` : ''}
                 </span>
               </div>

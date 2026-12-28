@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./screening": {
+      "types": "./dist/screening/index.d.ts",
+      "default": "./dist/screening/index.js"
     }
   },
   "scripts": {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hello, respond, type Person } from '../modules/assistant/conversation.js';
+import { hello, respond, starters, topics, type Person } from '../modules/assistant/conversation.js';
 import { Engine } from '../modules/assistant/engine.js';
 import { loadKnowledge } from '../modules/assistant/knowledge.js';
 import { redact } from '../modules/assistant/routes.js';
@@ -63,6 +63,39 @@ describe('assistant: understanding', () => {
     expect(v.text).toContain('Anna');
     expect(v.text).toContain('Farmacia San Gennaro');
     expect(v.options?.[0]?.id).toBe('vista.start');
+  });
+
+  it('suggests the right questions on Screening 112 and on each head-office page', () => {
+    expect(hello(engine, shop, '/centre/screening112').options?.[0]?.id).toBe('s112.start');
+    expect(hello(engine, shop, '/centre/screening112').text).toContain('Screening 112');
+    expect(starters(engine, owner, '/hq/users').map((c) => c.id)).toContain('hq.users_password');
+    expect(starters(engine, owner, '/hq/requests')[0]?.id).toBe('hq.requests');
+    expect(starters(engine, owner, '/hq/settings')[0]?.id).toBe('hq.settings');
+    expect(starters(engine, owner, '/hq/deals/123')[0]?.id).toBe('hq.buying');
+  });
+
+  it('lists every topic it knows, by section, with the current page first and only what suits the person', () => {
+    const all = topics(engine, owner, '/hq');
+    const count = all.reduce((n, s) => n + s.topics.length, 0);
+    expect(count).toBe(engine.entries.length - 1);
+    expect(all[0]!.id).toBe('hq');
+    const ids = new Set(all.flatMap((s) => s.topics.map((t) => t.id)));
+    expect(ids.has('general.startup_sound')).toBe(true);
+    const forShop = topics(engine, shop, '/centre/agenda');
+    expect(forShop[0]!.id).toBe('agenda');
+    const shopIds = forShop.flatMap((s) => s.topics.map((t) => t.id));
+    expect(shopIds).toContain('s112.start');
+    expect(shopIds.some((id) => id === 'hq.users_invite')).toBe(false);
+    expect(new Set(shopIds).size).toBe(shopIds.length);
+  });
+
+  it('offers "spiegami meglio" only where there is more to say', () => {
+    const r = respond(engine, shop, 'come faccio il test dell udito');
+    expect(r.more).toBe(true);
+    const install = respond(engine, shop, 'come installo l app sul telefono');
+    expect(install.entryId).toBe('general.install_app');
+    expect(install.more).toBe(true);
+    expect(respond(engine, shop, 'come cambio il tema').more).toBeUndefined();
   });
 
   it('follows the conversation: "e quanto dura?", "spiegami meglio", "il secondo", "sì"', () => {
@@ -128,6 +161,17 @@ describe('assistant: API', () => {
     const who = await me.post('/api/assistant/ask', { message: 'chi sono?' });
     expect(who.body.reply.text).toContain('Muddsir Khuwaja');
     expect(who.body.reply.text).not.toMatch(/muddsir_|khuwaja\b/);
+  });
+
+  it('gives each person the list of topics for their role', async () => {
+    const a = await anna.get('/api/assistant/topics?page=/centre/patients');
+    expect(a.status).toBe(200);
+    expect(a.body.sections[0].id).toBe('patients');
+    expect(a.body.total).toBeGreaterThan(80);
+    expect(JSON.stringify(a.body)).not.toContain('hq.users_invite');
+    const m = await miko.get('/api/assistant/topics?page=/hq');
+    expect(m.body.sections[0].id).toBe('hq');
+    expect(m.body.total).toBeGreaterThan(a.body.total);
   });
 
   it('says hello by name, answers, logs, takes feedback; head office sees what was not answered', async () => {

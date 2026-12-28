@@ -14,7 +14,7 @@ const buttonVariants = cva(
         outline: 'border border-line-strong bg-surface text-fg hover:bg-surface-2',
         ghost: 'text-muted hover:text-fg hover:bg-surface-2',
         subtle: 'bg-accent-soft text-accent-text hover:bg-accent-soft-strong',
-        danger: 'bg-danger text-white shadow-sm hover:brightness-110',
+        danger: 'bg-danger text-white shadow-sm hover:brightness-110 dark:bg-[oklch(0.55_0.19_25)]',
         link: 'text-accent-text underline-offset-4 hover:underline px-0 h-auto',
       },
       size: {

@@ -16,7 +16,7 @@ export const TELEMED_PRICES = {
 } as const;
 
 /** What a shop charges for: each test, the consultation added after it, or the two together. */
-export const CHARGE_SERVICES = ['hearing_test', 'vision_test', 'hearing_bundle', 'vision_bundle', 'consult'] as const;
+export const CHARGE_SERVICES = ['hearing_test', 'vision_test', 'hearing_bundle', 'vision_bundle', 'checkup_area', 'consult'] as const;
 export type ChargeService = (typeof CHARGE_SERVICES)[number];
 export const CHARGE_STATUSES = ['due', 'paid', 'cancelled'] as const;
 export type ChargeStatus = (typeof CHARGE_STATUSES)[number];
@@ -26,15 +26,19 @@ export type PayMethod = (typeof PAY_METHODS)[number];
 export const chargePrice = (s: ChargeService): number => (s === 'consult' ? TELEMED_PRICES.consultAddon : s.endsWith('_bundle') ? TELEMED_PRICES.bundle : TELEMED_PRICES.test);
 export const isBundle = (s: string) => s === 'hearing_bundle' || s === 'vision_bundle';
 
-/** What can be booked in a shop's calendar. Patients can book the first four through the shop's link. */
+/**
+ * What can be booked in a shop's calendar. Patients can book the tests and Screening 112 through the shop's link.
+ * `perArea`: the price is for each area (Screening 112, €20 per area with its tests).
+ */
 export const BOOKING_SERVICES = {
-  hearing_test: { minutes: 30, price: TELEMED_PRICES.test, publicLink: true },
-  vision_test: { minutes: 30, price: TELEMED_PRICES.test, publicLink: true },
-  hearing_bundle: { minutes: 60, price: TELEMED_PRICES.bundle, publicLink: true },
-  vision_bundle: { minutes: 60, price: TELEMED_PRICES.bundle, publicLink: true },
-  consult: { minutes: 30, price: TELEMED_PRICES.consultAddon, publicLink: false },
-  fitting: { minutes: 45, price: null, publicLink: false },
-} as const satisfies Record<string, { minutes: number; price: number | null; publicLink: boolean }>;
+  hearing_test: { minutes: 30, price: TELEMED_PRICES.test, publicLink: true, perArea: false },
+  vision_test: { minutes: 30, price: TELEMED_PRICES.test, publicLink: true, perArea: false },
+  hearing_bundle: { minutes: 60, price: TELEMED_PRICES.bundle, publicLink: true, perArea: false },
+  vision_bundle: { minutes: 60, price: TELEMED_PRICES.bundle, publicLink: true, perArea: false },
+  checkup: { minutes: 60, price: TELEMED_PRICES.test, publicLink: true, perArea: true },
+  consult: { minutes: 30, price: TELEMED_PRICES.consultAddon, publicLink: false, perArea: false },
+  fitting: { minutes: 45, price: null, publicLink: false, perArea: false },
+} as const satisfies Record<string, { minutes: number; price: number | null; publicLink: boolean; perArea: boolean }>;
 export type BookingService = keyof typeof BOOKING_SERVICES;
 export const BOOKING_SERVICE_KEYS = Object.keys(BOOKING_SERVICES) as BookingService[];
 export const PUBLIC_BOOKING_SERVICES = BOOKING_SERVICE_KEYS.filter((k) => BOOKING_SERVICES[k].publicLink);

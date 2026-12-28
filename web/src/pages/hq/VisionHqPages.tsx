@@ -90,7 +90,7 @@ function VisionHqList() {
             className={cn('flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors', outcome === k ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-muted hover:text-fg')}
           >
             {k === 'all' ? t('vision.hq.all') : t(`vision.outcome.${k}`)}
-            <span className="tabular-nums opacity-70">{k === 'all' ? total : data?.counts[k]}</span>
+            <span className="tabular-nums text-subtle">{k === 'all' ? total : data?.counts[k]}</span>
           </button>
         ))}
       </div>

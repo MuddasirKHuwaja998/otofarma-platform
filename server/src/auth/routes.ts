@@ -287,6 +287,8 @@ export function registerAuthRoutes(app: App, ctx: AppContext) {
           font: z.string().max(30).optional(),
           density: z.enum(['comfortable', 'compact']).optional(),
           motion: z.enum(['full', 'reduced']).optional(),
+          /** The opening chime. */
+          sound: z.enum(['on', 'off']).optional(),
         }),
       },
     },

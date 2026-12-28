@@ -354,7 +354,8 @@ export function LinesList({ lines }: { lines: ReservationLine[] }) {
 export function Totals({ r, compact }: { r: Pick<Reservation, 'subtotalCents' | 'discountCents' | 'discountReason' | 'totalCents' | 'payment'>; compact?: boolean }) {
   const { t } = useTranslation();
   return (
-    <dl className={cn('grid grid-cols-[minmax(0,1fr)] gap-1.5 text-sm', !compact && 'rounded-xl bg-surface-2 p-3.5')}>
+    <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-1.5 text-sm', !compact && 'rounded-xl bg-surface-2 p-3.5')}>
+      <dl className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
       <div className="flex justify-between gap-3">
         <dt className="text-muted">{t('res.subtotal')}</dt>
         <dd className="tabular-nums">{money(r.subtotalCents)}</dd>
@@ -372,9 +373,10 @@ export function Totals({ r, compact }: { r: Pick<Reservation, 'subtotalCents' | 
         <dt className="font-semibold">{t('res.total')}</dt>
         <dd className="text-[20px] font-semibold tracking-tight tabular-nums">{money(r.totalCents)}</dd>
       </div>
+      </dl>
       <p className="text-[11.5px] text-subtle">{t('res.vatNote')}</p>
       {r.payment.depositReceivedCents > 0 && (
-        <>
+        <dl className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
           <div className="flex justify-between gap-3">
             <dt className="text-muted">{t('res.depositReceived')}</dt>
             <dd className="tabular-nums">{money(r.payment.depositReceivedCents)}</dd>
@@ -383,9 +385,9 @@ export function Totals({ r, compact }: { r: Pick<Reservation, 'subtotalCents' | 
             <dt className="text-muted">{t('res.balance')}</dt>
             <dd className="font-medium tabular-nums">{money(r.payment.balanceCents)}</dd>
           </div>
-        </>
+        </dl>
       )}
-    </dl>
+    </div>
   );
 }
 

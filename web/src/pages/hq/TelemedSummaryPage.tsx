@@ -12,6 +12,7 @@ interface Row {
   code: string;
   name: string;
   tests: number;
+  areas: number;
   bundles: number;
   consults: number;
   totalCents: number;
@@ -119,6 +120,10 @@ export function TelemedSummaryPage() {
                     <dd className="tabular-nums">{r.tests}</dd>
                   </div>
                   <div>
+                    <dt className="text-muted">{t("telemed.colAreas")}</dt>
+                    <dd className="tabular-nums">{r.areas}</dd>
+                  </div>
+                  <div>
                     <dt className="text-muted">{t("telemed.colBundles")}</dt>
                     <dd className="tabular-nums">{r.bundles}</dd>
                   </div>
@@ -139,7 +144,7 @@ export function TelemedSummaryPage() {
             ))}
           </ul>
           <div className="max-sm:hidden overflow-x-auto">
-            <table className="w-full min-w-[640px] text-[13.5px]">
+            <table className="w-full min-w-[720px] text-[13.5px]">
               <thead className="text-left text-[12px] text-muted">
                 <tr className="border-b border-line">
                   <th className="px-4 py-2.5 font-medium">
@@ -147,6 +152,9 @@ export function TelemedSummaryPage() {
                   </th>
                   <th className="px-3 py-2.5 text-right font-medium">
                     {t("telemed.colTests")}
+                  </th>
+                  <th className="px-3 py-2.5 text-right font-medium">
+                    {t("telemed.colAreas")}
                   </th>
                   <th className="px-3 py-2.5 text-right font-medium">
                     {t("telemed.colBundles")}
@@ -177,6 +185,9 @@ export function TelemedSummaryPage() {
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
                       {r.tests}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {r.areas}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
                       {r.bundles}

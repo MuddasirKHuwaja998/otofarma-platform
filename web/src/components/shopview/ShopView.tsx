@@ -17,6 +17,9 @@ import { Button } from '../ui/button';
 const PAGE_HINTS: [string, string][] = [
   ['/centre/audiotest', 'audiotest'],
   ['/centre/vista', 'vista'],
+  ['/centre/screening112', 'checkup'],
+  ['/centre/agenda', 'agenda'],
+  ['/centre/incassi', 'incassi'],
   ['/centre/patients', 'patients'],
   ['/centre/tele', 'tele'],
   ['/centre/reservations', 'reservations'],

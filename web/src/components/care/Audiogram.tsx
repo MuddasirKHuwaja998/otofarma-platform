@@ -158,7 +158,7 @@ export function Audiogram({ summary, protocol, ceilings, calibrated, highlight =
 
   return (
     <div ref={ref} className="w-full">
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={t('audiotest.chart.aria')} className="block select-none overflow-visible font-sans">
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="group" aria-label={t('audiotest.chart.aria')} className="block select-none overflow-visible font-sans">
         <defs>
           <clipPath id={clipId}>
             <rect x={m.l} y={m.t} width={pw} height={ph} />
@@ -254,7 +254,7 @@ export function Audiogram({ summary, protocol, ceilings, calibrated, highlight =
             <g
               key={`${p.ear}-${p.f}`}
               tabIndex={still ? undefined : 0}
-              role={still ? undefined : 'button'}
+              role={still ? 'img' : 'button'}
               aria-label={`${t(`audiotest.ear.${p.ear}`)} ${p.f} Hz: ${p.beyond ? t('audiotest.chart.beyond', { level: p.level }) : `${p.level} ${unit}`}`}
               onMouseEnter={() => !still && setHover(p)}
               onMouseLeave={() => setHover(null)}

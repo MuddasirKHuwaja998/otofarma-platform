@@ -75,6 +75,18 @@ const VisionHqPage = named(
   () => import("./pages/hq/VisionHqPages"),
   "VisionHqPage",
 );
+const CheckupPage = named(
+  () => import("./pages/centre/CheckupPages"),
+  "CheckupPage",
+);
+const CheckupRunPage = named(
+  () => import("./pages/centre/CheckupPages"),
+  "CheckupRunPage",
+);
+const CheckupHqPage = named(
+  () => import("./pages/hq/CheckupHqPages"),
+  "CheckupHqPage",
+);
 const ReservationsPage = named(
   () => import("./pages/centre/ReservationPages"),
   "ReservationsPage",
@@ -187,9 +199,15 @@ const ClientFormPage = named(
 
 function hidePreloader() {
   const el = document.getElementById("oto-preloader");
-  if (!el || el.classList.contains("is-done")) return;
-  el.classList.add("is-done");
-  setTimeout(() => el.remove(), 600);
+  if (!el || el.dataset.leaving) return;
+  el.dataset.leaving = "1";
+  // The first time the platform is opened in this tab or app, the opening screen finishes its short animation (and
+  // the chime): at most 1.3 seconds from the start. Reloads after that go straight in.
+  const hold = Math.min(1500, Math.max(0, (window.otoIntro?.holdUntil ?? 0) - Date.now()));
+  setTimeout(() => {
+    el.classList.add("is-done");
+    setTimeout(() => el.remove(), 650);
+  }, hold);
 }
 
 /** Routes auth problems from any request (MFA required, signed out) to the right screen. */
@@ -387,6 +405,8 @@ export function App() {
             <Route path="clinical" element={<ClinicalSettingsPage />} />
             <Route path="vision" element={<VisionHqPage />} />
             <Route path="vision/:id" element={<VisionHqPage />} />
+            <Route path="screening112" element={<CheckupHqPage />} />
+            <Route path="screening112/:id" element={<CheckupHqPage />} />
             <Route path="reservations" element={<ContractsPage />} />
             <Route path="reservations/:id" element={<ContractsPage />} />
             <Route path="sales" element={<SalesHqPage />} />
@@ -417,6 +437,9 @@ export function App() {
             <Route path="agenda" element={<AgendaPage />} />
             <Route path="incassi" element={<ChargesPage />} />
             <Route path="vista/:id" element={<VisionPage />} />
+            <Route path="screening112" element={<CheckupPage />} />
+            <Route path="screening112/:id" element={<CheckupPage />} />
+            <Route path="screening112/:id/:testId" element={<CheckupRunPage />} />
             <Route path="reservations" element={<ReservationsPage />} />
             <Route path="reservations/:id" element={<ReservationsPage />} />
             <Route path="sales" element={<SalesPage />} />

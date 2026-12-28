@@ -1451,6 +1451,66 @@ export const assistantMessages = pgTable(
 );
 
 /**
+ * Screening 112 (Miko, December 2026): a check-up by areas for one patient, from Miko's own engine (112 tests in 16
+ * areas). The shop picks the areas, runs the tests in order and prints the report for the doctor. Each area with at
+ * least one test done costs €20 (see telemed_charges). The patient's age and sex are kept as they were on the day, so
+ * the tests offered and the calculations stay the same later.
+ */
+export const checkups = pgTable(
+  'checkups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    operatorId: uuid('operator_id').references(() => users.id),
+    /** open, completed, cancelled. */
+    status: text('status').notNull().default('open'),
+    /** Run before the clinical team approved Screening 112 for patient use. */
+    trial: boolean('trial').notNull(),
+    /** Age, sex, months and days of life on the day (Miko's patient card). */
+    person: jsonb('person').$type<{ age: number; sex: 'M' | 'F' | ''; monthsOld: number; daysOld: number }>().notNull(),
+    /** The tests chosen, in Miko's order. */
+    tests: jsonb('tests').$type<string[]>().notNull().default([]),
+    /** Tests left out on the day. */
+    skipped: jsonb('skipped').$type<string[]>().notNull().default([]),
+    /** Revision of Miko's engine used. */
+    engine: text('engine').notNull(),
+    cancelReason: text('cancel_reason'),
+    startedAt: ts('started_at').notNull().defaultNow(),
+    completedAt: ts('completed_at'),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('checkups_location_idx').on(t.locationId, t.startedAt), index('checkups_patient_idx').on(t.patientId)],
+);
+
+/** One test of a Screening 112 check-up: what was answered and the result worked out from it. */
+export const checkupResults = pgTable(
+  'checkup_results',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    checkupId: uuid('checkup_id')
+      .notNull()
+      .references(() => checkups.id),
+    testId: text('test_id').notNull(),
+    area: text('area').notNull(),
+    /** What the screen sent: the form's answers, the questionnaire's answers or the run of a listening or symbol test. */
+    input: jsonb('input').$type<Record<string, unknown>>().notNull(),
+    /** Miko's result, worked out again on the server. */
+    result: jsonb('result').$type<Record<string, unknown>>().notNull(),
+    /** The result carries a warning for the doctor. */
+    alert: boolean('alert').notNull().default(false),
+    doneBy: uuid('done_by').references(() => users.id),
+    doneAt: ts('done_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('checkup_results_test_uq').on(t.checkupId, t.testId)],
+);
+
+/**
  * Telemedicine charges (Miko, December 2026): every screening test costs €20; a live consultation with the doctor
  * afterwards +€29; or both booked together €49. Staff collect at the counter and mark it paid; head office sees the
  * totals per shop. Amounts in cents.
@@ -1465,7 +1525,7 @@ export const telemedCharges = pgTable(
     patientId: uuid('patient_id')
       .notNull()
       .references(() => patients.id),
-    /** hearing_test, vision_test, hearing_bundle, vision_bundle, consult. */
+    /** hearing_test, vision_test, hearing_bundle, vision_bundle, checkup_area, consult. */
     service: text('service').notNull(),
     amountCents: integer('amount_cents').notNull(),
     screeningId: uuid('screening_id').references(() => screenings.id),
@@ -1473,6 +1533,9 @@ export const telemedCharges = pgTable(
     /** The test charge a consultation was added to. */
     parentId: uuid('parent_id').references((): AnyPgColumn => telemedCharges.id),
     appointmentId: uuid('appointment_id').references((): AnyPgColumn => appointments.id),
+    /** Screening 112: the check-up and the area charged (€20 per area). */
+    checkupId: uuid('checkup_id').references(() => checkups.id),
+    area: text('area'),
     /** due, paid, cancelled. */
     status: text('status').notNull().default('due'),
     paidAt: ts('paid_at'),
@@ -1488,6 +1551,7 @@ export const telemedCharges = pgTable(
     uniqueIndex('telemed_charges_screening_uq').on(t.screeningId),
     uniqueIndex('telemed_charges_vision_uq').on(t.visionId),
     uniqueIndex('telemed_charges_parent_uq').on(t.parentId),
+    uniqueIndex('telemed_charges_checkup_area_uq').on(t.checkupId, t.area),
   ],
 );
 

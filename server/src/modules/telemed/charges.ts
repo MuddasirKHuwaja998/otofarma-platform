@@ -1,4 +1,5 @@
 import { chargePrice, isBundle, PAY_METHODS, type ChargeService } from '@oto/shared';
+import { areaName, SCREEN_AREAS, type ScreenArea } from '@oto/shared/screening';
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
@@ -72,6 +73,10 @@ const view = (c: typeof telemedCharges.$inferSelect, p?: { firstName: string; la
   visionId: c.visionId,
   parentId: c.parentId,
   appointmentId: c.appointmentId,
+  checkupId: c.checkupId,
+  area: c.area,
+  /** Screening 112: the area's name, as Miko wrote it. */
+  areaName: c.area && (SCREEN_AREAS as readonly string[]).includes(c.area) ? areaName(c.area as ScreenArea) : null,
   createdAt: c.createdAt,
   patient: p ? { id: c.patientId, firstName: p.firstName, lastName: p.lastName, code: p.code } : { id: c.patientId },
 });
@@ -232,6 +237,7 @@ export function registerTelemedChargeRoutes(app: App, ctx: AppContext) {
         code: locations.code,
         name: locations.name,
         tests: sql<number>`count(*) filter (where ${telemedCharges.service} in ('hearing_test','vision_test') and ${telemedCharges.status} <> 'cancelled')::int`,
+        areas: sql<number>`count(*) filter (where ${telemedCharges.service} = 'checkup_area' and ${telemedCharges.status} <> 'cancelled')::int`,
         bundles: sql<number>`count(*) filter (where ${telemedCharges.service} in ('hearing_bundle','vision_bundle') and ${telemedCharges.status} <> 'cancelled')::int`,
         consults: sql<number>`count(*) filter (where ${telemedCharges.service} = 'consult' and ${telemedCharges.status} <> 'cancelled')::int`,
         totalCents: sql<number>`coalesce(sum(${telemedCharges.amountCents}) filter (where ${telemedCharges.status} <> 'cancelled'), 0)::int`,
@@ -243,8 +249,8 @@ export function registerTelemedChargeRoutes(app: App, ctx: AppContext) {
       .where(inMonth)
       .groupBy(locations.id, locations.code, locations.name)
       .orderBy(desc(sql`coalesce(sum(${telemedCharges.amountCents}) filter (where ${telemedCharges.status} <> 'cancelled'), 0)`));
-    const sum = (k: 'tests' | 'bundles' | 'consults' | 'totalCents' | 'paidCents' | 'dueCents') => rows.reduce((s, x) => s + x[k], 0);
-    return { month, rows, totals: { tests: sum('tests'), bundles: sum('bundles'), consults: sum('consults'), totalCents: sum('totalCents'), paidCents: sum('paidCents'), dueCents: sum('dueCents') } };
+    const sum = (k: 'tests' | 'areas' | 'bundles' | 'consults' | 'totalCents' | 'paidCents' | 'dueCents') => rows.reduce((s, x) => s + x[k], 0);
+    return { month, rows, totals: { tests: sum('tests'), areas: sum('areas'), bundles: sum('bundles'), consults: sum('consults'), totalCents: sum('totalCents'), paidCents: sum('paidCents'), dueCents: sum('dueCents') } };
   });
 
 }

@@ -49,7 +49,7 @@
    "prenotare il test dell'udito a un cliente",
    "mettere un appuntamento in agenda"
   ],
-  "a": "**Agenda → Nuovo appuntamento**: scegli il **servizio** (test dell’udito o della vista € 20, test + consulto € 49, consulto dopo un test + € 29, apparecchi: prova o consegna), il **giorno**, uno degli **orari liberi**, poi nome, cognome e telefono (o **Scegli un paziente registrato**) → **Prenota**.",
+  "a": "**Agenda → Nuovo appuntamento**: scegli il **servizio** (test dell’udito o della vista € 20, test + consulto € 49, **Screening 112** € 20 per area, consulto dopo un test + € 29, apparecchi: prova o consegna), il **giorno**, uno degli **orari liberi**, poi nome, cognome e telefono (o **Scegli un paziente registrato**) → **Prenota**.",
   "go": {
    "to": "/centre/agenda",
    "label": "Apri l’Agenda"
@@ -147,7 +147,7 @@
    "iniziare il test dall'appuntamento",
    "patient arrived"
   ],
-  "a": "In **Agenda** premi **È arrivato**. Se ha prenotato dal link e non ha ancora la scheda, premi **Collega il paziente**: cercalo o registralo (dati, consensi, firma). Poi **Apri il paziente** e fai il test: il prezzo si collega da solo all’appuntamento (€ 49 se aveva prenotato test + consulto).",
+  "a": "In **Agenda** premi **È arrivato**. Se ha prenotato dal link e non ha ancora la scheda, premi **Collega il paziente**: cercalo o registralo (dati, consensi, firma). Poi **Apri il paziente** e fai il test: il prezzo si collega da solo all’appuntamento (€ 49 se aveva prenotato test + consulto). Per uno **Screening 112** prenotato c’è **Inizia lo Screening 112**: apre il percorso del paziente, e l’appuntamento si chiude da solo quando chiudi il percorso.",
   "go": {
    "to": "/centre/agenda",
    "label": "Apri l’Agenda"

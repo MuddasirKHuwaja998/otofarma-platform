@@ -186,7 +186,7 @@ export function FindingsTable({ s }: { s: Pick<VisionScreening, 'findings' | 're
   const { t } = useTranslation();
   if (!s.findings.length) return <p className="text-sm text-muted">{t('vision.noResults')}</p>;
   return (
-    <div className="scroll-thin -mx-[var(--pad-card)] overflow-x-auto px-[var(--pad-card)]">
+    <div className="scroll-thin -mx-[var(--pad-card)] overflow-x-auto px-[var(--pad-card)] focus-visible:outline-2 focus-visible:outline-accent" tabIndex={0} role="region" aria-label="VISTATEST">
       <table className="w-full min-w-[760px] border-collapse text-[13.5px]">
         <thead>
           <tr className="border-b border-line text-left text-[12px] font-medium text-subtle">

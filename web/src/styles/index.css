@@ -26,7 +26,8 @@
   --line-strong: oklch(0.86 0.009 255);
   --fg: oklch(0.21 0.022 262);
   --muted: oklch(0.5 0.02 262);
-  --subtle: oklch(0.64 0.016 262);
+  /* Text tones meet WCAG AA (4.5:1) for small text on every surface (December 2026 check-up). */
+  --subtle: oklch(0.545 0.016 262);
 
   --accent: oklch(0.53 var(--accent-c) var(--accent-h));
   --accent-hover: oklch(0.47 var(--accent-c) var(--accent-h));
@@ -35,11 +36,13 @@
   --accent-soft: oklch(0.95 calc(var(--accent-c) * 0.28) var(--accent-h));
   --accent-soft-strong: oklch(0.9 calc(var(--accent-c) * 0.45) var(--accent-h));
 
-  --success: oklch(0.58 0.14 152);
+  --success: oklch(0.5 0.14 152);
   --success-soft: oklch(0.95 0.04 152);
   --warning: oklch(0.66 0.15 70);
   --warning-soft: oklch(0.96 0.05 80);
-  --danger: oklch(0.57 0.2 25);
+  /* Warning as text (the fill colour is too light to read on light surfaces). */
+  --warning-text: oklch(0.52 0.12 65);
+  --danger: oklch(0.53 0.2 25);
   --danger-soft: oklch(0.95 0.035 25);
 
   --shadow-color: 220 40% 12%;
@@ -63,7 +66,7 @@
   --line-strong: oklch(0.355 0.017 262);
   --fg: oklch(0.955 0.005 262);
   --muted: oklch(0.73 0.016 262);
-  --subtle: oklch(0.59 0.016 262);
+  --subtle: oklch(0.645 0.016 262);
 
   --brand-green: #2bc46a;
   --accent: oklch(0.66 var(--accent-c) var(--accent-h));
@@ -77,6 +80,7 @@
   --success-soft: oklch(0.27 0.05 152);
   --warning: oklch(0.8 0.14 78);
   --warning-soft: oklch(0.29 0.05 75);
+  --warning-text: var(--warning);
   --danger: oklch(0.7 0.17 25);
   --danger-soft: oklch(0.28 0.06 25);
 
@@ -230,6 +234,13 @@ html[data-oto-bar] { --oto-bottom: calc(var(--oto-bar, 72px) + 10px); }
 /* Room under the page for the phone's tab bar. */
 @media (max-width: 1023.98px) { .oto-page { padding-bottom: calc(var(--oto-tabbar) + 24px); } html[data-oto-bar] .oto-page { padding-bottom: 1.5rem; } }
 
+/* Oto on a phone fills the screen like an app: clear of the notch and the home bar, and of the keyboard when open. */
+@media (max-width: 639.98px) {
+  .oto-chat-head { padding-top: calc(0.625rem + env(safe-area-inset-top)); }
+  .oto-chat-foot { padding-bottom: calc(0.625rem + env(safe-area-inset-bottom)); }
+  .oto-chat[data-keyboard] .oto-chat-foot { padding-bottom: 0.5rem; }
+}
+
 /* Phones: the robot steps aside while the page scrolls, so it never sits on what you are reading or tapping. */
 .oto-fab { transition: transform 0.25s ease, opacity 0.25s ease; }
 @media (max-width: 1023.98px) { html[data-scrolling] .oto-fab { transform: translateX(calc(var(--oto-size) + 16px)); opacity: 0; pointer-events: none; } }
@@ -242,3 +253,8 @@ html[data-oto-bar] { --oto-bottom: calc(var(--oto-bar, 72px) + 10px); }
   #main .flex-wrap > .min-w-0.flex-1 { flex-basis: 12rem; }
   #main a[href^='tel:'], #main a[href^='mailto:'] { display: inline-flex; align-items: center; min-height: 32px; }
 }
+
+/* Contrast (WCAG AA, December 2026 check-up): warning text is darker than the warning fill, and small grey text on a
+   tinted background uses the stronger grey. Outside the layers, so these win over the utilities. */
+.text-warning { color: var(--warning-text); }
+.bg-accent-soft .text-subtle, .bg-success-soft .text-subtle, .bg-warning-soft .text-subtle, .bg-surface-3.text-subtle, .bg-surface-3 .text-subtle { color: var(--muted); }

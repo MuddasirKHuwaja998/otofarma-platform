@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, ExternalLink, KeyRound, Laptop, Moon, Share2, ShieldCheck, Sun } from 'lucide-react';
+import { Check, Copy, ExternalLink, KeyRound, Laptop, Moon, Share2, ShieldCheck, Sun, Volume2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -11,6 +11,7 @@ import { DefinitionList, PageHeader, Section, Skeleton } from '@/components/ui/m
 import { TabPanel, Tabs } from '@/components/ui/overlay';
 import { ApiError, get, post } from '@/lib/api';
 import { date } from '@/lib/format';
+import { introSoundSupported, previewIntroSound } from '@/lib/intro';
 import { useMeta, useSession } from '@/lib/session';
 import { ACCENTS, FONTS, useTheme, type Appearance } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -212,6 +213,19 @@ function AppearancePanel() {
           <Segmented value={a.locale} onChange={(v) => set({ locale: v as Appearance['locale'] })} options={[{ value: 'en', label: 'English' }, { value: 'it', label: 'Italiano' }]} />
         </Section>
       </div>
+      <Section title={t('appearance.sound')} description={t('appearance.soundBody')}>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 sm:w-60 sm:flex-none">
+            <Segmented value={a.sound} onChange={(v) => set({ sound: v as Appearance['sound'] })} options={[{ value: 'on', label: t('appearance.sounds.on') }, { value: 'off', label: t('appearance.sounds.off') }]} />
+          </div>
+          {introSoundSupported() && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => previewIntroSound()} aria-label={t('appearance.soundPreviewLabel')}>
+              <Volume2 />
+              {t('appearance.soundPreview')}
+            </Button>
+          )}
+        </div>
+      </Section>
       <p className="text-xs text-subtle">{t('appearance.synced')}</p>
     </div>
   );

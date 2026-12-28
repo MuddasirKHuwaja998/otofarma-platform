@@ -119,6 +119,11 @@ notifCodes.push('tele_scheduled', 'tele_started', 'tele_completed', 'tele_cancel
 notifCodes.push('reservation_docs_required', 'reservation_approved', 'reservation_status', 'reservation_cancelled');
 
 const DYNAMIC = {
+  // Screening 112 (Miko's check-up by areas).
+  'checkup.status': ['open', 'completed', 'cancelled'],
+  'checkup.eye': ['Destro', 'Sinistro'],
+  'checkup.filter': ['new', 'device'],
+  'checkup.list': ['all', 'open', 'completed'],
   // Shops, catalogue and materials requests (shared/src/supplies.ts).
   'supply.status': ENUMS.SUPPLY_STATUSES,
   'supply.step': ['submitted', 'approved', 'in_delivery', 'delivered'],
@@ -214,15 +219,15 @@ const DYNAMIC = {
   'res.step': ['patient', 'products', 'payment', 'documents', 'summary'],
   'assistantQ.view': ['open', 'all'],
   'agenda.holiday': ENUMS.ITALIAN_HOLIDAYS ?? ['capodanno', 'epifania', 'pasquetta', 'liberazione', 'lavoro', 'repubblica', 'ferragosto', 'santi', 'immacolata', 'natale', 'stefano'],
-  auditArea: ['auth', 'patient', 'user', 'location', 'assignment', 'vision', 'screening', 'telemed', 'tele', 'supply', 'stock', 'site', 'shop_view', 'settings', 'seed', 'sales', 'reservation', 'party', 'offer', 'item', 'invite', 'audit', 'appointment', 'agenda', 'deal', 'commission', 'intake', 'document', 'diligence', 'approval', 'catalogue', 'protocol', 'calibration', 'assistant', 'buying', 'delivery', 'shipment', 'clinical', 'template', 'rule'],
-  auditVerb: ['created', 'updated', 'deleted', 'revoked', 'record_viewed', 'viewed', 'completed', 'submitted', 'exported', 'cancelled', 'started', 'form_signed', 'form_downloaded', 'avatar_removed', 'abandoned', 'withdrawn', 'warehouse_changed', 'waived', 'uploaded', 'status_changed', 'stage_changed', 'signed', 'shipped', 'settings', 'revised', 'resent', 'requested', 'reopened', 'receipt_uploaded', 'receipt_printed', 'receipt_deleted', 'pdf_viewed', 'password_set', 'password_changed', 'paid', 'opened', 'new_link', 'mfa_reset', 'mfa_enabled', 'login_failed', 'login', 'logout', 'issued', 'granted', 'draft_deleted', 'downloaded', 'document_uploaded', 'document_reviewed', 'document_downloaded', 'document_deleted', 'discount', 'demo', 'delivered', 'counted', 'contract_unsigned', 'contract_signed', 'contract_printed', 'consult_added', 'charge_unpaid', 'charge_restored', 'charge_paid', 'charge_cancelled', 'bundle', 'booked', 'approved', 'rejected', 'adjusted', 'accepted', 'protocol_approved', 'protocol_created', 'protocol_activated', 'photo_changed', 'photo_removed', 'avatar_changed', 'payment_created', 'payment_cancelled', 'starter_added', 'reservation_docs', 'registration_recipients', 'duplicate_reviewed', 'items', 'held', 'lost', 'checklist_selected', 'calibration_created', 'calibration_updated', 'rule_created', 'rule_deleted', 'activity_logged', 'updated_settings'],
-  'telemed.service': ['hearing_test', 'vision_test', 'hearing_bundle', 'vision_bundle', 'consult'],
+  auditArea: ['checkup', 'auth', 'patient', 'user', 'location', 'assignment', 'vision', 'screening', 'telemed', 'tele', 'supply', 'stock', 'site', 'shop_view', 'settings', 'seed', 'sales', 'reservation', 'party', 'offer', 'item', 'invite', 'audit', 'appointment', 'agenda', 'deal', 'commission', 'intake', 'document', 'diligence', 'approval', 'catalogue', 'protocol', 'calibration', 'assistant', 'buying', 'delivery', 'shipment', 'clinical', 'template', 'rule'],
+  auditVerb: ['tests_chosen', 'result_saved', 'result_redone', 'result_removed', 'approval_revoked', 'area_charged', 'created', 'updated', 'deleted', 'revoked', 'record_viewed', 'viewed', 'completed', 'submitted', 'exported', 'cancelled', 'started', 'form_signed', 'form_downloaded', 'avatar_removed', 'abandoned', 'withdrawn', 'warehouse_changed', 'waived', 'uploaded', 'status_changed', 'stage_changed', 'signed', 'shipped', 'settings', 'revised', 'resent', 'requested', 'reopened', 'receipt_uploaded', 'receipt_printed', 'receipt_deleted', 'pdf_viewed', 'password_set', 'password_changed', 'paid', 'opened', 'new_link', 'mfa_reset', 'mfa_enabled', 'login_failed', 'login', 'logout', 'issued', 'granted', 'draft_deleted', 'downloaded', 'document_uploaded', 'document_reviewed', 'document_downloaded', 'document_deleted', 'discount', 'demo', 'delivered', 'counted', 'contract_unsigned', 'contract_signed', 'contract_printed', 'consult_added', 'charge_unpaid', 'charge_restored', 'charge_paid', 'charge_cancelled', 'bundle', 'booked', 'approved', 'rejected', 'adjusted', 'accepted', 'protocol_approved', 'protocol_created', 'protocol_activated', 'photo_changed', 'photo_removed', 'avatar_changed', 'payment_created', 'payment_cancelled', 'starter_added', 'reservation_docs', 'registration_recipients', 'duplicate_reviewed', 'items', 'held', 'lost', 'checklist_selected', 'calibration_created', 'calibration_updated', 'rule_created', 'rule_deleted', 'activity_logged', 'updated_settings'],
+  'telemed.service': ['hearing_test', 'vision_test', 'hearing_bundle', 'vision_bundle', 'checkup_area', 'consult'],
   'telemed.method': ['cash', 'card', 'other'],
   'telemed.view': ['due', 'paid', 'all'],
-  'agenda.service': ['hearing_test', 'vision_test', 'hearing_bundle', 'vision_bundle', 'consult', 'fitting'],
+  'agenda.service': ['hearing_test', 'vision_test', 'hearing_bundle', 'vision_bundle', 'checkup', 'consult', 'fitting'],
   'agenda.status': ['booked', 'arrived', 'done', 'no_show', 'cancelled'],
   'agenda.day': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
-  'booking.desc': ['hearing_test', 'vision_test', 'hearing_bundle', 'vision_bundle'],
+  'booking.desc': ['hearing_test', 'vision_test', 'hearing_bundle', 'vision_bundle', 'checkup'],
   'res.flow': ['patient', 'products', 'payment', 'documents', 'send'],
   'res.view': ['action', 'review', 'progress', 'done', 'all'],
   'res.event': ['created', 'submitted', 'resubmitted', 'cancelled', 'docs_required', 'payment', 'details'],
@@ -264,7 +269,7 @@ const DYNAMIC = {
   'identity.signedBy': ['screen', 'paper'],
   'identity.req': ['sex', 'birthDate', 'birthPlace', 'taxCode', 'signature'],
   // Shop view: the shop screens explained to the Owner (web/src/components/shopview/ShopView.tsx PAGE_HINTS).
-  'shopView.hint': ['home', 'audiotest', 'vista', 'patients', 'tele', 'reservations', 'sales', 'deliveries', 'commissions', 'requests', 'stock', 'listino'],
+  'shopView.hint': ['home', 'audiotest', 'vista', 'checkup', 'agenda', 'incassi', 'patients', 'tele', 'reservations', 'sales', 'deliveries', 'commissions', 'requests', 'stock', 'listino'],
   'shopView.task': ['patients', 'audiotest', 'vista', 'reservations'],
   'shopView.taskBody': ['patients', 'audiotest', 'vista', 'reservations'],
   'buy.view': ['active', 'attention', 'paused', 'done', 'closed'],
@@ -309,7 +314,7 @@ const DYNAMIC = {
   docClass: ENUMS.DOC_CLASSES,
   docKind: ['diligence', 'signed_agreement', 'authority', 'other', 'offer_pdf'],
   duplicate: ENUMS.DUPLICATE_REVIEW,
-  entity: ['deal', 'offer_version', 'diligence_item', 'document', 'party', 'deal_site', 'user', 'assignment', 'invitation', 'approval_rule', 'checklist_template', 'doc_template', 'region', 'brand', 'audit', 'patient', 'reservation', 'screening', 'vision_screening', 'tele_consult', 'appointment', 'telemed_charge', 'location', 'supply_request', 'commission', 'system', 'settings'],
+  entity: ['checkup', 'deal', 'offer_version', 'diligence_item', 'document', 'party', 'deal_site', 'user', 'assignment', 'invitation', 'approval_rule', 'checklist_template', 'doc_template', 'region', 'brand', 'audit', 'patient', 'reservation', 'screening', 'vision_screening', 'tele_consult', 'appointment', 'telemed_charge', 'location', 'supply_request', 'commission', 'system', 'settings'],
   focus: ENUMS.REVIEWER_FOCUS,
   // Client form (shared/src/intake.ts).
   'form.bestTime': ENUMS.INTAKE_BEST_TIME,

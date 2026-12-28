@@ -17,7 +17,7 @@
    "telemedicine section",
    "che servizi offre il negozio"
   ],
-  "a": "**Telemedicina** è il riquadro verde in evidenza nel menu e nella Dashboard, con i tre servizi del negozio:\n- **AUDIOTEST**: test dell’udito in cuffia\n- **VISTATEST**: test della vista sullo schermo\n- **Teleaudiologia**: visita video con lo specialista della sede",
+  "a": "**Telemedicina** è il riquadro verde in evidenza nel menu e nella Dashboard, con i servizi del negozio:\n- **AUDIOTEST**: test dell’udito in cuffia\n- **VISTATEST**: test della vista sullo schermo\n- **Screening 112**: il check-up per aree (112 prove in 16 aree)\n- **Teleaudiologia**: visita video con lo specialista della sede",
   "go": {
    "to": "/centre",
    "label": "Apri la Dashboard"
@@ -25,6 +25,7 @@
   "rel": [
    "audiotest.start",
    "vista.start",
+   "s112.start",
    "tele.request"
   ]
  },
@@ -44,7 +45,7 @@
    "price of the hearing test",
    "quanto costa una visita"
   ],
-  "a": "Prezzi di ogni screening (AUDIOTEST, VISTATEST), **IVA inclusa**:\n- **Test da solo: € 20**\n- **Consulto con il medico dopo il test: + € 29**\n- **Test + consulto prenotati insieme: € 49**\nQuando un test è completato, il prezzo compare sotto il risultato e in **Telemedicina → Prezzi e incassi**, da incassare in negozio.",
+  "a": "Prezzi di ogni screening (AUDIOTEST, VISTATEST), **IVA inclusa**:\n- **Test da solo: € 20**\n- **Consulto con il medico dopo il test: + € 29**\n- **Test + consulto prenotati insieme: € 49**\n**Screening 112: € 20 per area**, con tutte le prove dell’area.\nQuando un test è completato, il prezzo compare sotto il risultato e in **Telemedicina → Prezzi e incassi**, da incassare in negozio.",
   "rel": [
    "telemed.pay",
    "telemed.consult_addon",
@@ -194,7 +195,9 @@
    "perché serve il microfono",
    "registrate la voce",
    "microphone permission",
-   "non misura l'ambiente"
+   "non misura l'ambiente",
+   "a cosa serve il microfono nel test",
+   "il tablet chiede di usare il microfono"
   ],
   "a": "Il microfono serve solo a **misurare il rumore** della stanza: non registra nulla. Premi **Consenti**. Se l’hai bloccato, il test si fa lo stesso: spunta **Confermo che l’ambiente è silenzioso**. Per riattivarlo, tocca il lucchetto accanto all’indirizzo del sito e consenti il microfono.",
   "rel": [

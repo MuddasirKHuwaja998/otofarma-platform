@@ -61,7 +61,7 @@
    "^(aiuto|help|aiutami|mi aiuti|sos)( per favore)?$"
   ],
   "replies": [
-   "Ti posso aiutare con tutta la piattaforma, {name}:\n- **Pazienti**: registrazione, codice fiscale, firma\n- **Telemedicina**: AUDIOTEST, VISTATEST, teleaudiologia\n- **Contratti ODIENS**: offerta, firme, documenti, invio alla sede\n- **Consegne, vendite, provvigioni, materiali**\n- **Sede**: utenti, negozi, Vista negozio\nScrivi la domanda oppure premi il microfono e parlami."
+   "Ti posso aiutare con tutta la piattaforma, {name}:\n- **Pazienti** e **Agenda**: registrazione, codice fiscale, firma, appuntamenti\n- **Telemedicina**: AUDIOTEST, VISTATEST, Screening 112, teleaudiologia, prezzi e incassi\n- **Contratti ODIENS**: offerta, firme, documenti, invio alla sede\n- **Consegne, vendite, provvigioni, materiali**\n- **Sede**: acquisizioni, utenti, negozi, Vista negozio\nScrivi la domanda, premi il microfono e parlami, oppure apri **Argomenti** (il libro in alto) per vedere tutto."
   ]
  },
  {

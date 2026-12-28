@@ -1,5 +1,36 @@
 [
  {
+  "id": "hq.home",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "La Home della sede",
+  "q": [
+   "home della sede",
+   "pagina iniziale della sede",
+   "cosa vedo nella home della sede",
+   "le mie prossime azioni",
+   "decisioni in attesa",
+   "cosa devo fare oggi in sede",
+   "riepilogo della sede",
+   "dashboard della sede",
+   "head office home",
+   "decisioni che mi aspettano"
+  ],
+  "a": "La **Home** della sede è il tuo riepilogo:\n- le **decisioni che ti aspettano** (approvazioni, offerte in scadenza) e **le tue prossime azioni** sulle trattative\n- **Negozi e materiali**: richieste da decidere, da spedire e problemi di consegna\n- i riquadri di **Area clinica**, **Ufficio contratti** e **Ufficio finanza**\nOgni riquadro ti porta alla pagina giusta e vedi solo le parti del tuo ruolo.",
+  "go": {
+   "to": "/hq",
+   "label": "Apri la Home"
+  },
+  "rel": [
+   "hq.approvals",
+   "hq.buying",
+   "hq.requests"
+  ]
+ },
+ {
   "id": "hq.shop_view",
   "area": "hq",
   "aud": [
@@ -319,9 +350,9 @@
    "approvazioni",
    "cosa devo approvare",
    "offerte da approvare",
-   "poteri di firma",
    "approvare un'offerta",
-   "approvals"
+   "approvals",
+   "cosa aspetta la mia approvazione"
   ],
   "a": "In **Approvazioni** trovi ciò che aspetta il tuo via libera (per esempio le offerte delle trattative, secondo i poteri di firma). Il numero nel menu indica quante sono.",
   "go": {
@@ -403,9 +434,13 @@
    "estratto conto provvigioni",
    "regole delle provvigioni",
    "quanto paghiamo ai negozi",
-   "commissions approval"
+   "commissions approval",
+   "pagare le provvigioni",
+   "bonifici ai negozi",
+   "regole e accordi delle provvigioni",
+   "promozioni sulle provvigioni"
   ],
-  "a": "In **Ufficio finanza → Provvigioni** vedi quanto hanno maturato i negozi: **approvi** le provvigioni maturate, registri **rettifiche** e scarichi gli **estratti**. Le regole valgono per i contratti non ancora maturati; quelle già maturate non cambiano mai.",
+  "a": "In **Ufficio finanza → Provvigioni** vedi quanto hanno maturato i negozi:\n- **Riepilogo**: approvi le provvigioni maturate, registri **rettifiche** e scarichi gli **estratti**\n- **Pagamenti**: i pagamenti e i bonifici ai negozi\n- **Regole e accordi**: gli accordi e le promozioni di ogni negozio\nLe regole valgono per i contratti non ancora maturati; quelle già maturate non cambiano mai.",
   "go": {
    "to": "/hq/commissions",
    "label": "Apri Provvigioni"
@@ -531,16 +566,17 @@
    "nuovo prodotto nel catalogo",
    "cosa possono vendere i negozi",
    "magazzino della sede",
-   "richieste dei negozi da evadere",
-   "spedire materiale ai negozi",
-   "catalogue"
+   "catalogue",
+   "prodotti del listino vendita",
+   "giacenze di magazzino"
   ],
-  "a": "In **Catalogo e magazzino** decidi cosa i negozi possono **chiedere e vendere** e vedi il **magazzino** (con **Nuovo articolo**). Le **Richieste dei negozi** si approvano, riducono o rifiutano, e il magazzino spedisce le quantità approvate.",
+  "a": "In **Catalogo e magazzino** decidi cosa i negozi possono **chiedere e vendere** e vedi il **magazzino** (con **Nuovo articolo**). Le richieste di materiale dei negozi si gestiscono in **Richieste dei negozi**.",
   "go": {
    "to": "/hq/catalogues",
    "label": "Apri Catalogo e magazzino"
   },
   "rel": [
+   "hq.requests",
    "materials.request"
   ]
  },
@@ -594,6 +630,106 @@
   },
   "rel": [
    "bot.capabilities"
+  ]
+ },
+ {
+  "id": "hq.requests",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Richieste di materiale dei negozi (sede)",
+  "q": [
+   "richieste dei negozi",
+   "approvare una richiesta di materiale",
+   "evadere le richieste",
+   "spedire il materiale ai negozi",
+   "evasione ordini",
+   "richieste da decidere",
+   "materiale da spedire",
+   "problemi di consegna del materiale",
+   "ridurre la quantità richiesta",
+   "rifiutare una richiesta del negozio",
+   "supply requests",
+   "ordini di materiale dei negozi",
+   "approvare le richieste di toner",
+   "spedire il materiale a un negozio"
+  ],
+  "a": "In **Richieste dei negozi** arrivano le richieste di materiale (carta, toner, prodotti da vendere…). Nella scheda **Da fare**:\n1. Apri la richiesta e **approvala**, **riduci** le quantità o **rifiutala** con un motivo.\n2. Il magazzino preme **Spedisci** e sceglie quanto mandare adesso: il resto rimane da spedire.\n3. Il negozio conferma l’arrivo; se segnala un problema la richiesta va in **Problemi**.\nIl numero nel menu somma le richieste da decidere, da spedire e con problemi.",
+  "go": {
+   "to": "/hq/requests",
+   "label": "Apri Richieste dei negozi"
+  },
+  "rel": [
+   "hq.catalogue",
+   "materials.request"
+  ]
+ },
+ {
+  "id": "hq.settings",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Impostazioni della sede",
+  "q": [
+   "impostazioni della sede",
+   "regole di approvazione",
+   "cambiare i poteri di firma",
+   "checklist di due diligence",
+   "modelli di documento",
+   "regioni e insegne",
+   "decidere chi approva le offerte",
+   "modulo clienti nelle impostazioni",
+   "le email non partono",
+   "attivare le email",
+   "settings",
+   "modificare le regole di approvazione"
+  ],
+  "a": "In **Impostazioni** (in fondo al menu, per chi amministra) trovi:\n- **Modulo clienti**: il modulo che compilano i negozi interessati a entrare nella rete\n- **Regole di approvazione**: chi approva un’offerta, in base all’importo e al tipo (i poteri di firma)\n- **Checklist di due diligence**: cosa raccogliere prima dell’offerta e prima della chiusura\n- **Modelli di documento** e **Regioni e insegne**\nQui vedi anche se le **email** sono attive e puoi mandarti un’email di prova.",
+  "go": {
+   "to": "/hq/settings",
+   "label": "Apri Impostazioni"
+  },
+  "rel": [
+   "hq.approvals",
+   "hq.invites",
+   "hq.offers"
+  ]
+ },
+ {
+  "id": "hq.offers",
+  "area": "hq",
+  "aud": [
+   "owner",
+   "hq"
+  ],
+  "title": "Preparare un’offerta per un negozio",
+  "q": [
+   "preparare un'offerta",
+   "fare un'offerta a un negozio",
+   "nuova offerta",
+   "offerta di acquisto",
+   "versioni dell'offerta",
+   "emettere l'offerta",
+   "contratto definitivo",
+   "registrare la firma dell'accordo",
+   "prepare an offer",
+   "prezzo concordato",
+   "condizioni dell'offerta",
+   "scrivere l'offerta per la farmacia"
+  ],
+  "a": "Quando la trattativa arriva alla fase dell’offerta, aprila e premi **Prepara offerta**:\n1. Compila prezzo, tipo di acquisizione e condizioni, poi premi **Invia in approvazione**.\n2. La approva chi è previsto dalle **regole di approvazione**; poi premi **Emetti**.\n3. Se cambi una versione già approvata, ne nasce una **nuova versione**.\n4. Alla firma: **Prepara contratto definitivo**, carica il contratto firmato e premi **Registra firma** per ogni firmatario.",
+  "go": {
+   "to": "/hq/deals",
+   "label": "Apri Trattative"
+  },
+  "rel": [
+   "hq.deals",
+   "hq.approvals",
+   "hq.settings"
   ]
  }
 ]

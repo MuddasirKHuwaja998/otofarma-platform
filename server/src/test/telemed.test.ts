@@ -57,6 +57,9 @@ describe('telemedicine prices and shop calendar', () => {
   };
 
   it('a completed test costs €20; a consultation after it +€29; paid at the counter; head office sees the totals', async () => {
+    // The demo already has some charges (Screening 112): compare with what was there before.
+    const base = (await anna.get('/api/centre/telemed/charges?view=all')).body.totals;
+    const hq0 = (await miko.get('/api/hq/telemed/summary')).body.totals;
     const vid = await vistatest();
     const f = await anna.get(`/api/centre/telemed/charges/for-test?vision=${vid}`);
     expect(f.body.charge).toMatchObject({ service: 'vision_test', amountCents: 2000, status: 'due' });
@@ -69,7 +72,7 @@ describe('telemedicine prices and shop calendar', () => {
     expect((await anna.post(`/api/centre/telemed/charges/${chargeId}/pay`, { method: 'cash' })).body.charge).toMatchObject({ status: 'paid', paidMethod: 'cash' });
     expect((await anna.post(`/api/centre/telemed/charges/${chargeId}/pay`, { method: 'cash' })).status).toBe(422);
     const list = await anna.get('/api/centre/telemed/charges?view=all');
-    expect(list.body.totals).toMatchObject({ dueCents: 2900, todayCents: 2000, monthCents: 2000 });
+    expect(list.body.totals).toMatchObject({ dueCents: base.dueCents + 2900, todayCents: base.todayCents + 2000, monthCents: base.monthCents + 2000 });
 
     // A second test turned into "test + consultation" from the start: €49.
     const vid2 = await vistatest();
@@ -80,7 +83,14 @@ describe('telemedicine prices and shop calendar', () => {
     expect((await anna.get('/api/hq/telemed/summary')).status).toBe(403);
     const hq = await miko.get('/api/hq/telemed/summary');
     expect(hq.status).toBe(200);
-    expect(hq.body.totals).toMatchObject({ tests: 1, bundles: 1, consults: 1, totalCents: 2000 + 2900 + 4900, paidCents: 2000, dueCents: 2900 + 4900 });
+    expect(hq.body.totals).toMatchObject({
+      tests: hq0.tests + 1,
+      bundles: hq0.bundles + 1,
+      consults: hq0.consults + 1,
+      totalCents: hq0.totalCents + 2000 + 2900 + 4900,
+      paidCents: hq0.paidCents + 2000,
+      dueCents: hq0.dueCents + 2900 + 4900,
+    });
   });
 
   it('staff book in the shop calendar; patients book through the shop link; a taken time cannot be booked twice', async () => {
@@ -105,7 +115,14 @@ describe('telemedicine prices and shop calendar', () => {
     // The public link: no sign-in; shop, services with prices, open days.
     const pub = await anon.get(`/api/public/booking/${slug}`);
     expect(pub.status).toBe(200);
-    expect(pub.body.services.map((s: { key: string; priceCents: number }) => `${s.key}:${s.priceCents}`)).toEqual(['hearing_test:2000', 'vision_test:2000', 'hearing_bundle:4900', 'vision_bundle:4900']);
+    // Screening 112 can be booked too: €20 for each area.
+    expect(pub.body.services.map((s: { key: string; priceCents: number; perArea: boolean }) => `${s.key}:${s.priceCents}${s.perArea ? '/area' : ''}`)).toEqual([
+      'hearing_test:2000',
+      'vision_test:2000',
+      'hearing_bundle:4900',
+      'vision_bundle:4900',
+      'checkup:2000/area',
+    ]);
     const pslots = (await anon.get(`/api/public/booking/${slug}/slots?date=${day}&service=vision_test`)).body.times;
     expect(pslots).not.toContain('09:00');
     const body = { service: 'vision_test', date: day, time: '10:00', firstName: 'Sara', lastName: 'Gallo', phone: '+39 347 222 3333', consent: true };

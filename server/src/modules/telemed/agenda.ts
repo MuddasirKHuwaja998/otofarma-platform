@@ -303,7 +303,7 @@ export function registerAgendaRoutes(app: App, ctx: AppContext) {
     }
     return {
       shop: { name: l.name, town: l.town, address: [l.addressLine, l.postcode, l.town].filter(Boolean).join(', '), phone: l.phone },
-      services: PUBLIC_BOOKING_SERVICES.map((k) => ({ key: k, minutes: BOOKING_SERVICES[k].minutes, priceCents: BOOKING_SERVICES[k].price })),
+      services: PUBLIC_BOOKING_SERVICES.map((k) => ({ key: k, minutes: BOOKING_SERVICES[k].minutes, priceCents: BOOKING_SERVICES[k].price, perArea: BOOKING_SERVICES[k].perArea })),
       today,
       days,
     };

@@ -7,6 +7,8 @@ export type Accent = 'otofarma' | 'blue' | 'teal' | 'violet' | 'rose' | 'amber' 
 export type Font = 'inter' | 'manrope' | 'jakarta' | 'geist';
 export type Density = 'comfortable' | 'compact';
 export type Motion = 'full' | 'reduced';
+/** The opening chime ("Carillon"), on unless turned off. */
+export type Sound = 'on' | 'off';
 
 export interface Appearance {
   theme: ThemeMode;
@@ -14,6 +16,7 @@ export interface Appearance {
   font: Font;
   density: Density;
   motion: Motion;
+  sound: Sound;
   locale: 'en' | 'it';
 }
 
@@ -61,6 +64,7 @@ function readStored(): Appearance {
     font: p.font ?? 'inter',
     density: p.density ?? 'comfortable',
     motion: p.motion ?? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full'),
+    sound: p.sound === 'off' ? 'off' : 'on',
     locale: (p.locale as 'en' | 'it') ?? (i18n.language === 'it' ? 'it' : 'en'),
   };
 }
@@ -128,6 +132,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (prefs.font) next.font = prefs.font as Font;
     if (prefs.density) next.density = prefs.density as Density;
     if (prefs.motion) next.motion = prefs.motion as Motion;
+    if (prefs.sound === 'on' || prefs.sound === 'off') next.sound = prefs.sound;
     if (locale === 'it' || locale === 'en') next.locale = locale;
     // What the person chose on the sign-in page wins, and becomes their account setting.
     Object.assign(next, pending);

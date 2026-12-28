@@ -5,7 +5,7 @@ import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import { assistantMessages, locations } from '../../db/schema.js';
 import { hasPermission, isOwner, type Actor } from '../../lib/access.js';
 import { forbidden, notFound } from '../../lib/errors.js';
-import { answer, hello, respond, ROLE_LABELS, type Person, type Reply } from './conversation.js';
+import { answer, hello, respond, ROLE_LABELS, topics, type Person, type Reply } from './conversation.js';
 import { Engine } from './engine.js';
 import { loadKnowledge } from './knowledge.js';
 import { fold } from './nlp.js';
@@ -89,6 +89,13 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
   r.get('/api/assistant/hello', { schema: { querystring: z.object({ page: z.string().max(200).optional() }) } }, async (req) => {
     const person = await personOf(ctx, actorOf(req));
     return { reply: hello(assistantEngine(), person, req.query.page), name: person.firstName };
+  });
+
+  /** Everything Oto knows, by section, for this person ("Argomenti"). */
+  r.get('/api/assistant/topics', { schema: { querystring: z.object({ page: z.string().max(200).optional() }) } }, async (req) => {
+    const person = await personOf(ctx, actorOf(req));
+    const sections = topics(assistantEngine(), person, req.query.page);
+    return { sections, total: sections.reduce((n, x) => n + x.topics.length, 0) };
   });
 
   r.post('/api/assistant/ask', { schema: { body: Ask }, config: { rateLimit: { max: ctx.config.NODE_ENV === 'test' ? 1000 : 40, timeWindow: '1 minute' } } }, async (req) => {

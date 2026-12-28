@@ -70,7 +70,7 @@ function DeskList() {
         {DESK_TABS.map((k) => (
           <button key={k} onClick={() => setParams(k === 'open' ? {} : { status: k }, { replace: true })} aria-pressed={tab === k} className={cn('flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors', tab === k ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-muted hover:text-fg')}>
             {k === 'open' ? t('tele.view.open') : t(`tele.status.${k}`)}
-            {c && <span className="tabular-nums opacity-70">{c[k]}</span>}
+            {c && <span className="tabular-nums text-subtle">{c[k]}</span>}
           </button>
         ))}
       </div>

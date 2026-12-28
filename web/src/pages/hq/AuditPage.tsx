@@ -21,7 +21,7 @@ interface AuditRow {
   ip: string | null;
 }
 
-const TYPES = ['user', 'patient', 'reservation', 'screening', 'vision_screening', 'tele_consult', 'appointment', 'telemed_charge', 'location', 'supply_request', 'commission', 'deal', 'offer_version', 'diligence_item', 'document', 'party', 'deal_site', 'assignment', 'invitation', 'approval_rule', 'checklist_template', 'doc_template', 'region', 'brand', 'audit'];
+const TYPES = ['user', 'patient', 'reservation', 'screening', 'vision_screening', 'checkup', 'tele_consult', 'appointment', 'telemed_charge', 'location', 'supply_request', 'commission', 'deal', 'offer_version', 'diligence_item', 'document', 'party', 'deal_site', 'assignment', 'invitation', 'approval_rule', 'checklist_template', 'doc_template', 'region', 'brand', 'audit'];
 
 /** "patient.record_viewed" → "Paziente · scheda aperta"; an unknown code reads as words ("item.starter added"). */
 function useActionLabel() {
@@ -77,7 +77,7 @@ export function AuditPage() {
               </li>
             ))}
           </ul>
-          <div className="scroll-thin hidden overflow-x-auto sm:block">
+          <div className="scroll-thin hidden overflow-x-auto focus-visible:outline-2 focus-visible:outline-accent sm:block" tabIndex={0} role="region" aria-label={t('nav.audit')}>
             <table className="w-full min-w-[900px] text-sm">
               <thead className="border-b border-line bg-surface-2/60 text-left text-xs text-subtle">
                 <tr>

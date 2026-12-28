@@ -1,10 +1,10 @@
 import { BOOKING_SERVICES, BOOKING_SERVICE_KEYS, SLOT_MINUTES, WEEKDAYS, italianHoliday, type BookingService, type OpeningHours } from '@oto/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Link2, Phone, Printer, Settings2, UserRound } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, LayoutGrid, Link2, Phone, Printer, Settings2, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { PatientFinder } from '@/components/care/patients';
 import type { PatientBrief } from '@/components/care/types';
@@ -48,8 +48,9 @@ const weekdayIdx = (d: string) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) %
 const mondayOf = (d: string) => addDays(d, -weekdayIdx(d));
 
 export function serviceLabel(t: TFunction, s: BookingService) {
-  const price = BOOKING_SERVICES[s].price;
-  return price === null ? t(`agenda.service.${s}`) : `${t(`agenda.service.${s}`)} · ${money(price)}`;
+  const x = BOOKING_SERVICES[s];
+  if (!x) return t('agenda.service.unknown');
+  return x.price === null ? t(`agenda.service.${s}`) : `${t(`agenda.service.${s}`)} · ${x.perArea ? t('agenda.perArea', { price: money(x.price) }) : money(x.price)}`;
 }
 
 /** The shop's calendar: who comes when, booked by the staff or by patients through the shop's link. */
@@ -57,6 +58,12 @@ export function AgendaPage() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const confirm = useConfirm();
+  const navigate = useNavigate();
+  // A booked Screening 112: start (or pick up) the patient's check-up straight from the appointment.
+  const startCheckup = useMutation({
+    mutationFn: (patientId: string) => post<{ checkup: { id: string } }>('/api/centre/checkups', { patientId }),
+    onSuccess: (r) => navigate(`/centre/screening112/${r.checkup.id}`),
+  });
   // "?day=2026-12-24" (from a notification of an online booking) opens that day.
   const [params, setParams] = useSearchParams();
   const asked = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day') : null;
@@ -136,15 +143,15 @@ export function AgendaPage() {
                 className={cn(
                   'grid min-h-[60px] place-items-center rounded-xl border px-1 py-1.5 text-center transition-colors',
                   d === selected ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface hover:bg-surface-2',
-                  closed && d !== selected && 'opacity-55',
+                  closed && d !== selected && 'bg-surface-2/70 text-muted',
                 )}
               >
                 <span className="text-[11.5px] capitalize leading-tight sm:text-[12px]">{fmtDay.format(new Date(`${d}T12:00:00Z`))}</span>
                 {/* Phones: a number badge (a word does not fit in 1/7 of the width); wider screens: the words. */}
-                <span className={cn('text-[11px] sm:hidden', d === selected ? 'text-accent-fg/85' : 'text-muted')} aria-hidden={!!n}>
+                <span className={cn('text-[11px] sm:hidden', d === selected ? 'text-accent-fg' : 'text-muted')} aria-hidden={!!n}>
                   {closed ? '×' : n ? <span className={cn('inline-grid min-w-5 place-items-center rounded-full px-1 font-semibold', d === selected ? 'bg-accent-fg text-accent' : 'bg-accent-soft text-accent-text')}>{n}</span> : '—'}
                 </span>
-                <span className={cn('hidden text-[11px] sm:inline', d === selected ? 'text-accent-fg/85' : 'text-muted')}>{holiday ? t('agenda.holidayShort') : closed ? t('agenda.closed') : n ? t('agenda.count', { count: n }) : '—'}</span>
+                <span className={cn('hidden text-[11px] sm:inline', d === selected ? 'text-accent-fg' : 'text-muted')}>{holiday ? t('agenda.holidayShort') : closed ? t('agenda.closed') : n ? t('agenda.count', { count: n }) : '—'}</span>
                 {d === today && <span className={cn('size-1.5 rounded-full', d === selected ? 'bg-accent-fg' : 'bg-accent')} aria-label={t('agenda.today')} />}
               </button>
             );
@@ -178,7 +185,7 @@ export function AgendaPage() {
                   <span className="text-[18px] font-semibold tabular-nums">{a.time}</span>
                   <span className="text-[11.5px] text-muted tabular-nums">{a.endTime}</span>
                 </div>
-                <div className="grid min-w-0 flex-1 gap-1">
+                <div className="grid min-w-0 flex-1 basis-[16rem] gap-1">
                   <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
                     {a.firstName} {a.lastName}
                     <StatusBadge s={a.status} />
@@ -213,6 +220,12 @@ export function AgendaPage() {
                         {t('agenda.cancel')}
                       </Button>
                     </>
+                  )}
+                  {a.service === 'checkup' && a.patientId && (a.status === 'booked' || a.status === 'arrived') && (
+                    <Button size="sm" variant="primary" loading={startCheckup.isPending && startCheckup.variables === a.patientId} onClick={() => startCheckup.mutate(a.patientId!)}>
+                      <LayoutGrid />
+                      {t('agenda.startCheckup')}
+                    </Button>
                   )}
                   {(a.status === 'booked' || a.status === 'arrived') &&
                     (a.patientId ? (

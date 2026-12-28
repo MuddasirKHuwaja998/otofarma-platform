@@ -108,6 +108,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
     items: ([
       { to: '/centre/audiotest', label: t('centre.nav.audiotest'), icon: Ear, permission: 'screening.run' },
       { to: '/centre/vista', label: t('centre.nav.vision'), icon: Eye, permission: 'screening.run' },
+      { to: '/centre/screening112', label: t('centre.nav.checkup'), icon: LayoutGrid, permission: 'screening.run' },
       { to: '/centre/tele', label: t('centre.nav.tele'), icon: Video, permission: 'tele.request' },
       { to: '/centre/incassi', label: t('centre.nav.charges'), icon: Euro, permission: 'screening.run' },
     ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission)),
@@ -159,6 +160,7 @@ function useNavItems(): { main: NavItem[]; sections: NavSection[]; admin: NavIte
     { to: '/hq/tele', label: t('nav.teleDesk'), icon: Video, permission: 'tele.manage', badge: home?.care?.teleWaiting, badgeTone: 'accent' },
     { to: '/hq/screenings', label: t('nav.screenings'), icon: Ear, permission: 'clinical.view' },
     { to: '/hq/vision', label: t('nav.vision'), icon: Eye, permission: 'clinical.view' },
+    { to: '/hq/screening112', label: t('nav.checkup'), icon: LayoutGrid, permission: 'clinical.view' },
     { to: '/hq/clinical', label: t('nav.clinicalSettings'), icon: SlidersHorizontal, permission: 'clinical.manage' },
   ] satisfies NavItem[] as NavItem[]).filter((i) => can(i.permission));
   if (clinical.length) sections.push({ label: t('nav.clinicalArea'), items: clinical });

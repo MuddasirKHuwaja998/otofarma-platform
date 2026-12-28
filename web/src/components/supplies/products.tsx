@@ -241,7 +241,7 @@ export function ProductFilterBar({ f, view, onView, extra }: { f: Filters; view?
       {options.cats.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           <Chip active={!state.cat} onClick={() => set({ cat: '' })}>
-            {t('location.all')} <span className="tabular opacity-60">{f.total}</span>
+            {t('location.all')} <span className="tabular text-subtle">{f.total}</span>
           </Chip>
           {options.cats.map((c) => (
             <Chip key={c} active={state.cat === c} onClick={() => set({ cat: state.cat === c ? '' : c })}>
