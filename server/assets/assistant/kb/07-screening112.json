@@ -193,7 +193,7 @@
    "dove trovo il report del check up",
    "consegnare il report al paziente"
   ],
-  "a": "Quando le prove sono fatte premi **Chiudi e crea il report** (le prove non fatte saranno indicate come non eseguite). Poi **Report per il medico (PDF)**: area per area ci sono i risultati, la spiegazione, **cosa fare** e la **domanda per il medico**. Stampalo o scaricalo per il paziente. Prima della chiusura c’è l’**Anteprima del report**.",
+  "a": "Quando le prove sono fatte premi **Chiudi e crea il report** (le prove non fatte saranno indicate come non eseguite). Poi **Report per il medico (PDF)**: è lo stesso report dell’app Screening 112 di Miko, con il **Quadro dei risultati** e una scheda per ogni prova (risultato, grafico, valutazione, indicazione e fonti). Sul computer si apre in una nuova scheda, da stampare o salvare con **Scarica PDF**; sul telefono compaiono **Apri il report**, **Condividi PDF** e **Scarica PDF**. A percorso aperto, **Anteprima del report** mostra le prove già fatte. In **Esami e documenti** puoi allegare referti PDF, JPG o PNG (fino a 5 file e 20 pagine) a tutto il percorso o a una prova: con **Allega** entrano nel report, una pagina dopo l’altra, come nell’app.",
   "go": {
    "to": "/centre/screening112",
    "label": "Apri Screening 112"

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import zlib from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
@@ -22,8 +23,23 @@ function stampPublicScripts(): Plugin {
   };
 }
 
+/** Miko's Screening 112 app (public/s112/report.html, 7 MB) also goes out compressed: the server sends the .br or .gz copy. */
+function compressS112(): Plugin {
+  return {
+    name: 'oto-compress-s112',
+    apply: 'build',
+    closeBundle() {
+      const file = path.resolve(import.meta.dirname, 'dist', 's112', 'report.html');
+      if (!fs.existsSync(file)) return;
+      const raw = fs.readFileSync(file);
+      fs.writeFileSync(`${file}.br`, zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }));
+      fs.writeFileSync(`${file}.gz`, zlib.gzipSync(raw, { level: 9 }));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), stampPublicScripts()],
+  plugins: [react(), tailwindcss(), stampPublicScripts(), compressS112()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   server: {
     port: 5173,

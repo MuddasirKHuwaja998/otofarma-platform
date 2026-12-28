@@ -85,6 +85,8 @@ export interface ScreenResult {
   /** Symbol tests: the last run of each eye. */
   eyes?: Partial<Record<ScreenEye, { score: string; dist: number; px: number; calibrated: boolean; signature: string }>>;
   eye?: ScreenEye;
+  /** U05: every attempt in this check-up (time, score), as Miko's app keeps it. */
+  history?: [string, string][];
   [k: string]: unknown;
 }
 
@@ -330,9 +332,16 @@ export function quizOf(id: string) {
   };
 }
 
-export function computeQuiz(id: string, answers: number[]): ScreenResult {
+/**
+ * A questionnaire's result. U05 also lists its attempts in this check-up, as Miko's app does when it saves it
+ * ("Questionario demo · Rev. 00", then "Prova 1 · 11:06 → 34 / 100"…): `time` is the hour of this attempt ("11:06").
+ */
+export function computeQuiz(id: string, answers: number[], previous?: ScreenResult | null, time?: string): ScreenResult {
   if (!rawQuestions[id]) throw new Error('Questionario non valido');
-  return { ...(E.quiz(id, answers) as ScreenResult), answers };
+  const r = { ...(E.quiz(id, answers) as ScreenResult), answers };
+  if (id !== 'U05' || !time) return r;
+  const history: [string, string][] = [...(previous?.history ?? []), [time, r.value]];
+  return { ...r, rows: [...r.rows, ['Questionario demo', 'Rev. 00'], ...history.map(([t, s], i): [string, string] => [`Prova ${i + 1} · ${t}`, `${s} / 100`])], history };
 }
 
 // ---------------------------------------------------------------------------
@@ -479,3 +488,5 @@ export const HIGH_PRESSURE_ALERT: string = E.bpAlert as string;
 
 /** Miko's example answers for a test (used only to fill the demonstration database, never live). */
 export const exampleValues = (id: string): ScreenValues | null => ((E.examples as Record<string, ScreenValues>)[id] ? { ...(E.examples as Record<string, ScreenValues>)[id] } : null);
+
+export { paperDay, paperFileName, paperPayload, paperSerial, paperTime, type PaperInput } from './paper.js';

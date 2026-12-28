@@ -41,7 +41,7 @@
  {
   "id": "s112.report",
   "title": "Screening 112 report for the doctor",
-  "a": "When the tests are done press **Close and make the report** (tests not done will be shown as not done). Then **Report for the doctor (PDF)**: area by area there are the results, the explanation, **what to do** and the **question for the doctor**. Print it or download it for the patient. Before closing there's the **Preview the report**.",
+  "a": "When the tests are done press **Close and make the report** (tests not done will be shown as not done). Then **Report for the doctor (PDF)**: it is the same report as Miko's Screening 112 app, with the **summary of results** and a page for each test (result, chart, reading, what to do and sources). On a computer it opens in a new tab, to print or save with **Download PDF**; on a phone **Open the report**, **Share PDF** and **Download PDF** appear. While the check-up is open, **Preview the report** shows the tests already done. In **Exams and documents** you can attach PDF, JPG or PNG reports (up to 5 files and 20 pages) to the whole check-up or to one test: with **Attach** they go into the report, page after page, as in the app.",
   "go": "Open Screening 112"
  },
  {

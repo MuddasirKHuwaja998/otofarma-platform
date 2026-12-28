@@ -1511,6 +1511,33 @@ export const checkupResults = pgTable(
 );
 
 /**
+ * Exams and documents attached to a check-up (Miko's app: "Esami e documenti" for the whole check-up, "Allegati del
+ * test" for one test): PDF, JPG or PNG, at most 5 files and 20 pages. The original is kept; his report code turns each
+ * page into an image of the report ("ALLEGATO 01 / 02 · PAG. 01 / 03").
+ */
+export const checkupFiles = pgTable(
+  'checkup_files',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    checkupId: uuid('checkup_id')
+      .notNull()
+      .references(() => checkups.id, { onDelete: 'cascade' }),
+    /** The test it belongs to, or null for the whole check-up. */
+    scope: text('scope'),
+    name: text('name').notNull(),
+    mime: text('mime').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    /** Pages counted by his report code when it was attached. */
+    pages: integer('pages').notNull(),
+    sha256: text('sha256').notNull(),
+    content: bytea('content').notNull(),
+    addedBy: uuid('added_by').references(() => users.id),
+    addedAt: ts('added_at').notNull().defaultNow(),
+  },
+  (t) => [index('checkup_files_checkup_idx').on(t.checkupId, t.addedAt)],
+);
+
+/**
  * Telemedicine charges (Miko, December 2026): every screening test costs €20; a live consultation with the doctor
  * afterwards +€29; or both booked together €49. Staff collect at the counter and mark it paid; head office sees the
  * totals per shop. Amounts in cents.

@@ -125,6 +125,14 @@ describe('Screening 112 engine', () => {
   it('scores the questionnaires', () => {
     expect(quizOf('G04')!.options).toHaveLength(2);
     expect(computeQuiz('U01', [0, 2, 4, 0, 2, 4, 0, 2, 4, 0]).value).toBe('18');
+    // U05 lists its attempts like Miko's app: "Questionario demo · Rev. 00", then "Prova n · time → score / 100".
+    const n = quizOf('U05')!.questions.length;
+    const first = computeQuiz('U05', Array(n).fill(2), null, '11:06');
+    expect(first.rows.slice(-2)).toEqual([['Questionario demo', 'Rev. 00'], ['Prova 1 · 11:06', `${first.value} / 100`]]);
+    const again = computeQuiz('U05', Array(n).fill(4), first, '11:20');
+    expect(again.history).toEqual([['11:06', first.value], ['11:20', again.value]]);
+    expect(again.rows.slice(-3)).toEqual([['Questionario demo', 'Rev. 00'], ['Prova 1 · 11:06', `${first.value} / 100`], ['Prova 2 · 11:20', `${again.value} / 100`]]);
+    expect(computeQuiz('U01', Array(10).fill(0), null, '11:06').history).toBeUndefined();
     expect(() => computeQuiz('U01', [0, 2])).toThrow();
     expect(() => computeQuiz('U01', [0, 2, 4, 0, 2, 4, 0, 2, 4, 3])).toThrow();
   });

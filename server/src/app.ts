@@ -204,6 +204,8 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
       wildcard: false,
       index: false,
       maxAge: '1h',
+      // A compressed copy is sent when the build made one (Miko's Screening 112 file: 7 MB, 2.8 MB compressed).
+      preCompressed: true,
       // Built assets carry a content hash in their name, so browsers may keep them for good.
       setHeaders: (res, filePath) => {
         if (filePath.includes(`${path.sep}assets${path.sep}`)) res.header('cache-control', 'public, max-age=31536000, immutable');
@@ -214,6 +216,16 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
           res.header('cache-control', 'public, max-age=604800');
         }
         if (filePath.endsWith('index.html')) res.header('cache-control', 'no-cache');
+        // Miko's Screening 112 app, used for its report: shown only inside the platform's own pages, with the rules his
+        // file sets for itself (its code is inside the page, nothing is fetched); browsers check for a newer copy.
+        if (/[\\/]s112[\\/]report\.html(\.br|\.gz)?$/.test(filePath)) {
+          res.header(
+            'content-security-policy',
+            "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src data: blob:; img-src data: blob:; media-src data: blob:; connect-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+          );
+          res.header('x-frame-options', 'SAMEORIGIN');
+          res.header('cache-control', 'no-cache');
+        }
         // Plain scripts keep their names: index.html asks for them with a stamp of their content (?v=…), which can be
         // kept for good; asked for without it, and for the app manifest, browsers always check for a newer copy.
         if (/[\\/](intro|theme-init)\.js$|manifest\.webmanifest$/.test(filePath)) {

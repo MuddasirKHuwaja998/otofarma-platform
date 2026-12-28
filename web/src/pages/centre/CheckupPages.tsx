@@ -16,7 +16,7 @@ import {
   type ScreenArea,
   type ScreenEye,
 } from '@oto/shared/screening';
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, CircleCheck, FileText, FlaskConical, LayoutGrid, ListChecks, Pencil, Play, Plus, RotateCcw, Search, SkipForward, Stethoscope, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, CircleCheck, FlaskConical, LayoutGrid, ListChecks, Pencil, Play, Plus, RotateCcw, Search, SkipForward, Stethoscope, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -36,6 +36,8 @@ import {
   type CheckupCharge,
   type CheckupRow,
 } from '@/components/checkup/checkup';
+import { CheckupFiles } from '@/components/checkup/CheckupFiles';
+import { S112ReportButton } from '@/components/checkup/ReportButton';
 import { DigitsRunner, EyeRunner, FormRunner, QuizRunner, type ResultBody, type RunnerProps } from '@/components/checkup/runners';
 import { ChargeStatus, PayButtons, type Charge } from '@/components/telemed/ChargeCard';
 import { Badge } from '@/components/ui/badge';
@@ -603,6 +605,8 @@ function Plan({ c, onEdit }: { c: Checkup; onEdit: () => void }) {
         ))}
       </div>
 
+      <CheckupFiles c={c} onChange={set} />
+
       <ChargesCard c={c} />
 
       <section className="flex flex-wrap items-center gap-2">
@@ -610,14 +614,7 @@ function Plan({ c, onEdit }: { c: Checkup; onEdit: () => void }) {
           <Pencil />
           {t('checkup.editTests')}
         </Button>
-        {done > 0 && (
-          <Button variant="ghost" asChild>
-            <a href={`/api/centre/checkups/${c.id}/report.pdf`} target="_blank" rel="noreferrer">
-              <FileText />
-              {t('checkup.previewReport')}
-            </a>
-          </Button>
-        )}
+        {done > 0 && <S112ReportButton c={c} preview />}
         <span className="flex-1" />
         {next && done > 0 && (
           <Button variant="ghost" onClick={() => void close()} loading={complete.isPending}>
@@ -786,7 +783,6 @@ export function Report({ c, hq }: { c: Checkup; hq?: boolean }) {
   const areas = areasOf(c.tests);
   const doneAreas = areasOf(done);
   const alerts = done.filter((id) => c.results[id]!.alert);
-  const pdf = `${hq ? '/api/hq' : '/api/centre'}/checkups/${c.id}/report.pdf`;
   if (c.status === 'cancelled')
     return (
       <section className="card grid gap-2 p-6 text-center">
@@ -811,14 +807,10 @@ export function Report({ c, hq }: { c: Checkup; hq?: boolean }) {
         </div>
         <p className="text-[13px] leading-snug text-muted">{t('checkup.reportNote')}</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" asChild>
-            <a href={pdf} target="_blank" rel="noreferrer">
-              <FileText />
-              {t('checkup.reportPdf')}
-            </a>
-          </Button>
+          <S112ReportButton c={c} hq={hq} />
         </div>
       </section>
+      <CheckupFiles c={c} hq={hq} />
       {alerts.length > 0 && (
         <section className="grid gap-2">
           {alerts.map((id) => (

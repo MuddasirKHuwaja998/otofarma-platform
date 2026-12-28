@@ -58,11 +58,13 @@ export async function seedCheckupDemo(tx: Tx, c: { shopId: string; anna: string;
     for (const id of tests) {
       const input = plan.done[id];
       if (!input) continue;
-      const result: ScreenResult = Array.isArray(input) ? computeQuiz(id, input) : computeForm(id, answers(id, person, input), person);
+      const doneAt = new Date(when.getTime() + minute++ * 3 * 60_000);
+      const hour = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(doneAt);
+      const result: ScreenResult = Array.isArray(input) ? computeQuiz(id, input, null, hour) : computeForm(id, answers(id, person, input), person);
       const area = screenTest(id)!.area;
       areas.add(area);
       const body = Array.isArray(input) ? { kind: 'quiz', answers: input } : { kind: 'form', values: result.values };
-      await tx.insert(checkupResults).values({ checkupId: row!.id, testId: id, area, input: body, result: result as unknown as Record<string, unknown>, alert: !!result.alert, doneBy: c.anna, doneAt: new Date(when.getTime() + minute++ * 3 * 60_000) });
+      await tx.insert(checkupResults).values({ checkupId: row!.id, testId: id, area, input: body, result: result as unknown as Record<string, unknown>, alert: !!result.alert, doneBy: c.anna, doneAt });
     }
     for (const area of areas)
       await tx.insert(telemedCharges).values({

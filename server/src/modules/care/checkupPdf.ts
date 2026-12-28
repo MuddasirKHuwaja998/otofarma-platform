@@ -37,7 +37,8 @@ const pdf = (t: unknown) =>
 const dayOf = (d: Date | string | null, tz: string) => (d ? shortDate(new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(d))) : '');
 
 export function renderCheckupReport(input: CheckupReportInput): Promise<Buffer> {
-  const title = `Screening 112 · ${input.number}`;
+  // "Screening 112" once, in the title of the first page (Miko: not on every page); the pages carry the number only.
+  const title = input.number;
   return render({ size: 'A4', margins: { top: 86, bottom: 60, left: 50, right: 50 }, info: { Title: `Screening 112 ${input.number}`, Author: 'Otofarma' } }, (doc) => {
     const left = doc.page.margins.left;
     const width = doc.page.width - left - doc.page.margins.right;
@@ -186,6 +187,6 @@ export function renderCheckupReport(input: CheckupReportInput): Promise<Buffer> 
       doc.switchToPage(i);
       header(doc, title);
     }
-    footers(doc, (page, pages) => `Screening 112 · ${input.number} · generato il ${dayOf(input.generatedAt, input.timeZone)} · pagina ${page} di ${pages}`);
+    footers(doc, (page, pages) => `${input.number} · generato il ${dayOf(input.generatedAt, input.timeZone)} · pagina ${page} di ${pages}`);
   });
 }

@@ -36,6 +36,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import type { PatientBrief } from '@/components/care/types';
+import type { CheckupFile } from '@/lib/s112Report';
 import { cn } from '@/lib/utils';
 
 // ---------------------------------------------------------------------------
@@ -73,7 +74,9 @@ export interface Checkup {
   pending: string[];
   results: Record<string, SavedResult>;
   charges: { areas: CheckupCharge[]; consult: CheckupCharge | null } | null;
-  patient: (PatientBrief & { birthDate: string | null; sex: string | null }) | null;
+  /** Exams and documents attached (Miko's "Esami e documenti"), in the order they were attached. */
+  files: CheckupFile[];
+  patient: (PatientBrief & { birthDate: string | null; sex: string | null; birthPlace?: string | null }) | null;
   location: { id: string; name: string; code: string; town: string | null } | null;
   operatorName: string | null;
   startedAt: string;

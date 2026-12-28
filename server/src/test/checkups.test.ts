@@ -137,6 +137,36 @@ describe('Screening 112', () => {
     expect(r.body.checkup.charges.areas.map((c: { area: string }) => c.area)).not.toContain('kidney');
   });
 
+  it('keeps exams and documents attached to the check-up, within Miko’s limits (5 files, 20 pages)', async () => {
+    const pdf = (n: number) => ({ name: `referto-${n}.pdf`, content: Buffer.from(`%PDF-1.4\n% documento ${n}\n%%EOF\n`) });
+    const png = { name: 'foto.png', content: Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG\r\n\x1a\n'), Buffer.alloc(64, 1)]) };
+    const test = (await anna.get(`/api/centre/checkups/${id}`)).body.checkup.tests[0] as string;
+    let r = await anna.upload(`/api/centre/checkups/${id}/files`, pdf(1), { scope: '', pages: '3', name: 'Esami del sangue.pdf' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.checkup.files).toEqual([expect.objectContaining({ scope: null, name: 'Esami del sangue.pdf', mime: 'application/pdf', pages: 3, addedByName: 'Anna Vomero' })]);
+    r = await anna.upload(`/api/centre/checkups/${id}/files`, png, { scope: test, pages: '1', name: 'foto.png' });
+    expect(r.status).toBe(200);
+    expect(r.body.checkup.files[1]).toMatchObject({ scope: test, mime: 'image/png', pages: 1 });
+    // The same document twice, a test not in the check-up, a file that is not PDF / JPG / PNG, too many pages.
+    expect((await anna.upload(`/api/centre/checkups/${id}/files`, pdf(1), { scope: '', pages: '3' })).body.error.details[0].code).toBe('file_duplicate');
+    expect((await anna.upload(`/api/centre/checkups/${id}/files`, pdf(2), { scope: 'Z99', pages: '1' })).status).toBe(400);
+    expect((await anna.upload(`/api/centre/checkups/${id}/files`, { name: 'x.txt', content: Buffer.from('hello') }, { scope: '', pages: '1' })).status).toBe(400);
+    expect((await anna.upload(`/api/centre/checkups/${id}/files`, pdf(3), { scope: '', pages: '17' })).body.error.details[0].code).toBe('pages_max');
+    for (const n of [4, 5, 6]) expect((await anna.upload(`/api/centre/checkups/${id}/files`, pdf(n), { scope: '', pages: '1' })).status).toBe(200);
+    expect((await anna.upload(`/api/centre/checkups/${id}/files`, pdf(7), { scope: '', pages: '1' })).body.error.details[0].code).toBe('files_max');
+    const files = (await anna.get(`/api/centre/checkups/${id}`)).body.checkup.files as { id: string; name: string }[];
+    expect(files).toHaveLength(5);
+    // The original comes back as it was; another shop cannot see it.
+    const got = await anna.get(`/api/centre/checkups/${id}/files/${files[0]!.id}`);
+    expect(got.status).toBe(200);
+    expect(String(got.headers['content-type'])).toMatch(/application\/pdf/);
+    expect(got.raw.equals(pdf(1).content)).toBe(true);
+    expect((await bruno.get(`/api/centre/checkups/${id}/files/${files[0]!.id}`)).status).toBe(404);
+    // Removing frees the place.
+    for (const f of files.slice(2)) expect((await anna.del(`/api/centre/checkups/${id}/files/${f.id}`)).status).toBe(200);
+    expect((await anna.get(`/api/centre/checkups/${id}`)).body.checkup.files).toHaveLength(2);
+  });
+
   it('cannot be cancelled once tests are done; closing it leaves the rest out and closes today’s appointment', async () => {
     // The patient had booked Screening 112 in the Agenda for today (written straight in, whatever the shop's hours now).
     const startsAt = new Date(Date.now() + 5 * 60_000);
@@ -164,6 +194,19 @@ describe('Screening 112', () => {
     expect(String(r.headers['content-type'])).toMatch(/pdf/);
     expect(r.raw.subarray(0, 4).toString()).toBe('%PDF');
     expect(r.raw.length).toBeGreaterThan(5000);
+  });
+
+  it('keeps the documents once the check-up is closed, and shows them to head office', async () => {
+    const files = (await anna.get(`/api/centre/checkups/${id}`)).body.checkup.files as { id: string }[];
+    expect(files).toHaveLength(2);
+    const more = { name: 'tardi.pdf', content: Buffer.from('%PDF-1.4\n% tardi\n%%EOF\n') };
+    expect((await anna.upload(`/api/centre/checkups/${id}/files`, more, { scope: '', pages: '1' })).status).toBe(422);
+    expect((await anna.del(`/api/centre/checkups/${id}/files/${files[0]!.id}`)).status).toBe(422);
+    const hq = await valeria.get(`/api/hq/checkups/${id}/files/${files[0]!.id}`);
+    expect(hq.status).toBe(200);
+    expect(hq.raw.subarray(0, 4).toString()).toBe('%PDF');
+    expect((await valeria.get(`/api/hq/checkups/${id}`)).body.checkup.files).toHaveLength(2);
+    expect((await lorenzo.get(`/api/hq/checkups/${id}/files/${files[0]!.id}`)).status).toBe(403);
   });
 
   it('lets head office’s clinical team see completed check-ups, and approve Screening 112', async () => {

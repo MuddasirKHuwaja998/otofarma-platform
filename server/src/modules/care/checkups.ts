@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { chargePrice } from '@oto/shared';
 import {
@@ -20,13 +21,15 @@ import {
   type ScreenPerson,
   type ScreenResult,
 } from '@oto/shared/screening';
+import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { actorOf, typed, type App, type AppContext } from '../../context.js';
 import type { Tx } from '../../db/client.js';
-import { appSettings, appointments, checkupResults, checkups, locations, patients, telemedCharges } from '../../db/schema.js';
+import { appSettings, appointments, checkupFiles, checkupResults, checkups, locations, patients, telemedCharges } from '../../db/schema.js';
 import { requireGlobalPermission, requirePermission, type Actor } from '../../lib/access.js';
-import { AppError, blocked, notFound } from '../../lib/errors.js';
+import { AppError, badRequest, blocked, notFound } from '../../lib/errors.js';
 import { audit, todayIn } from '../../lib/platform.js';
+import { readUpload } from '../reservations/routes.js';
 import { activeLocation } from '../supplies/centre.js';
 import { notifyMany, usersWithPermissionFor } from '../supplies/service.js';
 import { renderCheckupReport } from './checkupPdf.js';
@@ -84,11 +87,27 @@ async function closeAppointment(tx: Tx, row: Row) {
   if (appt) await tx.update(appointments).set({ status: 'done', patientId: appt.patientId ?? row.patientId, updatedAt: new Date() }).where(eq(appointments.id, appt.id));
 }
 
+const fileCols = {
+  id: checkupFiles.id,
+  scope: checkupFiles.scope,
+  name: checkupFiles.name,
+  mime: checkupFiles.mime,
+  sizeBytes: checkupFiles.sizeBytes,
+  pages: checkupFiles.pages,
+  addedBy: checkupFiles.addedBy,
+  addedAt: checkupFiles.addedAt,
+};
+
+/** Miko's limits for attachments ("Fino a 5 file e 20 pagine in totale", 10 MB per file). */
+export const CHECKUP_FILES_MAX = 5;
+export const CHECKUP_PAGES_MAX = 20;
+
 export async function checkupView(tx: Tx, row: Row, opts: { hq: boolean }) {
   const [p] = await tx.select().from(patients).where(eq(patients.id, row.patientId));
   const [loc] = await tx.select({ id: locations.id, name: locations.name, code: locations.code, town: locations.town }).from(locations).where(eq(locations.id, row.locationId));
   const results = await tx.select().from(checkupResults).where(eq(checkupResults.checkupId, row.id)).orderBy(asc(checkupResults.doneAt));
-  const names = await userNames(tx, [row.operatorId, ...results.map((r) => r.doneBy)]);
+  const files = await tx.select(fileCols).from(checkupFiles).where(eq(checkupFiles.checkupId, row.id)).orderBy(asc(checkupFiles.addedAt));
+  const names = await userNames(tx, [row.operatorId, ...results.map((r) => r.doneBy), ...files.map((f) => f.addedBy)]);
   const charges = opts.hq ? null : await chargesOf(tx, row.id);
   const open = row.status === 'open' && !opts.hq;
   const pending = row.tests.filter((id) => !results.some((r) => r.testId === id) && !row.skipped.includes(id));
@@ -104,7 +123,8 @@ export async function checkupView(tx: Tx, row: Row, opts: { hq: boolean }) {
     pending,
     results: Object.fromEntries(results.map((r) => [r.testId, { result: r.result as ScreenResult, alert: r.alert, doneAt: r.doneAt, doneByName: r.doneBy ? (names.get(r.doneBy) ?? null) : null }])),
     charges,
-    patient: p ? { ...patientBrief(p), birthDate: p.birthDate, sex: p.sex } : null,
+    files: files.map(({ addedBy, ...f }) => ({ ...f, addedByName: addedBy ? (names.get(addedBy) ?? null) : null })),
+    patient: p ? { ...patientBrief(p), birthDate: p.birthDate, sex: p.sex, birthPlace: p.birthPlace } : null,
     location: loc ?? null,
     operatorName: row.operatorId ? (names.get(row.operatorId) ?? null) : null,
     startedAt: row.startedAt,
@@ -170,8 +190,8 @@ const ResultBody = z.discriminatedUnion('kind', [
 ]);
 type ResultInput = z.infer<typeof ResultBody>;
 
-/** Miko's result from what the screen sent (recomputed here, never taken from the screen). */
-export function resultFor(testId: string, body: ResultInput, person: ScreenPerson, previous: ScreenResult | null): ScreenResult {
+/** Miko's result from what the screen sent (recomputed here, never taken from the screen). `time`: this hour ("11:06"). */
+export function resultFor(testId: string, body: ResultInput, person: ScreenPerson, previous: ScreenResult | null, time?: string): ScreenResult {
   const t = screenTest(testId)!;
   const runner = { form: 'form', quiz: 'quiz', digits: 'digits', eye: 'eye' } as const;
   if (runner[body.kind] !== t.runner) throw blocked('This test is answered in another way', [{ code: 'wrong_runner' }]);
@@ -180,7 +200,7 @@ export function resultFor(testId: string, body: ResultInput, person: ScreenPerso
       case 'form':
         return computeForm(testId, body.values, person);
       case 'quiz':
-        return computeQuiz(testId, body.answers);
+        return computeQuiz(testId, body.answers, previous, time);
       case 'digits':
         if (!(DIGITS_LENGTHS as readonly number[]).includes(body.length)) throw new ScreenInputError('Prova incompleta', 0, {});
         return computeDigits(body.log, body.length);
@@ -282,7 +302,8 @@ export function registerCheckupRoutes(app: App, ctx: AppContext) {
     const testId = req.params.testId;
     if (!isScreenTest(testId) || !row.tests.includes(testId)) throw blocked('This test is not part of the check-up', [{ code: 'test_not_chosen' }]);
     const [prev] = await db.select().from(checkupResults).where(and(eq(checkupResults.checkupId, row.id), eq(checkupResults.testId, testId)));
-    const result = resultFor(testId, req.body, row.person, (prev?.result as ScreenResult | undefined) ?? null);
+    const hour = new Intl.DateTimeFormat('it-IT', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+    const result = resultFor(testId, req.body, row.person, (prev?.result as ScreenResult | undefined) ?? null, hour);
     const area = areaOf(testId);
     await db.transaction(async (tx) => {
       const values = { checkupId: row.id, testId, area, input: req.body as unknown as Record<string, unknown>, result: result as unknown as Record<string, unknown>, alert: hasAlert(result), doneBy: actor.userId, doneAt: new Date() };
@@ -397,6 +418,59 @@ export function registerCheckupRoutes(app: App, ctx: AppContext) {
     return reply.type('application/pdf').header('content-disposition', `inline; filename="Screening112-${row.number}.pdf"`).send(pdf);
   });
 
+  // ---- Exams and documents (Miko's "Esami e documenti" / "Allegati del test")
+
+  /** One PDF, JPG or PNG; the screen sends the test it belongs to ("" = the whole check-up) and the pages his code read. */
+  r.post('/api/centre/checkups/:id/files', { schema: { params: z.object({ id: uuid }) } }, async (req) => {
+    const actor = actorOf(req);
+    const { row } = await own(actor, req.params.id);
+    open(row);
+    const up = await readUpload(req);
+    const scope = up.field('scope') ?? '';
+    if (scope && !row.tests.includes(scope)) throw badRequest('This test is not part of the check-up', { scope: 'test' });
+    const pages = Number(up.field('pages'));
+    if (!Number.isInteger(pages) || pages < 1 || pages > CHECKUP_PAGES_MAX) throw badRequest('Pages not valid', { pages: 'range' });
+    const name = (up.field('name') ?? `documento.${up.ext}`).replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 120) || `documento.${up.ext}`;
+    const sha256 = createHash('sha256').update(up.buffer).digest('hex');
+    const kept = await db.select({ pages: checkupFiles.pages, sha256: checkupFiles.sha256 }).from(checkupFiles).where(eq(checkupFiles.checkupId, row.id));
+    if (kept.length >= CHECKUP_FILES_MAX) throw blocked('Up to 5 documents', [{ code: 'files_max' }]);
+    if (kept.some((f) => f.sha256 === sha256)) throw blocked('This document is already attached', [{ code: 'file_duplicate' }]);
+    if (kept.reduce((n, f) => n + f.pages, 0) + pages > CHECKUP_PAGES_MAX) throw blocked('Up to 20 pages', [{ code: 'pages_max' }]);
+    await db.transaction(async (tx) => {
+      await tx.insert(checkupFiles).values({ checkupId: row.id, scope: scope || null, name, mime: up.mime, sizeBytes: up.buffer.length, pages, sha256, content: up.buffer, addedBy: actor.userId });
+      await audit(tx, actor, { action: 'checkup.file_added', entityType: 'checkup', entityId: row.id, summary: `Screening 112 ${row.number}: document attached (${pages} ${pages === 1 ? 'page' : 'pages'})` });
+    });
+    return view(row);
+  });
+
+  r.delete('/api/centre/checkups/:id/files/:fileId', { schema: { params: z.object({ id: uuid, fileId: uuid }) } }, async (req) => {
+    const actor = actorOf(req);
+    const { row } = await own(actor, req.params.id);
+    open(row);
+    await db.transaction(async (tx) => {
+      const gone = await tx.delete(checkupFiles).where(and(eq(checkupFiles.id, req.params.fileId), eq(checkupFiles.checkupId, row.id))).returning({ id: checkupFiles.id });
+      if (!gone.length) throw notFound();
+      await audit(tx, actor, { action: 'checkup.file_removed', entityType: 'checkup', entityId: row.id, summary: `Screening 112 ${row.number}: document removed` });
+    });
+    return view(row);
+  });
+
+  const sendFile = async (checkupId: string, fileId: string, reply: FastifyReply) => {
+    const [f] = await db.select().from(checkupFiles).where(and(eq(checkupFiles.id, fileId), eq(checkupFiles.checkupId, checkupId)));
+    if (!f) throw notFound();
+    const ext = f.mime === 'application/pdf' ? 'pdf' : f.mime === 'image/png' ? 'png' : 'jpg';
+    return reply
+      .type(f.mime)
+      .header('content-disposition', `inline; filename="allegato.${ext}"; filename*=UTF-8''${encodeURIComponent(f.name)}`)
+      .header('cache-control', 'private, no-store')
+      .send(f.content);
+  };
+
+  r.get('/api/centre/checkups/:id/files/:fileId', { schema: { params: z.object({ id: uuid, fileId: uuid }) } }, async (req, reply) => {
+    const { row } = await own(actorOf(req), req.params.id);
+    return sendFile(row.id, req.params.fileId, reply);
+  });
+
   // ---- Head office (clinical team)
 
   r.get('/api/hq/checkups', { schema: { querystring: z.object({ alerts: z.enum(['all', 'only']).default('all'), locationId: uuid.optional() }) } }, async (req) => {
@@ -428,6 +502,11 @@ export function registerCheckupRoutes(app: App, ctx: AppContext) {
     const row = await hqRow(actor, req.params.id);
     await audit(db, actor, { action: 'patient.record_viewed', entityType: 'checkup', entityId: row.id, summary: `Screening 112 ${row.number} opened by head office` });
     return { checkup: await checkupView(db, row, { hq: true }) };
+  });
+
+  r.get('/api/hq/checkups/:id/files/:fileId', { schema: { params: z.object({ id: uuid, fileId: uuid }) } }, async (req, reply) => {
+    const row = await hqRow(actorOf(req), req.params.id);
+    return sendFile(row.id, req.params.fileId, reply);
   });
 
   r.get('/api/hq/checkups/:id/report.pdf', { schema: { params: z.object({ id: uuid }) } }, async (req, reply) => {
