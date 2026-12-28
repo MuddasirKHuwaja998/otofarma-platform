@@ -141,32 +141,32 @@ interface Place {
 
 const PLACES: Place[] = [
   { id: 'home', it: 'la Home della sede', en: 'the head-office home', hq: '/hq', shop: '/centre', words: ['home', 'pagina iniziale', 'dashboard', 'inizio', 'homepage', 'home page', 'cruscotto', 'pagina principale'] },
-  { id: 'buying', it: 'Acquisizioni', en: "Shops we're buying", hq: '/hq/buying', words: ['acquisizioni', 'acquisizione', 'acquisendo', 'acquistando', 'comprando', 'acquiring', 'negozi che sto comprando', 'negozi che stiamo comprando', 'negozi da comprare', 'acquisitions', 'acquisition', 'buying', 'shops we re buying', 'shops i m buying'] },
-  { id: 'deals', it: 'Trattative', en: 'Deals', hq: '/hq/deals', words: ['trattative', 'trattativa', 'pipeline', 'deals', 'deal', 'negotiations', 'negoziazioni', 'tabellone'] },
-  { id: 'approvals', it: 'Approvazioni', en: 'Approvals', hq: '/hq/approvals', words: ['approvazioni', 'approvazione', 'approvare', 'approvals', 'approval', 'approve'] },
-  { id: 'locations', it: 'Negozi', en: 'Shops', hq: '/hq/locations', words: ['negozi', 'rete', 'elenco dei negozi', 'elenco negozi', 'punti vendita', 'farmacie', 'shops', 'stores', 'network', 'locations', 'shop list'] },
-  { id: 'requests', it: 'Richieste dei negozi', en: 'Shop requests', hq: '/hq/requests', shop: '/centre/requests', words: ['richieste dei negozi', 'richieste', 'richieste di materiale', 'materiale', 'materiali', 'ordini di materiale', 'toner', 'shop requests', 'requests', 'supplies', 'supply requests', 'materials'] },
-  { id: 'catalogues', it: 'Catalogo e magazzino', en: 'Catalogue and warehouse', hq: '/hq/catalogues', words: ['catalogo', 'magazzino', 'articoli', 'catalogue', 'catalog', 'warehouse', 'inventory'] },
+  { id: 'buying', it: 'le Acquisizioni', en: "the shops we're buying", hq: '/hq/buying', words: ['acquisizioni', 'acquisizione', 'acquisendo', 'acquistando', 'comprando', 'acquiring', 'negozi che sto comprando', 'negozi che stiamo comprando', 'negozi da comprare', 'acquisitions', 'acquisition', 'buying', 'shops we re buying', 'shops i m buying'] },
+  { id: 'deals', it: 'le Trattative', en: 'the deals', hq: '/hq/deals', words: ['trattative', 'trattativa', 'pipeline', 'deals', 'deal', 'negotiations', 'negoziazioni', 'tabellone'] },
+  { id: 'approvals', it: 'le Approvazioni', en: 'your approvals', hq: '/hq/approvals', words: ['approvazioni', 'approvazione', 'approvare', 'approvals', 'approval', 'approve'] },
+  { id: 'locations', it: 'i Negozi', en: 'the shops', hq: '/hq/locations', words: ['negozi', 'rete', 'elenco dei negozi', 'elenco negozi', 'punti vendita', 'farmacie', 'shops', 'stores', 'network', 'locations', 'shop list'] },
+  { id: 'requests', it: 'le Richieste dei negozi', en: 'the shop requests', hq: '/hq/requests', shop: '/centre/requests', words: ['richieste dei negozi', 'richieste', 'richieste di materiale', 'materiale', 'materiali', 'ordini di materiale', 'toner', 'shop requests', 'requests', 'supplies', 'supply requests', 'materials'] },
+  { id: 'catalogues', it: 'il Catalogo e magazzino', en: 'the catalogue and warehouse', hq: '/hq/catalogues', words: ['catalogo', 'magazzino', 'articoli', 'catalogue', 'catalog', 'warehouse', 'inventory'] },
   { id: 'tele', it: 'lo Sportello teleaudiologia', en: 'the teleaudiology desk', hq: '/hq/tele', shop: '/centre/tele', words: ['sportello teleaudiologia', 'teleaudiologia', 'consulti', 'consulto', 'televisite', 'televisita', 'teleaudiology', 'tele desk', 'consults', 'consultations', 'video visits'] },
   { id: 'screenings', it: 'gli Screening dell’udito', en: 'hearing screenings', hq: '/hq/screenings', shop: '/centre/audiotest', words: ['screening dell udito', 'screening udito', 'audiotest', 'audio test', 'risultati audiotest', 'test dell udito', 'test udito', 'hearing screenings', 'hearing tests', 'hearing test', 'screenings', 'screening'] },
   { id: 'vision', it: 'gli Screening della vista', en: 'vision screenings', hq: '/hq/vision', shop: '/centre/vista', words: ['screening vista', 'screening della vista', 'vistatest', 'vista test', 'test della vista', 'test vista', 'vision screenings', 'eye tests', 'eye test', 'vision tests', 'vision'] },
-  { id: 'checkups', it: 'Screening 112', en: 'Screening 112', hq: '/hq/screening112', shop: '/centre/screening112', words: ['screening 112', 'screening112', 'check up', 'checkup', 'check-up', 'percorsi', '112'] },
+  { id: 'checkups', it: 'lo Screening 112', en: 'Screening 112', hq: '/hq/screening112', shop: '/centre/screening112', words: ['screening 112', 'screening112', 'check up', 'checkup', 'check-up', 'percorsi', '112'] },
   { id: 'clinical', it: 'le Impostazioni cliniche', en: 'clinical settings', hq: '/hq/clinical', words: ['impostazioni cliniche', 'protocollo clinico', 'clinical settings', 'protocol'] },
   { id: 'contracts', it: 'i Contratti', en: 'contracts', hq: '/hq/reservations', shop: '/centre/reservations', words: ['contratti', 'contratto', 'prenotazioni', 'ufficio contratti', 'odiens', 'contracts', 'contract', 'reservations'] },
   { id: 'sales', it: 'le Vendite', en: 'sales', hq: '/hq/sales', shop: '/centre/sales', words: ['vendite', 'venduto', 'sales'] },
   { id: 'deliveries', it: 'le Consegne', en: 'deliveries', hq: '/hq/deliveries', shop: '/centre/deliveries', words: ['consegne', 'consegna', 'deliveries', 'delivery'] },
   { id: 'commissions', it: 'le Provvigioni', en: 'commissions', hq: '/hq/commissions', shop: '/centre/commissions', words: ['provvigioni', 'provvigione', 'ufficio finanza', 'commissions', 'commission'] },
   { id: 'payments', it: 'i Pagamenti delle provvigioni', en: 'commission payments', hq: '/hq/commissions/payments', words: ['pagamenti', 'bonifici', 'pagamenti delle provvigioni', 'payments', 'transfers', 'payouts'] },
-  { id: 'rules', it: 'Regole e accordi', en: 'rules and agreements', hq: '/hq/commissions/rules', words: ['regole e accordi', 'accordi', 'promozioni', 'regole delle provvigioni', 'commission rules', 'agreements', 'promotions'] },
+  { id: 'rules', it: 'le Regole e accordi', en: 'the rules and agreements', hq: '/hq/commissions/rules', words: ['regole e accordi', 'accordi', 'promozioni', 'regole delle provvigioni', 'commission rules', 'agreements', 'promotions'] },
   { id: 'takings', it: 'gli Incassi della telemedicina', en: 'telemedicine takings', hq: '/hq/telemedicina', shop: '/centre/incassi', words: ['incassi', 'incassi telemedicina', 'telemedicina', 'prezzi e incassi', 'takings', 'telemedicine takings', 'telemedicine', 'revenue'] },
-  { id: 'shopview', it: 'Vista negozio', en: 'shop view', hq: '/hq/shop-view', words: ['vista negozio', 'shop view', 'entra in un negozio'] },
-  { id: 'users', it: 'Utenti e accessi', en: 'users and access', hq: '/hq/users', words: ['utenti', 'utenti e accessi', 'persone', 'accessi', 'users', 'people', 'team', 'staff', 'colleghi'] },
+  { id: 'shopview', it: 'la Vista negozio', en: 'shop view', hq: '/hq/shop-view', words: ['vista negozio', 'shop view', 'entra in un negozio'] },
+  { id: 'users', it: 'la pagina Utenti e accessi', en: 'users and access', hq: '/hq/users', words: ['utenti', 'utenti e accessi', 'persone', 'accessi', 'users', 'people', 'team', 'staff', 'colleghi'] },
   { id: 'settings', it: 'le Impostazioni', en: 'settings', hq: '/hq/settings', words: ['impostazioni', 'settings', 'regole di approvazione', 'poteri di firma'] },
   { id: 'audit', it: 'il Registro attività', en: 'the activity log', hq: '/hq/audit', words: ['registro attivita', 'registro', 'audit', 'log', 'activity log'] },
   { id: 'assistant', it: 'le Domande all’assistente', en: 'assistant questions', hq: '/hq/assistant', words: ['domande all assistente', 'domande a oto', 'domande di oto', 'assistant questions'] },
   { id: 'account', it: 'il tuo Account', en: 'your account', hq: '/account', words: ['account', 'profilo', 'il mio account', 'my account', 'profile'] },
-  { id: 'appearance', it: 'Aspetto', en: 'Appearance', hq: '/account#appearance', words: ['aspetto', 'appearance'] },
-  { id: 'security', it: 'Sicurezza', en: 'Security', hq: '/account#security', words: ['sicurezza', 'password', 'security'] },
+  { id: 'appearance', it: 'la pagina Aspetto', en: 'the appearance settings', hq: '/account#appearance', words: ['aspetto', 'appearance'] },
+  { id: 'security', it: 'la pagina Sicurezza', en: 'the security settings', hq: '/account#security', words: ['sicurezza', 'password', 'security'] },
   // Shop pages only.
   { id: 'agenda', it: 'l’Agenda', en: 'the Agenda', shop: '/centre/agenda', words: ['agenda', 'appuntamenti', 'appuntamento', 'calendario', 'appointments', 'appointment', 'calendar', 'schedule', 'diary', 'bookings'] },
   { id: 'patients', it: 'i Pazienti', en: 'patients', shop: '/centre/patients', words: ['pazienti', 'paziente', 'clienti', 'patients', 'patient', 'clients'] },
@@ -679,12 +679,12 @@ async function act(un: Understood, input: RunInput): Promise<CommandReply | null
       const wantsShop = un.intent === 'shop.enter' || (place && !place.hq && !!place.shop) || (place?.shop && found.length > 0);
       if (un.intent === 'navigate' && place && !wantsShop) {
         const to = person.inShopView && place.shop ? place.shop : place.hq!;
-        return { ...base, text: T(`Ecco ${place.it}.`, `Here's ${place.en}.`), effects: [{ type: 'navigate', to }] };
+        return { ...base, text: T(`Ecco ${place.it}.`, `Opening ${place.en}.`), effects: [{ type: 'navigate', to }] };
       }
       // A shop page, or entering a shop.
       const target = place?.shop && place.id !== 'locations' && place.id !== 'shopview' ? place : null;
       if (!found.length) {
-        if (person.inShopView && target) return { ...base, text: T(`Ecco ${target.it} di **${person.shopName}**.`, `Here's ${target.en} for **${person.shopName}**.`), effects: [{ type: 'navigate', to: target.shop! }] };
+        if (person.inShopView && target) return { ...base, text: T(`Ecco ${target.it} di **${person.shopName}**.`, `Opening ${target.en} for **${person.shopName}**.`), effects: [{ type: 'navigate', to: target.shop! }] };
         const said = un.intent === 'shop.enter' ? nameIn(input.text) : '';
         const lead = said
           ? T(`Non trovo un negozio che si chiami «${said}». In quale vuoi entrare?`, `I can't find a shop called "${said}". Which one do you want?`)
@@ -701,7 +701,7 @@ async function act(un: Understood, input: RunInput): Promise<CommandReply | null
       const shop = found[0]!.shop;
       const to = target?.shop ?? '/centre';
       if (person.inShopView && person.shopName === shop.name) {
-        return { ...base, text: target ? T(`Ecco ${target.it} di **${shop.name}**.`, `Here's ${target.en} for **${shop.name}**.`) : T(`Sei già in **${shop.name}**.`, `You're already in **${shop.name}**.`), effects: [{ type: 'navigate', to }] };
+        return { ...base, text: target ? T(`Ecco ${target.it} di **${shop.name}**.`, `Opening ${target.en} for **${shop.name}**.`) : T(`Sei già in **${shop.name}**.`, `You're already in **${shop.name}**.`), effects: [{ type: 'navigate', to }] };
       }
       const r = await call<{ ok: boolean }>('POST', '/api/shop-view', { locationId: shop.id });
       if (!r.ok) return { ...base, text: T(`Non riesco a entrare in **${shop.name}** in questo momento. Riprova tra poco.`, `I can't get into **${shop.name}** right now. Try again shortly.`) };

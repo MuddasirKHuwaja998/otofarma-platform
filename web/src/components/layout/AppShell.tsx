@@ -47,7 +47,6 @@ import { relative } from '@/lib/format';
 import { message } from '@/lib/messages';
 import { greetName } from '@oto/shared';
 import { introReady } from '@/lib/intro';
-import { canListen } from '@/components/assistant/speech';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -613,9 +612,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <div className="max-sm:hidden">
               <ThemeToggle />
             </div>
-            {session?.owner && canListen() && (
-              <Tooltip content={t('assistant.talk')}>
-                <Button variant="ghost" size="icon" onClick={() => window.dispatchEvent(new Event('oto:talk'))} aria-label={t('assistant.talk')}>
+            {session?.owner && (
+              <Tooltip content={t('voice.button')}>
+                <Button variant="ghost" size="icon" onClick={() => window.dispatchEvent(new Event('oto:voice'))} aria-label={t('voice.button')} className="text-accent-text">
                   <Mic />
                 </Button>
               </Tooltip>

@@ -11,6 +11,7 @@ import { useTheme, type Appearance } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { canListen, canSpeak, isSpeaking, listen, primeSpeech, speak, stopSpeaking, type Listening } from './speech';
+import { NO, TONE_TEXT, YES, type CommandReply } from './types';
 
 /**
  * Oto, the platform assistant (December 2026): the animated robot at the bottom right opens a small chat. Typing gets
@@ -23,29 +24,12 @@ interface Choice {
   id: string;
   title: string;
 }
-type Tone = 'danger' | 'warning' | 'success' | 'accent' | 'neutral';
-/** An Owner's command, done or answered by the server (server/src/modules/assistant/commands.ts). */
-interface CommandReply {
-  intent: string;
-  lang: 'it' | 'en';
-  text: string;
-  cards?: { label: string; value: string; tone?: Tone; to?: string }[];
-  items?: { title: string; sub?: string; right?: string; tone?: Tone; to?: string; send?: string }[];
-  notes?: { id: string; kind: string | null; params: Record<string, unknown> | null; title: string; link: string | null; createdAt: string; readAt: string | null }[];
-  more?: { label: string; to: string };
-  confirm?: { token: string; title: string; detail?: string; confirmLabel: string; cancelLabel: string };
-  effects?: ({ type: 'navigate'; to: string } | { type: 'session' } | { type: 'appearance'; patch: Record<string, string> } | { type: 'back' } | { type: 'close' })[];
-  suggest?: string[];
-}
-const TONE_TEXT: Record<Tone, string> = { danger: 'text-danger', warning: 'text-warning', success: 'text-success', accent: 'text-accent-text', neutral: 'text-muted' };
 
 /** What the Owner can say, shown first in "Argomenti". */
 const COMMAND_EXAMPLES = {
   it: ['Com’è andata oggi?', 'Cosa devo approvare?', 'Trattative in ritardo', 'Quante trattative abbiamo?', 'Quanto abbiamo incassato questo mese?', 'Entra nel negozio San Gennaro', 'Apri l’agenda di San Gennaro', 'Torna in sede', 'Cerca Esposito', 'Nuova trattativa', 'Contratti da controllare', 'Ci sono consulti da programmare?', 'Ho notifiche?', 'Tema scuro', 'Cosa puoi fare?'],
   en: ['How did today go?', 'What do I need to approve?', 'Overdue deals', 'How many deals do we have?', 'How much did we take this month?', 'Go into the San Gennaro shop', 'Open the agenda of San Gennaro', 'Back to head office', 'Find Esposito', 'New deal', 'Contracts to review', 'Any consultations to schedule?', 'Any new notifications?', 'Dark mode', 'What can you do?'],
 };
-const YES = /^(si|sì|yes|ok|okay|conferma|confermo|procedi|vai pure|fallo|certo|sure|do it|go ahead|yep|yeah|confirm)\b/i;
-const NO = /^(no|annulla|lascia stare|lascia perdere|cancel|stop|non farlo|nope|niente)\b/i;
 
 interface Reply {
   kind: 'answer' | 'clarify' | 'suggest' | 'none' | 'out_of_scope' | 'smalltalk' | 'more' | 'related' | 'command';
@@ -142,7 +126,7 @@ function useVisibleArea(active: boolean) {
 }
 
 /** **bold**, "- " bullets and "1. " steps, everything else as plain text. */
-function Rich({ text }: { text: string }) {
+export function Rich({ text }: { text: string }) {
   const inline = (s: string) =>
     s.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (part.startsWith('**') && part.endsWith('**') ? <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>));
   const blocks: ReactNode[] = [];
@@ -292,7 +276,7 @@ export function Assistant() {
   const { update: updateAppearance } = useTheme();
   const { i18n } = useTranslation();
   const owner = !!(s as { owner?: boolean } | undefined)?.owner;
-  const [micLang, setMicLang] = useState<'it' | 'en'>(() => (store.get('oto-mic-lang') === 'en' ? 'en' : store.get('oto-mic-lang') === 'it' ? 'it' : i18n.language === 'en' ? 'en' : 'it'));
+  const [micLang, setMicLang] = useState<'it' | 'en'>(() => (store.get('oto-mic-lang') === 'en' ? 'en' : 'it'));
   const listenLang: 'it' | 'en' = owner ? micLang : 'it';
   const rec = useRef<Listening | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -452,15 +436,15 @@ export function Assistant() {
     };
   }, [location.pathname]);
 
-  // "Parla con Oto" in the header (the Owner): opens the chat and listens straight away, in the same tap.
+  // "Continua con Oto" from the voice caption: the question goes on here, in the chat.
   useEffect(() => {
-    const onTalk = () => {
-      void openChat();
-      setView('chat');
-      if (voiceOk && !listening) toggleMic();
+    const onAsk = (e: Event) => {
+      const text = (e as CustomEvent<string>).detail;
+      if (!text) return;
+      void openChat().then(() => ask({ message: text }, text, 'text'));
     };
-    window.addEventListener('oto:talk', onTalk);
-    return () => window.removeEventListener('oto:talk', onTalk);
+    window.addEventListener('oto:ask', onAsk);
+    return () => window.removeEventListener('oto:ask', onAsk);
   });
 
   // Leaving the page or the app (phone locked, another tab) releases the microphone and the voice.

@@ -234,6 +234,34 @@ html[data-oto-bar] { --oto-bottom: calc(var(--oto-bar, 72px) + 10px); }
 /* Room under the page for the phone's tab bar. */
 @media (max-width: 1023.98px) { .oto-page { padding-bottom: calc(var(--oto-tabbar) + 24px); } html[data-oto-bar] .oto-page { padding-bottom: 1.5rem; } }
 
+/* Voice commands (the Owner): a see-through caption at the bottom of the screen (VoiceCommand.tsx). */
+.oto-voice { bottom: 28px; }
+@media (max-width: 1023.98px) { .oto-voice { bottom: calc(var(--oto-tabbar) + 10px); } }
+.oto-voice-glass {
+  background: color-mix(in oklch, var(--surface) 64%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7);
+  backdrop-filter: blur(26px) saturate(1.7);
+  border: 1px solid color-mix(in oklch, var(--line) 75%, transparent);
+  box-shadow: 0 26px 70px -24px rgb(15 23 41 / 0.45), 0 2px 10px rgb(15 23 41 / 0.06);
+}
+html[data-mode='dark'] .oto-voice-glass { background: color-mix(in oklch, var(--surface) 62%, transparent); box-shadow: 0 26px 70px -20px rgb(0 0 0 / 0.65); }
+.oto-orb { background: linear-gradient(135deg, var(--accent), oklch(0.56 0.13 225)); box-shadow: 0 8px 22px -8px color-mix(in oklch, var(--accent) 80%, transparent); }
+.oto-orb-muted { background: linear-gradient(135deg, oklch(0.62 0.02 260), oklch(0.5 0.02 260)); }
+.oto-orb-ring { position: absolute; inset: 0; border-radius: 9999px; border: 2px solid color-mix(in oklch, var(--accent) 70%, transparent); animation: oto-ring 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) infinite; }
+.oto-orb-ring-2 { animation-delay: 0.9s; }
+@keyframes oto-ring { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.75); opacity: 0; } }
+.oto-eq { display: flex; align-items: center; gap: 3px; height: 20px; }
+.oto-eq i { display: block; width: 3px; height: 100%; border-radius: 3px; background: currentColor; transform-origin: center; animation: oto-eq 0.9s ease-in-out infinite; }
+.oto-eq i:nth-child(2) { animation-delay: 0.15s; }
+.oto-eq i:nth-child(3) { animation-delay: 0.3s; }
+.oto-eq i:nth-child(4) { animation-delay: 0.45s; }
+@keyframes oto-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.oto-spin { width: 22px; height: 22px; border-radius: 9999px; border: 2.5px solid rgb(255 255 255 / 0.35); border-top-color: #fff; animation: oto-spin 0.8s linear infinite; }
+@keyframes oto-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .oto-orb-ring, .oto-eq i { animation: none; } .oto-eq i { transform: scaleY(0.7); } }
+/* While the caption is up, Oto's robot steps aside (they would sit on each other on a phone). */
+html[data-oto-voice] .oto-fab, html[data-oto-voice] .oto-tip { visibility: hidden !important; pointer-events: none; }
+
 /* Oto on a phone fills the screen like an app: clear of the notch and the home bar, and of the keyboard when open. */
 @media (max-width: 639.98px) {
   .oto-chat-head { padding-top: calc(0.625rem + env(safe-area-inset-top)); }

@@ -714,9 +714,11 @@
    "posso dare ordini a oto",
    "come funziona parla con oto",
    "il microfono in alto",
-   "cosa vuol dire it en accanto al microfono"
+   "cosa vuol dire it en accanto al microfono",
+   "la barra dei comandi vocali",
+   "il microfono non funziona sul computer"
   ],
-  "a": "Come **Titolare** puoi dire a Oto cosa fare, a voce o per scritto, in italiano o in inglese:\n- **aprire una pagina**: «apri le trattative»\n- **entrare in un negozio**: «entra nel negozio San Gennaro», poi «torna in sede»\n- **numeri di adesso**: «cosa devo approvare?», «quanto abbiamo incassato questo mese?»\n- **il punto del giorno**: «com’è andata oggi?»\n- **cercare** e **preparare**: «cerca Esposito», «nuova trattativa»\nIl **microfono in alto** (accanto alla campanella) apre Oto e ti ascolta subito. Il pulsante **IT / EN** accanto al microfono sceglie la lingua in cui ti ascolto. Le decisioni (approvare, pagare) restano tue: Oto ti porta alla pagina giusta.",
+  "a": "Come **Titolare** puoi dire a Oto cosa fare, a voce o per scritto, in italiano o in inglese:\n- **aprire una pagina**: «apri le trattative»\n- **entrare in un negozio**: «entra nel negozio San Gennaro», poi «torna in sede»\n- **numeri di adesso**: «cosa devo approvare?», «quanto abbiamo incassato questo mese?»\n- **il punto del giorno**: «com’è andata oggi?»\n- **cercare** e **preparare**: «cerca Esposito», «nuova trattativa»\nIl **microfono in alto** (accanto alla campanella) apre una **barra dei comandi** in basso, sopra la pagina: vedi le parole mentre parli e Oto esegue senza aprire la chat. Se il browser non può ascoltarti (per esempio Firefox), la barra ti fa **scrivere** il comando. **IT / EN** nella barra sceglie la lingua in cui ti ascolto (di base italiano). Se una cosa non si può annullare, Oto chiede conferma: rispondi «sì» o «no». Le decisioni (approvare, pagare) restano tue: Oto ti porta alla pagina giusta.",
   "rel": [
    "bot.capabilities",
    "bot.voice",

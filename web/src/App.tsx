@@ -16,6 +16,7 @@ import {
 } from "react-router-dom";
 import { setAuthProblemHandler } from "./lib/api";
 import { introReady } from "./lib/intro";
+import { VoiceCommandHost } from "./components/assistant/VoiceCommand";
 import { useSession } from "./lib/session";
 import { useTheme } from "./lib/theme";
 import { InvitePage } from "./pages/auth/InvitePage";
@@ -302,6 +303,7 @@ export function App() {
   return (
     <BrowserRouter>
       <AuthEvents />
+      <VoiceCommandHost />
       <ErrorBoundary full>
       <Suspense fallback={<ShellFallback />}>
         <Routes>
