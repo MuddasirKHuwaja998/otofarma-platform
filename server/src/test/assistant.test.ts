@@ -237,6 +237,33 @@ describe('assistant: API', () => {
     expect(howto.body.reply.kind).not.toBe('command');
   });
 
+  it('understands commands as they are spoken: talk around them, other hearings, hands-free orders', async () => {
+    const ask = (message: string, alternatives?: string[]) => miko.post('/api/assistant/ask', { message, via: 'voice', page: '/hq', alternatives });
+    // Greetings, hesitations and politeness around the command.
+    for (const said of ['ok Oto apri le trattative', 'ehm apri ehm le trattative', 'ciao Oto, mi apri le trattative per favore?', 'senti, puoi aprirmi le trattative grazie']) {
+      const r = await ask(said);
+      expect(r.body.reply.command?.intent, said).toBe('navigate');
+      expect(r.body.reply.command.effects).toContainEqual({ type: 'navigate', to: '/hq/deals' });
+    }
+    // The first hearing makes no sense, another one does: that one is done, and said back.
+    const alt = await ask('a prile tratta tive', ['apri le tratta tive', 'apri le trattative']);
+    expect(alt.body.reply.command?.intent).toBe('navigate');
+    expect(alt.body.heard).toBe('apri le tratta tive');
+    // Without other hearings: the kind "did you mean…?".
+    expect((await ask('a prile tratta tive')).body.reply.kind).not.toBe('command');
+    // Typed text never uses other hearings.
+    expect((await miko.post('/api/assistant/ask', { message: 'a prile tratta tive', via: 'text', alternatives: ['apri le trattative'] })).body.reply.kind).not.toBe('command');
+    // Hands-free: scroll, refresh, back; quiet (shown, not said aloud).
+    const scroll = await ask('scorri giù per favore');
+    expect(scroll.body.reply.command).toMatchObject({ intent: 'scroll', quiet: true, effects: [{ type: 'scroll', to: 'down' }] });
+    expect((await ask('torna su')).body.reply.command.effects).toEqual([{ type: 'scroll', to: 'top' }]);
+    expect((await ask('ricarica la pagina')).body.reply.command).toMatchObject({ intent: 'refresh', effects: [{ type: 'refresh' }] });
+    expect((await ask('torna indietro per favore')).body.reply.command.intent).toBe('back');
+    // "Aggiornami" is still the summary, not a refresh; "a che punto sono" asks for the numbers.
+    expect((await ask('aggiornami')).body.reply.command.intent).toBe('brief');
+    expect((await ask('a che punto sono le trattative?')).body.reply.command.intent).toBe('status.deals');
+  });
+
   it('keeps commands for the Owner only', async () => {
     const r = await anna.post('/api/assistant/ask', { message: 'apri le trattative' });
     expect(r.body.reply.kind).not.toBe('command');

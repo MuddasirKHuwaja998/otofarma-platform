@@ -382,6 +382,18 @@ const en = {
     errMissing: "I can't find a microphone on this device.",
     errNetwork: "Voice recognition isn't answering from this network. Try again shortly, or type the command.",
     errRetry: 'The microphone stopped. Tap it and try again.',
+    next: "What's next?",
+    paused: 'Paused',
+    pausedHint: 'Tap the microphone when you want to go on.',
+    tapToContinue: 'On this phone, tap the microphone for each command.',
+    hintLive: 'I keep listening: say "that\'s all" when you\'re done.',
+    hintInterrupt: 'Tap the circle to interrupt',
+    interrupt: 'Interrupt and listen',
+    resume: 'Listen again',
+    continuousOn: 'Continuous listening on: tap for one command at a time',
+    continuousOff: 'One command at a time: tap for continuous listening',
+    bye: 'See you later, {{name}}!',
+    byeNoName: 'See you later!',
   },
 
   assistantQ: {

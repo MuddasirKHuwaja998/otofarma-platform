@@ -379,6 +379,18 @@ const it: Translations = {
     errMissing: 'Non trovo un microfono collegato a questo dispositivo.',
     errNetwork: 'Il riconoscimento della voce non risponde da questa rete. Riprova tra poco, oppure scrivi il comando.',
     errRetry: 'Il microfono si è fermato. Toccalo e riprova.',
+    next: 'Dimmi pure il prossimo…',
+    paused: 'In pausa',
+    pausedHint: 'Tocca il microfono quando vuoi continuare.',
+    tapToContinue: 'Su questo telefono tocca il microfono per ogni comando.',
+    hintLive: 'Continuo ad ascoltarti: dimmi «basta» quando hai finito.',
+    hintInterrupt: 'Tocca il cerchio per interrompere',
+    interrupt: 'Interrompi e ascolta',
+    resume: 'Riprendi ad ascoltare',
+    continuousOn: 'Ascolto continuo attivo: tocca per un comando alla volta',
+    continuousOff: 'Un comando alla volta: tocca per l’ascolto continuo',
+    bye: 'A dopo, {{name}}!',
+    byeNoName: 'A dopo!',
   },
 
   assistantQ: {

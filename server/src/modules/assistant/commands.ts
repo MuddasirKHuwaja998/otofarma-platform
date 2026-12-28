@@ -48,6 +48,8 @@ export type CommandEffect =
   | { type: 'session' }
   | { type: 'appearance'; patch: Record<string, string> }
   | { type: 'back' }
+  | { type: 'scroll'; to: 'down' | 'up' | 'top' | 'bottom' }
+  | { type: 'refresh' }
   | { type: 'close' };
 export interface CommandReply {
   intent: string;
@@ -62,6 +64,8 @@ export interface CommandReply {
   effects?: CommandEffect[];
   /** Follow-ups offered as chips (said to Oto when tapped). */
   suggest?: string[];
+  /** Shown but not said aloud (a scroll or a refresh needs no voice). */
+  quiet?: boolean;
 }
 
 export interface CommandPerson {
@@ -99,7 +103,7 @@ const tr = (lang: Lang, it: string, en: string) => (lang === 'en' ? en : it);
 // Concepts and places (both languages). Phrases are matched on folded text, whole words only.
 
 const CONCEPTS = {
-  open: ['apri', 'aprimi', 'apra', 'aprire', 'riapri', 'vai', 'andiamo', 'portami', 'porta', 'mostrami', 'mostra', 'mi mostri', 'fammi vedere', 'fai vedere', 'visualizza', 'voglio vedere', 'vorrei vedere', 'posso vedere', 'voglio aprire', 'vorrei aprire', 'fammi aprire', 'open', 'go to', 'go', 'show', 'show me', 'take me', 'bring up', 'navigate', 'display', 'view', 'pull up', 'let me see', 'i want to see'],
+  open: ['apri', 'aprimi', 'apra', 'aprire', 'riapri', 'vai', 'andiamo', 'portami', 'porta', 'mostrami', 'mostra', 'mi mostri', 'fammi vedere', 'fai vedere', 'visualizza', 'voglio vedere', 'vorrei vedere', 'posso vedere', 'voglio aprire', 'vorrei aprire', 'fammi aprire', 'vedere', 'guardare', 'controllare', 'torna', 'ritorna', 'tornare', 'open', 'go to', 'go', 'show', 'show me', 'take me', 'bring up', 'navigate', 'display', 'view', 'pull up', 'let me see', 'i want to see', 'see', 'check', 'look at', 'go back to', 'back to', 'return to'],
   search: ['cerca', 'cercami', 'cercare', 'trova', 'trovami', 'ricerca', 'search', 'search for', 'find', 'look for', 'look up', 'lookup'],
   enter: ['entra', 'entrare', 'entriamo', 'lavora come', 'vista negozio', 'enter', 'go into', 'get into', 'switch to', 'shop view', 'work as', 'log into'],
   exit: ['esci dal negozio', 'esci dalla vista', 'esci dalla vista negozio', 'torna in sede', 'torna alla sede', 'tornare in sede', 'ritorna in sede', 'chiudi vista negozio', 'chiudi la vista negozio', 'back to head office', 'go back to head office', 'return to head office', 'exit the shop', 'exit shop', 'leave the shop', 'leave shop view', 'exit shop view'],
@@ -108,6 +112,7 @@ const CONCEPTS = {
   late: ['in ritardo', 'ritardo', 'ritardi', 'scadute', 'scaduta', 'scaduti', 'scadute', 'overdue', 'late', 'behind', 'delayed', 'running late'],
   expiring: ['in scadenza', 'scadono', 'stanno scadendo', 'che scadono', 'expiring', 'expire', 'about to expire', 'expiring soon'],
   create: ['nuovo', 'nuova', 'nuovi', 'nuove', 'aggiungi', 'aggiungere', 'crea', 'creare', 'inserisci', 'registra', 'new', 'add', 'create'],
+  progress: ['a che punto', 'come vanno', 'come va', 'come procede', 'come procedono', 'come stanno andando', 'come sta andando', 'novita su', 'how are', 'how is', 'how s', 'where are we with', 'status of', 'progress'],
   brief: ['riepilogo', 'riassunto', 'briefing', 'situazione', 'panoramica', 'com e andata', 'come e andata', 'come va la rete', 'come vanno i negozi', 'come va oggi', 'come stiamo andando', 'come sta andando', 'aggiornami', 'fammi il punto', 'il punto della situazione', 'how are we doing', 'how is it going', 'how s it going', 'overview', 'summary', 'recap', 'status report', 'give me an update', 'update me', 'daily summary', 'how did today go', 'how was today'],
   money: ['did we take', 'have we taken', 'we took', 'did we make', 'did we earn', 'we made', 'incassato', 'incassati', 'incassi', 'incasso', 'guadagnato', 'fatturato', 'entrate', 'soldi', 'ricavi', 'revenue', 'takings', 'earned', 'made', 'income', 'collected', 'money'],
   notif: ['notifiche', 'notifica', 'novita', 'notifications', 'notification', 'anything new', 'messaggi nuovi'],
@@ -180,10 +185,64 @@ const PLACES: Place[] = [
 const WORD_VOCAB = new Set<string>();
 for (const list of Object.values(CONCEPTS)) for (const p of list) for (const w of p.split(' ')) WORD_VOCAB.add(w);
 for (const pl of PLACES) for (const p of pl.words) for (const w of p.split(' ')) WORD_VOCAB.add(w);
+// Words of the hands-free orders (kept as said, not "corrected" into another command: "ricarica" is not "ricerca").
+for (const w of 'aggiorna ricarica scorri scendi sali fondo basso alto inizio pagina refresh reload scroll down bottom top dimmi dirmi dicci sapere quali quale quelle quelli sono'.split(' ')) WORD_VOCAB.add(w);
+
+/**
+ * What a spoken sentence says once the talk around it is gone: "ehm", "ok Oto", "ciao", "senti", "puoi…",
+ * "…per favore", "…grazie" (speech is full of them; typed text rarely). Only at the edges, plus pure hesitations
+ * anywhere, so names and real words are never touched.
+ */
+const HESITATION = /\b(?:e+h+m*|u+h*m+|u+h+|m{2,}|h+m+|er+m*|cioe)\b/g;
+const OPENING = /^(?:(?:ok|okay|ehi|hey|hei|ciao|salve|buongiorno|buonasera|buon pomeriggio|oto|otto|hoto|allora|senti|ascolta|scusa|scusami|dai|ecco|bene|perfetto|benissimo|ottimo|good morning|good afternoon|hi|hello|so|well|right|alright|now|ora|adesso)\s+)+/;
+const POLITE = /^(?:(?:mi |ci )?(?:puoi|potresti|riesci a|riesci ad|sapresti|vuoi|ti dispiace|per favore|per piacere|cortesemente|gentilmente|can you|could you|would you|will you|please|kindly|i need to|i want to|i d like to|i would like to|let s|lets|ho bisogno di|mi serve|vorrei|voglio)\s+)+/;
+const CLOSING = /(?:\s+(?:per favore|per piacere|per cortesia|grazie mille|grazie|please|thanks|thank you|oto|otto|subito|adesso|ora|ok))+$/;
+export function speechCore(text: string): string {
+  let f = fold(text).replace(HESITATION, ' ').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 3; i++) f = f.replace(OPENING, '').replace(POLITE, '').replace(CLOSING, '').trim();
+  return f;
+}
+
+/** The same edges taken off the words as said (for names, which keep their spelling and capitals). */
+function stripTalk(text: string): string {
+  const words = text.replace(/[?!.,;:"«»“”]/g, ' ').split(/\s+/).filter(Boolean);
+  const kept = speechCore(text).split(' ');
+  // Keep the run of original words that folds to the kept core.
+  for (let i = 0; i < words.length; i++) {
+    for (let j = words.length; j > i; j--) {
+      if (fold(words.slice(i, j).join(' ')).replace(HESITATION, ' ').replace(/\s+/g, ' ').trim() === kept.join(' ')) return words.slice(i, j).join(' ');
+    }
+  }
+  return text;
+}
+
+/** "Scorri giù", "torna su", "vai in fondo", "scroll down": moving the page itself (null: not a scroll). */
+function scrollOf(f: string): 'down' | 'up' | 'top' | 'bottom' | null {
+  const g = f
+    .replace(/\b(?:la pagina|alla pagina|della pagina|nella pagina|the page|of the page|un po|un pochino|un attimo|ancora|di piu|a bit|a little|some more|more)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (/^(?:vai |torna |go |scroll |jump )?(?:in fondo|alla fine|fine pagina|to the bottom|bottom|the bottom|all the way down)$/.test(g)) return 'bottom';
+  if (/^(?:torna su|torna in alto|torna in cima|scorri in cima|torna all inizio|vai all inizio|vai in cima|in cima|inizio pagina|back to the top|back to top|to the top|scroll to the top|go to the top|top)$/.test(g)) return 'top';
+  if (/^(?:scorri|scendi|scorri giu|scendi giu|vai giu|vai in basso|scorri in basso|scorri verso il basso|giu|scroll|scroll down|go down|page down|down|move down)$/.test(g)) return 'down';
+  if (/^(?:sali|scorri su|vai su|vai in alto|scorri in alto|scorri verso l alto|sali su|su|scroll up|go up|page up|up|move up)$/.test(g)) return 'up';
+  return null;
+}
+const refreshOf = (f: string) => /^(?:aggiorna|ricarica|refresh|reload)(?: la pagina| pagina| i dati| tutto| la schermata| the page| page| the data| data| everything)?$/.test(f);
 
 /** Folded, with small slips corrected against the commands' own words ("approvazzioni" → "approvazioni"). */
 export function normalise(text: string, keep: Set<string> = new Set()): string {
-  const words = fold(text).split(' ').filter(Boolean);
+  const split = fold(text).split(' ').filter(Boolean);
+  // A word the speech engine cut in two ("tratta tive", "approva zioni"): joined back when the two halves are not words.
+  const words: string[] = [];
+  for (let i = 0; i < split.length; i++) {
+    const a = split[i]!;
+    const b = split[i + 1];
+    if (b && WORD_VOCAB.has(a + b) && !(WORD_VOCAB.has(a) && WORD_VOCAB.has(b)) && !keep.has(a) && !keep.has(b)) {
+      words.push(a + b);
+      i++;
+    } else words.push(a);
+  }
   return words
     .map((w) => {
       if (WORD_VOCAB.has(w) || keep.has(w) || w.length < 5 || /\d/.test(w)) return w;
@@ -441,16 +500,53 @@ const REMOVE_FOR_NAME = new Set(
     'on',
     'of',
     'su',
+    // Talk around the name: never part of it.
+    'puoi',
+    'potresti',
+    'riesci',
+    'ad',
+    'grazie',
+    'cortesia',
+    'piacere',
+    'ok',
+    'okay',
+    'ciao',
+    'senti',
+    'allora',
+    'pagina',
+    'page',
+    'sezione',
+    'delle',
+    'dei',
+    'degli',
+    'alle',
+    'ai',
+    'agli',
+    'sulla',
+    'sul',
+    'ora',
+    'adesso',
+    'subito',
+    'vedere',
+    'aprire',
+    'thanks',
   ].flatMap((p) => p.split(' ')),
 );
 
 /** The name in a sentence ("apri la trattativa Farmacia Esposito" → "Farmacia Esposito"), in the person's own spelling. */
 export function nameIn(text: string): string {
   const out: string[] = [];
-  for (const raw of text.replace(/[?!.,;:"«»“”]/g, ' ').split(/\s+/)) {
-    if (!raw) continue;
+  const raws = text.replace(/[?!.,;:"«»“”]/g, ' ').split(/\s+/).filter(Boolean);
+  for (let i = 0; i < raws.length; i++) {
+    const raw = raws[i]!;
     const f = fold(raw);
-    if (!f || REMOVE_FOR_NAME.has(f) || REMOVE_FOR_NAME.has(normalise(f))) continue;
+    if (!f || REMOVE_FOR_NAME.has(f) || REMOVE_FOR_NAME.has(normalise(f)) || !f.replace(HESITATION, '').trim()) continue;
+    // A command word cut in two by the speech engine ("tratta tive") is not a name either.
+    const next = raws[i + 1] ? fold(raws[i + 1]!) : '';
+    if (next && REMOVE_FOR_NAME.has(normalise(`${f} ${next}`))) {
+      i++;
+      continue;
+    }
     out.push(raw.replace(/^['’]+|['’]+$/g, ''));
   }
   return out.join(' ').trim();
@@ -459,12 +555,21 @@ export function nameIn(text: string): string {
 /** What a sentence asks, by rules (null: not a command; the knowledge base answers it). */
 export function understand(text: string, opts: { uiLang?: Lang; ctx?: CommandContext; shopWords?: Set<string> } = {}): Understood | null {
   const lang = detectLang(text, opts.uiLang ?? 'it');
-  const f = normalise(text, opts.shopWords);
+  const core = speechCore(text);
+  if (!core) return null;
+  const f = normalise(core, opts.shopWords);
   if (!f) return null;
   const c = (k: Concept) => hasConcept(f, k);
   const place = placeIn(f);
-  const rest = nameIn(text);
+  // The name in the person's own spelling, without the talk around it.
+  const rest = nameIn(stripTalk(text));
   const u = (intent: string): Understood => ({ intent, lang, f, place, rest });
+
+  // Hands-free: moving the page, refreshing it, going back.
+  const scroll = scrollOf(core);
+  if (scroll) return { ...u('scroll'), rest: scroll };
+  if (refreshOf(core)) return u('refresh');
+  if (/^(?:torna |vai |go |andiamo )?(?:indietro|back)(?: alla pagina precedente| di una pagina)?$|^(?:pagina precedente|previous page|go back)$/.test(core)) return u('back');
 
   // A choice from the last list: "aprilo", "il secondo", "open the first one".
   if (opts.ctx?.items?.length) {
@@ -491,7 +596,6 @@ export function understand(text: string, opts: { uiLang?: Lang; ctx?: CommandCon
   if ((c('langEn') || c('langIt')) && /\b(passa|metti|cambia|imposta|switch|change|set|lingua|language)\b/.test(f)) return u(c('langEn') ? 'lang.en' : 'lang.it');
   if (c('exit')) return u('shop.exit');
   if (c('close')) return u('close');
-  if (/^(torna indietro|indietro|go back|back|pagina precedente)$/.test(f)) return u('back');
   if (c('brief')) return u('brief');
 
   // A follow-up on the takings: "e il mese scorso?", "and in November?".
@@ -507,14 +611,14 @@ export function understand(text: string, opts: { uiLang?: Lang; ctx?: CommandCon
   if (c('notif')) return u('notifications');
 
   // Numbers and lists.
-  const asking = c('count') || c('todo') || /\?$/.test(text.trim());
+  const asking = c('count') || c('todo') || c('progress') || /\?$/.test(text.trim());
   if (c('expiring')) return u('status.expiring');
   if (c('late')) {
     if (place && ['contracts', 'deliveries'].includes(place.id)) return u('status.contracts');
     return u('status.overdue');
   }
   if (c('alerts')) return u('status.clinical');
-  if (c('money') && !(c('open') && place)) return u('status.takings');
+  if (c('money') && (!(c('open') && place) || monthOf(f, '2000-06-01').said)) return u('status.takings');
   if (place?.id === 'approvals' && (asking || !c('open'))) {
     if (asking || /approvare|approve/.test(f)) return u('status.approvals');
   }
@@ -634,8 +738,8 @@ async function act(un: Understood, input: RunInput): Promise<CommandReply | null
       return {
         ...base,
         text: T(
-          `Ecco cosa puoi chiedermi, ${name || 'Miko'}, a voce o per scritto, in italiano o in inglese:\n- **Aprire una pagina**: «apri le trattative», «portami alle approvazioni»\n- **Entrare in un negozio**: «entra nel negozio San Gennaro», «torna in sede»\n- **Numeri di adesso**: «cosa devo approvare?», «quante trattative abbiamo?», «quanto abbiamo incassato questo mese?»\n- **Il punto della giornata**: «com’è andata oggi?»\n- **Cercare**: «cerca Esposito», «apri la trattativa Farmacia Rossi»\n- **Preparare**: «nuova trattativa», «aggiungi un negozio», «aggiungi una persona»\n- **Aspetto**: «tema scuro», «spegni il suono di avvio»\nLe decisioni (approvare, pagare) le prendi tu: io ti porto alla pagina giusta.`,
-          `Here's what you can ask me, ${name || 'Miko'}, by voice or typing, in English or Italian:\n- **Open a page**: "open the deals", "take me to approvals"\n- **Enter a shop**: "go into the San Gennaro shop", "back to head office"\n- **Live numbers**: "what do I need to approve?", "how many deals do we have?", "how much did we take this month?"\n- **Today's summary**: "how did today go?"\n- **Search**: "find Esposito", "open the Farmacia Rossi deal"\n- **Get things ready**: "new deal", "add a shop", "add a person"\n- **Appearance**: "dark mode", "turn off the opening sound"\nDecisions (approving, paying) stay with you: I take you to the right page.`,
+          `Ecco cosa puoi chiedermi, ${name || 'Miko'}, a voce o per scritto, in italiano o in inglese:\n- **Aprire una pagina**: «apri le trattative», «portami alle approvazioni»\n- **Entrare in un negozio**: «entra nel negozio San Gennaro», «torna in sede»\n- **Numeri di adesso**: «cosa devo approvare?», «quante trattative abbiamo?», «quanto abbiamo incassato questo mese?»\n- **Il punto della giornata**: «com’è andata oggi?»\n- **Cercare**: «cerca Esposito», «apri la trattativa Farmacia Rossi»\n- **Preparare**: «nuova trattativa», «aggiungi un negozio», «aggiungi una persona»\n- **Aspetto**: «tema scuro», «spegni il suono di avvio»\n- **A mani libere**: «scorri giù», «torna su», «torna indietro», «aggiorna», «ripeti»\n- **Più cose insieme**: «entra nel negozio San Gennaro e poi apri l’agenda»\nCon il microfono in alto ti ascolto di continuo: dimmi un comando dopo l’altro, e «basta» quando hai finito. Le decisioni (approvare, pagare) le prendi tu: io ti porto alla pagina giusta.`,
+          `Here's what you can ask me, ${name || 'Miko'}, by voice or typing, in English or Italian:\n- **Open a page**: "open the deals", "take me to approvals"\n- **Enter a shop**: "go into the San Gennaro shop", "back to head office"\n- **Live numbers**: "what do I need to approve?", "how many deals do we have?", "how much did we take this month?"\n- **Today's summary**: "how did today go?"\n- **Search**: "find Esposito", "open the Farmacia Rossi deal"\n- **Get things ready**: "new deal", "add a shop", "add a person"\n- **Appearance**: "dark mode", "turn off the opening sound"\n- **Hands-free**: "scroll down", "back to the top", "go back", "refresh", "repeat"\n- **Several at once**: "go into the San Gennaro shop and then open the agenda"\nWith the microphone at the top I keep listening: one command after another, and "that's all" when you're done. Decisions (approving, paying) stay with you: I take you to the right page.`,
         ),
         suggest: [T('Com’è andata oggi?', 'How did today go?'), T('Cosa devo approvare?', 'What do I need to approve?'), T('Entra in un negozio', 'Go into a shop')],
       };
@@ -643,7 +747,14 @@ async function act(un: Understood, input: RunInput): Promise<CommandReply | null
     case 'close':
       return { ...base, text: T('A dopo!', 'See you later!'), effects: [{ type: 'close' }] };
     case 'back':
-      return { ...base, text: T('Torno alla pagina di prima.', 'Going back.'), effects: [{ type: 'back' }] };
+      return { ...base, quiet: true, text: T('Torno alla pagina di prima.', 'Going back.'), effects: [{ type: 'back' }] };
+    case 'scroll': {
+      const to = un.rest as 'down' | 'up' | 'top' | 'bottom';
+      const text = { down: T('Scorro giù.', 'Scrolling down.'), up: T('Scorro su.', 'Scrolling up.'), top: T('Torno in cima.', 'Back to the top.'), bottom: T('Vado in fondo.', 'To the bottom.') }[to];
+      return { ...base, quiet: true, text, effects: [{ type: 'scroll', to }] };
+    }
+    case 'refresh':
+      return { ...base, quiet: true, text: T('Pagina aggiornata.', 'Page refreshed.'), effects: [{ type: 'refresh' }] };
 
     case 'theme.dark':
     case 'theme.light': {
@@ -685,7 +796,7 @@ async function act(un: Understood, input: RunInput): Promise<CommandReply | null
       const target = place?.shop && place.id !== 'locations' && place.id !== 'shopview' ? place : null;
       if (!found.length) {
         if (person.inShopView && target) return { ...base, text: T(`Ecco ${target.it} di **${person.shopName}**.`, `Opening ${target.en} for **${person.shopName}**.`), effects: [{ type: 'navigate', to: target.shop! }] };
-        const said = un.intent === 'shop.enter' ? nameIn(input.text) : '';
+        const said = un.intent === 'shop.enter' ? un.rest : '';
         const lead = said
           ? T(`Non trovo un negozio che si chiami «${said}». In quale vuoi entrare?`, `I can't find a shop called "${said}". Which one do you want?`)
           : target

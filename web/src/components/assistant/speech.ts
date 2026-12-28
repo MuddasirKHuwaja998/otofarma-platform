@@ -3,9 +3,12 @@
  * listening (Chrome, Edge, Safari) and speaking with an Italian voice installed on the device.
  */
 
-interface RecognitionResult {
+interface RecognitionAlternative {
+  transcript: string;
+  confidence?: number;
+}
+interface RecognitionResult extends ArrayLike<RecognitionAlternative> {
   isFinal: boolean;
-  0: { transcript: string };
 }
 interface RecognitionEvent {
   resultIndex: number;
@@ -19,6 +22,9 @@ export interface Recognition {
   onresult: ((e: RecognitionEvent) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onstart?: (() => void) | null;
+  onaudiostart?: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -34,79 +40,162 @@ function ctor(): RecognitionCtor | null {
 export const canListen = () => typeof window !== 'undefined' && !!ctor() && window.isSecureContext;
 export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
+/** Phones and tablets (their browsers listen one sentence at a time, and beep on their own when the mic opens). */
+export const isHandheld = () =>
+  typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+export const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
 /** What the caller holds while listening: stop (keep what was heard) or abort (drop it). */
 export interface Listening {
   stop: () => void;
   abort: () => void;
 }
 
+/** A sentence as heard, with the browser's other guesses at the same words (tried by Oto when the first makes no sense). */
+export interface Heard {
+  text: string;
+  alternatives: string[];
+}
+
+/**
+ * A sentence that stops on a word that cannot end it ("apri le…", "entra nel negozio…", "show me the…"): the person
+ * is still thinking, so we wait for the rest instead of acting on half a command.
+ */
+const DANGLING =
+  /(?:^|\s)(?:il|lo|la|le|i|gli|l|un|una|uno|di|del|dello|della|delle|dei|degli|nel|nello|nella|nelle|nei|negli|al|allo|alla|alle|ai|agli|a|ad|da|in|su|sul|sulla|per|con|e|o|che|poi|apri|aprimi|mostrami|fammi|portami|vai|entra|cerca|trova|dimmi|quanto|quante|quanti|quali|quale|negozio|farmacia|the|an|to|of|into|and|for|open|show|go|find|me|my|about)$/i;
+export const dangling = (text: string) => DANGLING.test(text.trim().replace(/[.,!?;:…]+$/, ''));
+
 /** The one recognition running on the page: browsers allow only one, and a second start fails silently. */
 let active: { rec: Recognition; finish: (keep: boolean) => void } | null = null;
 
 /**
- * Starts listening in Italian; calls back with the words heard so far and, at the end, the final sentence. Built to
- * work every time, not only the first: any earlier recognition is closed first; the end is reported exactly once,
- * even when the browser never sends its own "end" (the button would otherwise stay stuck on "listening"); the words
- * heard so far count when the person stops before the browser marks them final (common on phones); a start refused
- * because the last one is still closing is tried again once.
+ * Listens for one command and reports it once, with the browser's other guesses. Built to work every time, not only
+ * the first: any earlier recognition is closed first; the end is reported exactly once, even when the browser never
+ * sends its own "end"; the words heard so far count when the person stops before the browser marks them final (common
+ * on phones); a start refused because the last one is still closing is tried again once.
+ *
+ * On a computer (Chrome, Edge) the browser listens continuously and we decide when the sentence is over: a short
+ * moment after the last words, longer when the sentence stops on "le", "nel", "apri"… — so a pause to think in the
+ * middle of a command does not cut it. Phones listen one sentence at a time (their continuous mode repeats words).
  */
 export function listen(
-  handlers: { onPartial: (text: string) => void; onFinal: (text: string) => void; onError: (code: string) => void; onEnd: () => void },
+  handlers: {
+    /** The microphone is really open (before this, words would be lost). */
+    onReady?: () => void;
+    /** A voice is heard. */
+    onSpeech?: () => void;
+    onPartial: (text: string) => void;
+    onFinal: (heard: Heard) => void;
+    onError: (code: string) => void;
+    onEnd: () => void;
+  },
   lang: 'it' | 'en' = 'it',
+  opts: { continuous?: boolean } = {},
 ): Listening | null {
   const C = ctor();
   if (!C) return null;
   active?.rec.abort();
   active?.finish(false);
+  const continuous = opts.continuous ?? !isHandheld();
 
-  let finalText = '';
+  /** Each final piece, with up to 4 guesses. */
+  let segs: string[][] = [];
   let interim = '';
   let ended = false;
+  let ready = false;
+  let spoke = false;
   let watch: ReturnType<typeof setTimeout> | undefined;
   let closing: ReturnType<typeof setTimeout> | undefined;
+  let settle: ReturnType<typeof setTimeout> | undefined;
   let rec: Recognition;
+
+  const clean = (t: string) => t.replace(/\s+/g, ' ').trim();
+  const finalText = () => clean(segs.map((p) => p[0] ?? '').join(' '));
+  const heard = (): Heard => {
+    const text = finalText() || clean(interim);
+    const alts: string[] = [];
+    if (segs.length) {
+      for (let k = 1; k < 4; k++) {
+        const alt = clean(segs.map((p) => p[k] ?? p[0] ?? '').join(' '));
+        if (alt && alt.toLowerCase() !== text.toLowerCase() && !alts.includes(alt)) alts.push(alt);
+      }
+    }
+    return { text, alternatives: alts };
+  };
+  const markReady = () => {
+    if (ready) return;
+    ready = true;
+    handlers.onReady?.();
+  };
+  const markSpeech = () => {
+    if (spoke) return;
+    spoke = true;
+    markReady();
+    handlers.onSpeech?.();
+  };
 
   const finish = (keep: boolean) => {
     if (ended) return;
     ended = true;
     clearTimeout(watch);
     clearTimeout(closing);
+    clearTimeout(settle);
     if (active?.rec === rec) active = null;
-    const heard = (finalText.trim() || interim.trim()).replace(/\s+/g, ' ');
-    if (keep && heard) handlers.onFinal(heard);
+    const h = heard();
+    if (keep && h.text) handlers.onFinal(h);
     handlers.onEnd();
+  };
+  const stopNow = () => {
+    try {
+      rec.stop();
+    } catch {
+      /* already stopped */
+    }
   };
 
   const make = () => {
     const r = new C();
     r.lang = lang === 'en' ? 'en-GB' : 'it-IT';
     r.interimResults = true;
-    r.continuous = false;
-    r.maxAlternatives = 1;
+    r.continuous = continuous;
+    r.maxAlternatives = 4;
+    r.onstart = () => {
+      // Chrome on a computer is ready at "start"; phones a moment later ("audiostart").
+      if (!isHandheld()) markReady();
+    };
+    r.onaudiostart = markReady;
+    r.onspeechstart = markSpeech;
     r.onresult = (e) => {
+      markSpeech();
+      // Rebuilt from all results each time: the same sentence whatever order the browser reports it in.
+      const fin: string[][] = [];
       let now = '';
-      let gotFinal = false;
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      for (let i = 0; i < e.results.length; i++) {
         const res = e.results[i]!;
         if (res.isFinal) {
-          finalText += ` ${res[0].transcript}`;
-          gotFinal = true;
-        } else now += res[0].transcript;
-      }
-      interim = now;
-      handlers.onPartial(`${finalText} ${interim}`.replace(/\s+/g, ' ').trim());
-      // One sentence is all we listen for: once it is final, finish in a moment even if the browser never says "end".
-      if (gotFinal) {
-        clearTimeout(closing);
-        closing = setTimeout(() => {
-          try {
-            rec.stop();
-          } catch {
-            /* already stopped */
+          const guesses: string[] = [];
+          for (let k = 0; k < Math.min(res.length, 4); k++) {
+            const tr = clean(res[k]?.transcript ?? '');
+            if (tr) guesses.push(tr);
           }
-          finish(true);
-        }, 700);
+          if (guesses.length) fin.push(guesses);
+        } else now += res[0]?.transcript ?? '';
       }
+      segs = fin;
+      interim = now;
+      handlers.onPartial(clean(`${finalText()} ${interim}`));
+      clearTimeout(settle);
+      if (!continuous) {
+        // One sentence: once it is final, finish in a moment even if the browser never says "end".
+        if (segs.length && !interim.trim()) settle = setTimeout(() => (stopNow(), finish(true)), 700);
+        return;
+      }
+      // Continuous: the sentence is over after a short quiet; longer if it stops on "le", "nel", "apri"…
+      const wait = interim.trim() ? 2000 : dangling(finalText()) ? 1600 : 700;
+      settle = setTimeout(() => {
+        stopNow();
+        finish(true);
+      }, wait);
     };
     r.onerror = (e) => {
       if (e.error !== 'aborted') handlers.onError(e.error);
@@ -133,23 +222,18 @@ export function listen(
       }
     }, 350);
   }
-  // A sentence never takes this long: stop, and report the end ourselves if the browser stays quiet.
-  watch = setTimeout(() => {
-    try {
-      rec.stop();
-    } catch {
-      /* already stopped */
-    }
+  // Nothing said for a while (9 s on a computer), or a sentence that never ends: stop, and report the end ourselves
+  // if the browser stays quiet.
+  const check = () => {
+    if (ended) return;
+    stopNow();
     closing = setTimeout(() => finish(true), 1500);
-  }, 15000);
+  };
+  watch = setTimeout(() => (spoke && continuous ? (watch = setTimeout(check, 16000)) : check()), continuous ? 9000 : 15000);
   active = { rec, finish };
   return {
     stop: () => {
-      try {
-        rec.stop();
-      } catch {
-        /* already stopped */
-      }
+      stopNow();
       clearTimeout(closing);
       closing = setTimeout(() => finish(true), 1500);
     },
@@ -162,6 +246,45 @@ export function listen(
       finish(false);
     },
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Little sounds for hands-free use: the mic is open, the command was heard, the mic is resting. Soft and short.
+
+let audio: AudioContext | null = null;
+/** Made on the first tap (browsers allow sound only after one). */
+export function primeChime() {
+  if (audio || typeof window === 'undefined') return;
+  try {
+    const A = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (A) audio = new A();
+  } catch {
+    audio = null;
+  }
+}
+export function chime(kind: 'ready' | 'got' | 'pause') {
+  // Android beeps by itself when the mic opens; one sound is enough.
+  if (!audio || (kind === 'ready' && isAndroid())) return;
+  try {
+    if (audio.state === 'suspended') void audio.resume();
+    const notes = kind === 'ready' ? [740, 988] : kind === 'got' ? [1046] : [784, 587];
+    const t0 = audio.currentTime + 0.01;
+    notes.forEach((hz, i) => {
+      const o = audio!.createOscillator();
+      const g = audio!.createGain();
+      o.type = 'sine';
+      o.frequency.value = hz;
+      const at = t0 + i * 0.085;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(kind === 'got' ? 0.035 : 0.05, at + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+      o.connect(g).connect(audio!.destination);
+      o.start(at);
+      o.stop(at + 0.18);
+    });
+  } catch {
+    /* sound is a nicety */
+  }
 }
 
 const voices: Partial<Record<'it' | 'en', SpeechSynthesisVoice | null>> = {};
@@ -262,13 +385,29 @@ export function speak(text: string, handlers: { onStart?: () => void; onEnd?: ()
   const busy = synth.speaking || synth.pending;
   if (busy) synth.cancel();
   const parts = pieces(text);
-  if (!parts.length) return;
+  let finished = false;
+  let guard: ReturnType<typeof setTimeout> | undefined;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(guard);
+    if (id === speech) handlers.onEnd?.();
+  };
+  if (!parts.length) {
+    setTimeout(done, 0);
+    return;
+  }
   const lang = handlers.lang ?? 'it';
   const v = voiceFor(lang);
   let started = false;
-  const done = () => {
-    if (id === speech) handlers.onEnd?.();
-  };
+  // Some browsers never report the end of an answer: after the time it takes to say it, it counts as said.
+  guard = setTimeout(
+    () => {
+      if (id === speech && (synth.speaking || synth.pending)) synth.cancel();
+      done();
+    },
+    parts.join(' ').length * 85 + 4000,
+  );
   const say = (k: number) => {
     if (id !== speech) return;
     if (k >= parts.length) return done();

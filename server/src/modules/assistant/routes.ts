@@ -93,6 +93,8 @@ const Ask = z.object({
   /** A choice the person tapped (an entry id): answered directly. */
   pick: z.string().max(80).optional(),
   via: z.enum(['text', 'voice']).default('text'),
+  /** Other ways the browser heard the same words (speech only): tried when the first one is not understood. */
+  alternatives: z.array(z.string().trim().max(300)).max(5).optional(),
   page: z.string().max(200).optional(),
   context: z
     .object({
@@ -137,6 +139,8 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
     const { message, pick, via, page, context } = req.body;
     let reply: Reply;
     let asked = message;
+    /** Set when one of the other hearings was the one understood (the caption shows it). */
+    let heard: string | undefined;
     if (pick) {
       const e = eng.byId.get(pick);
       if (!e) throw notFound();
@@ -144,11 +148,10 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
       asked = message || e.title;
     } else {
       // The Owner's commands first (open, enter a shop, live numbers…); then the knowledge base.
-      let command = null;
-      if (person.isOwner && message) {
-        const tz = ctx.config.TIME_ZONE;
-        command = await runCommand({
-          text: message,
+      const tz = ctx.config.TIME_ZONE;
+      const command = (text: string) =>
+        runCommand({
+          text,
           person: { firstName: person.firstName, inShopView: person.inShopView, shopName: person.shopName },
           userId: actor.userId,
           uiLang: actor.locale === 'en' ? 'en' : 'it',
@@ -160,11 +163,36 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
           req.log.warn({ err }, 'assistant command failed');
           return null;
         });
+      let done = person.isOwner && message ? await command(message) : null;
+      const kbContext = { last: context?.last ?? null, options: context?.options ?? [] };
+      let kb = done ? null : respond(eng, person, message, kbContext, page);
+      // Spoken and not understood: the browser's other hearings of the same words ("tratta tive" → "trattative").
+      const others = via === 'voice' ? [...new Set(req.body.alternatives ?? [])].filter((a) => a && fold(a) !== fold(message)).slice(0, 4) : [];
+      if (!done && kb && (kb.kind === 'none' || kb.kind === 'out_of_scope') && others.length) {
+        for (const alt of others) {
+          const cmd = person.isOwner ? await command(alt) : null;
+          if (cmd) {
+            done = cmd;
+            heard = alt;
+            break;
+          }
+        }
+        if (!done) {
+          for (const alt of others) {
+            const r = respond(eng, person, alt, kbContext, page);
+            if (r.kind !== 'none' && r.kind !== 'out_of_scope') {
+              kb = r;
+              heard = alt;
+              break;
+            }
+          }
+        }
       }
-      if (command) {
-        reply = { kind: 'command', text: command.text, feedback: false, command, confidence: 1 };
+      if (heard) asked = heard;
+      if (done) {
+        reply = { kind: 'command', text: done.text, feedback: false, command: done, confidence: 1 };
       } else {
-        reply = respond(eng, person, message, { last: context?.last ?? null, options: context?.options ?? [] }, page);
+        reply = kb ?? respond(eng, person, message, kbContext, page);
         // Nothing understood, for the Owner: a kind "did you mean…?" with the closest commands.
         if (person.isOwner && (reply.kind === 'none' || reply.kind === 'out_of_scope')) {
           const lang = detectLang(message, actor.locale === 'en' ? 'en' : 'it');
@@ -189,7 +217,7 @@ export function registerAssistantRoutes(app: App, ctx: AppContext) {
         page: page ?? null,
       })
       .returning({ id: assistantMessages.id });
-    return { reply, messageId: row!.id };
+    return { reply, messageId: row!.id, ...(heard ? { heard } : {}) };
   });
 
   /** The Owner's "Sì" or "No" on a confirmation card. */

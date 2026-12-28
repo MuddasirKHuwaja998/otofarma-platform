@@ -11,7 +11,7 @@ import { useTheme, type Appearance } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { canListen, canSpeak, isSpeaking, listen, primeSpeech, speak, stopSpeaking, type Listening } from './speech';
-import { NO, TONE_TEXT, YES, type CommandReply } from './types';
+import { NO, scrollPage, TONE_TEXT, YES, type CommandReply } from './types';
 
 /**
  * Oto, the platform assistant (December 2026): the animated robot at the bottom right opens a small chat. Typing gets
@@ -356,6 +356,8 @@ export function Assistant() {
       }
       else if (e.type === 'appearance') updateAppearance(e.patch as Partial<Appearance>);
       else if (e.type === 'back') window.setTimeout(() => navigate(-1), 350);
+      else if (e.type === 'scroll') scrollPage(e.to);
+      else if (e.type === 'refresh') void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' });
       else if (e.type === 'close') window.setTimeout(() => close(), 700);
       else if (e.type === 'navigate') {
         // On a phone the page is the answer: the chat steps aside (still speaking) once it has said where it goes.
@@ -506,7 +508,7 @@ export function Assistant() {
 
   const sayToOto = (text: string) => void ask({ message: text }, text, 'text');
 
-  const ask = async (body: { message?: string; pick?: string }, shown: string, via: 'text' | 'voice') => {
+  const ask = async (body: { message?: string; pick?: string; alternatives?: string[] }, shown: string, via: 'text' | 'voice') => {
     if (busyRef.current) return;
     // A pending confirmation answered in words: "sì", "annulla", "go ahead".
     if (body.message) {
@@ -526,14 +528,19 @@ export function Assistant() {
     setBusy(true);
     const started = Date.now();
     try {
-      const r = await post<{ reply: Reply; messageId: string }>('/api/assistant/ask', { ...body, via, page: location.pathname, context: ctx.current });
+      const r = await post<{ reply: Reply; messageId: string; heard?: string }>('/api/assistant/ask', { ...body, via, page: location.pathname, context: ctx.current });
+      // Understood from another hearing of the same words: the message shows what was understood.
+      if (r.heard) {
+        const heard = r.heard;
+        setMsgs((m) => m.map((x, i) => (i === m.length - 1 && x.from === 'me' ? { ...x, text: heard } : x)));
+      }
       // A short, natural pause, as if reading the question.
       const wait = Math.max(0, Math.min(900, 250 + r.reply.text.length * 2) - (Date.now() - started));
       if (wait && !reduced) await new Promise((res) => setTimeout(res, wait));
       setMsgs((m) => [...m, { key: nextKey(), from: 'bot', text: r.reply.text, reply: r.reply, messageId: r.messageId, rated: null }]);
       remember(r.reply);
       if (r.reply.command) void applyEffects(r.reply.command);
-      if (via === 'voice') say(r.reply.text, r.reply.command?.lang ?? (owner && r.reply.kind !== 'answer' ? listenLang : 'it'));
+      if (via === 'voice' && !r.reply.command?.quiet) say(r.reply.text, r.reply.command?.lang ?? (owner && r.reply.kind !== 'answer' ? listenLang : 'it'));
     } catch {
       setMsgs((m) => [...m, { key: nextKey(), from: 'bot', text: t('assistant.offline') }]);
     } finally {
@@ -574,10 +581,10 @@ export function Assistant() {
     const mine = () => round === micRound.current;
     const r = listen({
       onPartial: (text) => mine() && setInput(text),
-      onFinal: (text) => {
+      onFinal: (h) => {
         if (!mine()) return;
         setInput('');
-        void ask({ message: text }, text, 'voice');
+        void ask({ message: h.text, alternatives: h.alternatives }, h.text, 'voice');
       },
       onError: (code) => {
         if (!mine() || code === 'aborted') return;
@@ -602,7 +609,7 @@ export function Assistant() {
         setListening(false);
         rec.current = null;
       },
-    }, listenLang);
+    }, listenLang, { continuous: false });
     if (r) rec.current = r;
     else if (mine()) {
       setListening(false);
