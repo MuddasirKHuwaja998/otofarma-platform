@@ -14,6 +14,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+import { greetName } from "@oto/shared";
 import { setAuthProblemHandler } from "./lib/api";
 import { useSession } from "./lib/session";
 import { useTheme } from "./lib/theme";
@@ -197,17 +198,22 @@ const ClientFormPage = named(
   "ClientFormPage",
 );
 
-function hidePreloader() {
+/**
+ * Tells the opening screen (/intro.js) that the app is ready to be shown, and who is here: it finishes its sequence,
+ * shows "Ciao, Miko! · Entra" when the chime needs a click, and lifts away. Called again after signing in, when the
+ * chime of the opening rings.
+ */
+function hidePreloader(info: { signedIn?: boolean; name?: string } = {}) {
+  if (window.otoIntro?.ready) {
+    window.otoIntro.ready(info);
+    return;
+  }
   const el = document.getElementById("oto-preloader");
   if (!el || el.dataset.leaving) return;
   el.dataset.leaving = "1";
-  // The first time the platform is opened in this tab or app, the opening screen finishes its short animation (and
-  // the chime): at most 1.3 seconds from the start. Reloads after that go straight in.
-  const hold = Math.min(1500, Math.max(0, (window.otoIntro?.holdUntil ?? 0) - Date.now()));
-  setTimeout(() => {
-    el.classList.add("is-done");
-    setTimeout(() => el.remove(), 650);
-  }, hold);
+  el.style.transition = "opacity .35s ease";
+  el.style.opacity = "0";
+  setTimeout(() => el.remove(), 400);
 }
 
 /** Routes auth problems from any request (MFA required, signed out) to the right screen. */
@@ -235,9 +241,12 @@ function RequireAuth({
   const location = useLocation();
   const { hydrateFromServer } = useTheme();
   const ready = !isLoading;
+  const mfaPending = !!data?.user && ((data.mfa?.enabled && !data.mfa.verified) || !!data.mfa?.enrolmentRequired);
+  const signedIn = !!data?.user && !mfaPending;
+  const firstName = greetName(data?.user?.name);
   useEffect(() => {
-    if (ready) hidePreloader();
-  }, [ready]);
+    if (ready) hidePreloader({ signedIn, name: firstName });
+  }, [ready, signedIn, firstName]);
   useEffect(() => {
     if (!data?.user) return;
     // Bring the account's appearance to this device once signed in.
@@ -277,9 +286,11 @@ function RequireAuth({
 
 function Landing() {
   const { data, isLoading } = useSession();
+  const signedIn = !!data?.user && !((data.mfa?.enabled && !data.mfa.verified) || data.mfa?.enrolmentRequired);
+  const firstName = greetName(data?.user?.name);
   useEffect(() => {
-    if (!isLoading) hidePreloader();
-  }, [isLoading]);
+    if (!isLoading) hidePreloader({ signedIn, name: firstName });
+  }, [isLoading, signedIn, firstName]);
   if (isLoading) return null;
   if (!data?.user) return <Navigate to="/signin" replace />;
   return (
@@ -302,7 +313,7 @@ function ShellFallback() {
 }
 
 function PublicPage({ children }: { children: ReactNode }) {
-  useEffect(() => hidePreloader(), []);
+  useEffect(() => hidePreloader({ signedIn: false }), []);
   return <>{children}</>;
 }
 

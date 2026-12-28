@@ -1,46 +1,74 @@
-// The opening chime ("Carillon", chosen in December 2026) and how long the opening screen stays.
-// A plain script loaded before the app, so the sound lines up with the opening animation.
+// The opening of the platform: the intro screen, its exit, and the opening chime ("Carillon", December 2026).
+// A plain script loaded before the app, so everything lines up from the first frame.
 //
-// Browsers only let a page make a sound after the person has touched it (every phone, and most computers the first
-// times). So the chime plays as the platform opens when the browser allows it (an installed app, a computer that
-// already knows the site), and otherwise at the first tap, click or key, once each time the platform is opened.
-// It never plays over a test the patient is taking, nor on the pages patients and new shops fill in, and it can be
-// turned off in Account → Aspetto → Suono di avvio. On a phone set to silent it stays silent, as it should.
+// Every time the platform is OPENED (address typed, bookmark, app icon, a link from outside, a refresh) the full intro
+// plays: the ring draws itself, the logo rises, the bar fills, then the screen lifts like a curtain onto the app.
+// Steps inside the app never replay it.
+//
+// The chime: browsers (computers and phones alike) block a page's sound until the person clicks or taps it. So:
+// - when the browser already allows sound (an installed app, a site it trusts) the chime rings with the logo;
+// - otherwise, when someone is signed in, the intro ends on "Ciao, Miko! · Entra": that click rings the chime and
+//   opens the app, every time;
+// - on the sign-in page nothing waits: the chime rings as the person enters, after pressing Accedi.
+// Never on the hearing-test pages (AUDIOTEST, an open Screening 112) or the public pages; off in
+// Account → Aspetto → Suono di avvio (then no "Entra" step either). A phone set to silent stays silent.
 (function () {
   'use strict';
-  var PLAYED = 'oto-intro-played';
-  var OPENED = 'oto-opened';
-  var LATE_LIMIT_MS = 90000; // a first touch after this long would not feel like "opening" any more
-  var start = Date.now();
+  var started = Date.now();
+  var root = document.documentElement;
   var AC = window.AudioContext || window.webkitAudioContext;
-
-  function session(key, value) {
-    try {
-      if (value === undefined) return sessionStorage.getItem(key);
-      sessionStorage.setItem(key, value);
-    } catch (e) {
-      /* private mode: no memory, fine */
-    }
-    return null;
-  }
+  var lang = /^en/i.test(root.getAttribute('lang') || '') ? 'en' : 'it';
+  var TEXT = {
+    it: { hi: 'Ciao, {name}!', welcome: 'Benvenuto', enter: 'Entra', tap: 'Tocca per entrare', click: 'Clicca o premi Invio per entrare', loading: 'Apertura della piattaforma Otofarma' },
+    en: { hi: 'Hi, {name}!', welcome: 'Welcome', enter: 'Enter', tap: 'Tap to enter', click: 'Click or press Enter to continue', loading: 'Opening the Otofarma platform' },
+  }[lang];
+  var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  var reduced =
+    root.getAttribute('data-motion') === 'reduced' || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   function soundOn() {
     try {
-      var p = JSON.parse(localStorage.getItem('oto-appearance') || '{}');
-      return p.sound !== 'off';
+      return JSON.parse(localStorage.getItem('oto-appearance') || '{}').sound !== 'off';
     } catch (e) {
       return true;
     }
   }
 
-  function quietHere() {
-    var p = location.pathname;
-    // Hearing tests (AUDIOTEST, an open Screening 112) need silence; patients and new shops use the public pages.
+  // Hearing tests need silence; patients and new shops use the public pages.
+  function quietPath(p) {
     return /^\/(prenota|modulo|invite)(\/|$)/.test(p) || /^\/centre\/(audiotest|screening112\/[^/]+)(\/|$)/.test(p);
   }
 
-  var firstOpen = !session(OPENED);
-  session(OPENED, '1');
+  // Opened, or a step inside the app (a link that reloads the page, back/forward, the reload after an update)?
+  function opened() {
+    if (document.hidden) return false;
+    var nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    var type = nav ? nav.type : 'navigate';
+    if (type === 'back_forward') return false;
+    try {
+      if (Date.now() - Number(sessionStorage.getItem('oto:reloaded-at') || 0) < 15000) return false;
+    } catch (e) {
+      /* no storage */
+    }
+    if (type === 'reload') return true;
+    // The app's own page was left a moment ago in this tab: a link inside the app, not an opening.
+    try {
+      if (Date.now() - Number(sessionStorage.getItem('oto:left-at') || 0) < 5000) return false;
+    } catch (e) {
+      /* no storage */
+    }
+    try {
+      if (document.referrer && new URL(document.referrer).origin === location.origin) return false;
+    } catch (e) {
+      /* odd referrer: treat as opened */
+    }
+    return true;
+  }
+
+  var fresh = opened();
+  var wantSound = fresh && !!AC && soundOn() && !quietPath(location.pathname);
+  var MIN_SHOW = fresh ? (reduced ? 900 : 1950) : 0;
+  root.setAttribute('data-intro', fresh ? (reduced ? 'still' : 'full') : 'quick');
 
   // --- The sound: four music-box notes (G, C, E, high G) with a soft room around them. ---
 
@@ -70,7 +98,7 @@
   }
 
   function carillon(c) {
-    var t = c.currentTime + 0.05;
+    var t = c.currentTime + 0.04;
     var comp = c.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.ratio.value = 3;
@@ -109,8 +137,7 @@
     }
   }
 
-  /** Plays on a context that is running, then frees it (phones allow only a few at a time). */
-  function ring(c) {
+  function ringOn(c) {
     try {
       carillon(c);
     } catch (e) {
@@ -125,79 +152,200 @@
     }, 6000);
   }
 
-  // --- When it plays ---
+  // --- State ---
 
   var ctx = null;
-  var done = !!session(PLAYED);
-  var events = ['pointerup', 'touchend', 'click', 'keydown'];
+  var played = false;
+  var readyInfo = null; // { signedIn, name, quiet } from the app once it knows who is here
+  var prompting = false;
+  var leaving = false;
+  var pendingWelcome = false;
+  var timer = 0;
+  var events = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 
-  function finish() {
-    done = true;
-    session(PLAYED, '1');
+  function context() {
+    if (!ctx || ctx.state === 'closed') {
+      try {
+        ctx = new AC();
+      } catch (e) {
+        ctx = null;
+      }
+    }
+    return ctx;
+  }
+
+  function stopListening() {
     for (var i = 0; i < events.length; i++) window.removeEventListener(events[i], onGesture, true);
   }
 
-  function tryNow() {
-    if (done || !ctx) return;
-    if (ctx.state === 'running') {
-      finish();
-      ring(ctx);
-      ctx = null;
+  function ring() {
+    if (played || !ctx || ctx.state !== 'running') return;
+    played = true;
+    pendingWelcome = false;
+    var c = ctx;
+    ctx = null;
+    stopListening();
+    ringOn(c);
+  }
+
+  /** Rings as soon as the audio is allowed (right away, or when the browser confirms). */
+  function ringWhenAllowed() {
+    var c = ctx;
+    if (!c) return;
+    if (c.state === 'running') return ring();
+    try {
+      var p = c.resume();
+      if (p && p.then) p.then(ring, function () {});
+    } catch (e) {
+      /* not allowed yet */
     }
   }
 
-  function onGesture() {
-    if (done) return;
-    if (!soundOn() || quietHere() || Date.now() - start > LATE_LIMIT_MS) {
-      finish();
-      if (ctx) {
-        try {
-          ctx.close();
-        } catch (e) {
-          /* fine */
-        }
-        ctx = null;
+  /** Inside a click, tap or key: opens the audio (iPhone also needs a silent one-sample sound). */
+  function unlock() {
+    var c = context();
+    if (!c) return;
+    try {
+      var b = c.createBufferSource();
+      b.buffer = c.createBuffer(1, 1, 22050);
+      b.connect(c.destination);
+      b.start(0);
+    } catch (e) {
+      /* fine */
+    }
+    try {
+      var p = c.resume();
+      if (p && p.then) p.then(function () {}, function () {});
+    } catch (e) {
+      /* fine */
+    }
+  }
+
+  function onGesture(e) {
+    if (played || !wantSound || quietPath(location.pathname)) return;
+    unlock();
+    var waitForEntry = readyInfo && !readyInfo.signedIn;
+    if (!waitForEntry) ringWhenAllowed();
+    if (prompting) {
+      if (e && e.type === 'keydown' && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+      prompting = false;
+      leave();
+    }
+  }
+
+  // --- The screen ---
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function showPrompt() {
+    var pre = el('oto-preloader');
+    if (!pre) return leave();
+    prompting = true;
+    var name = readyInfo && readyInfo.name;
+    var hello = el('pl-hello');
+    var enter = el('pl-enter-label');
+    var hint = el('pl-hint');
+    if (hello) hello.textContent = name ? TEXT.hi.replace('{name}', name) : TEXT.welcome;
+    if (enter) enter.textContent = TEXT.enter;
+    if (hint) hint.textContent = coarse ? TEXT.tap : TEXT.click;
+    pre.classList.add('is-prompt');
+    var app = el('root');
+    if (app) app.inert = true;
+    var btn = el('pl-enter');
+    if (btn) {
+      btn.tabIndex = 0;
+      try {
+        btn.focus({ preventScroll: true });
+      } catch (e) {
+        /* fine */
       }
+    }
+  }
+
+  function leave() {
+    if (leaving) return;
+    leaving = true;
+    clearTimeout(timer);
+    var pre = el('oto-preloader');
+    var app = el('root');
+    if (app) app.inert = false;
+    if (!pre) return;
+    root.setAttribute('data-intro-leaving', '');
+    pre.classList.add('is-leaving');
+    setTimeout(
+      function () {
+        if (pre.parentNode) pre.parentNode.removeChild(pre);
+        root.removeAttribute('data-intro-leaving');
+      },
+      root.getAttribute('data-intro') === 'full' ? 1300 : 450,
+    );
+  }
+
+  function next() {
+    clearTimeout(timer);
+    if (leaving || prompting || !readyInfo) return;
+    var waited = Date.now() - started;
+    if (waited < MIN_SHOW) {
+      timer = setTimeout(next, MIN_SHOW - waited);
       return;
     }
-    try {
-      if (!ctx || ctx.state === 'closed') ctx = new AC();
-      // iPhone: a silent one-sample sound inside the tap is what really opens the audio.
-      var b = ctx.createBufferSource();
-      b.buffer = ctx.createBuffer(1, 1, 22050);
-      b.connect(ctx.destination);
-      b.start(0);
-      var p = ctx.resume();
-      tryNow();
-      if (p && p.then) p.then(tryNow, function () {});
-    } catch (e) {
-      finish();
+    if (wantSound && !played && !readyInfo.quiet) {
+      if (ctx && ctx.state === 'running') {
+        ring();
+      } else if (readyInfo.signedIn) {
+        return showPrompt();
+      } else {
+        // The sign-in page: no extra step; the chime rings as the person enters.
+        pendingWelcome = true;
+      }
     }
+    leave();
   }
 
-  if (AC && !done && soundOn() && !quietHere()) {
-    try {
-      ctx = new AC();
-    } catch (e) {
-      ctx = null;
-    }
-    if (ctx) {
-      // Allowed straight away (installed app, a computer that knows the site): ring with the opening animation.
-      setTimeout(tryNow, 160);
-      for (var i = 0; i < events.length; i++) window.addEventListener(events[i], onGesture, true);
-    }
+  if (wantSound) {
+    context();
+    // Allowed straight away: ring with the logo (it rises at about 0.3 s).
+    setTimeout(function () {
+      if (!played && ctx && ctx.state === 'running' && !quietPath(location.pathname)) ring();
+    }, 380);
+    for (var i = 0; i < events.length; i++) window.addEventListener(events[i], onGesture, true);
   }
+
+  window.addEventListener('pagehide', function () {
+    try {
+      sessionStorage.setItem('oto:left-at', String(Date.now()));
+    } catch (e) {
+      /* no storage */
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var pre = el('oto-preloader');
+    if (pre) pre.setAttribute('aria-label', TEXT.loading);
+  });
 
   window.otoIntro = {
-    /** The opening screen stays until then, the first time the platform is opened in this tab or app. */
-    holdUntil: firstOpen ? start + 1300 : 0,
+    /** Called by the app when it is ready to be shown, and again when someone signs in. */
+    ready: function (info) {
+      info = info || {};
+      var wasOut = !!readyInfo && !readyInfo.signedIn;
+      readyInfo = { signedIn: !!info.signedIn, name: info.name || '', quiet: quietPath(location.pathname) };
+      if (!leaving) return next();
+      // Entering after the sign-in page: the chime of the opening rings now.
+      if (wasOut && readyInfo.signedIn && pendingWelcome && !played && !readyInfo.quiet && soundOn()) {
+        pendingWelcome = false;
+        ringWhenAllowed();
+      }
+    },
     /** For "Ascolta" in Account → Aspetto: plays the chime now (called from a tap). */
     preview: function () {
       if (!AC) return false;
       try {
         var c = new AC();
         if (c.resume) c.resume();
-        ring(c);
+        ringOn(c);
         return true;
       } catch (e) {
         return false;

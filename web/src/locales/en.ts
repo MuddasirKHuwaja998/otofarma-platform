@@ -426,7 +426,7 @@ const en = {
     motion: 'Motion',
     motions: { full: 'Full', reduced: 'Reduced' },
     sound: 'Opening sound',
-    soundBody: 'A short chime when you open the platform. On a phone it plays at the first tap.',
+    soundBody: 'A short chime when you open the platform. Browsers only let it play after a click, so the opening ends with an Enter button. When off, you go straight in.',
     sounds: { on: 'On', off: 'Off' },
     soundPreview: 'Listen',
     soundPreviewLabel: 'Listen to the opening sound',

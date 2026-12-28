@@ -1,8 +1,9 @@
-/** The opening chime and screen timing, set up by /intro.js before the app loads (see that file). */
+/** The opening screen and chime, set up by /intro.js before the app loads (see that file). */
 declare global {
   interface Window {
     otoIntro?: {
-      holdUntil: number;
+      /** The app is ready to be shown (and who is here); called again after signing in. */
+      ready: (info: { signedIn?: boolean; name?: string }) => void;
       preview: () => boolean;
       supported: boolean;
     };

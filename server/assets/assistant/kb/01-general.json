@@ -656,9 +656,12 @@
    "opening sound",
    "suono quando si apre la piattaforma",
    "spegnere la musica iniziale",
-   "riascoltare il suono"
+   "riascoltare il suono",
+   "a cosa serve il pulsante entra",
+   "perché devo premere entra",
+   "togliere il pulsante entra"
   ],
-  "a": "Quando apri la piattaforma suona un breve **carillon**.\n- Sul **computer** suona appena si apre; se il browser non lo permette ancora, al primo clic.\n- Sul **telefono e sul tablet** suona al **primo tocco**: i telefoni non lasciano suonare un sito prima che tu lo tocchi.\n- Con il telefono in **silenzioso** non suona, e non suona mai durante un test del paziente.\nPer spegnerlo o riascoltarlo: **Account → Aspetto → Suono di avvio**.",
+  "a": "Quando apri la piattaforma suona un breve **carillon**.\n- Se sei già collegato, l’apertura finisce con **Ciao, {name}! · Entra**: premi **Entra** e il carillon suona mentre si apre la piattaforma. I browser (computer e telefono) non lasciano suonare un sito prima di un clic o di un tocco: per questo c’è il pulsante.\n- Dalla pagina di accesso suona quando premi **Accedi** ed entri.\n- Se il browser lo permette già (per esempio con l’app installata), suona da solo e si entra senza pulsante.\n- Con il telefono in **silenzioso** non suona, e non suona mai durante un test del paziente.\nPer spegnerlo (e entrare senza il pulsante **Entra**) o per riascoltarlo: **Account → Aspetto → Suono di avvio**.",
   "go": {
    "to": "/account#appearance",
    "label": "Apri Aspetto"

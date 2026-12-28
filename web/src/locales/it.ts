@@ -423,7 +423,7 @@ const it: Translations = {
     motion: 'Animazioni',
     motions: { full: 'Complete', reduced: 'Ridotte' },
     sound: 'Suono di avvio',
-    soundBody: 'Un breve carillon quando apri la piattaforma. Sul telefono suona al primo tocco.',
+    soundBody: 'Un breve carillon quando apri la piattaforma. I browser lo lasciano suonare solo dopo un clic: per questo l’apertura finisce con il pulsante Entra. Spento, si entra senza pulsante.',
     sounds: { on: 'Acceso', off: 'Spento' },
     soundPreview: 'Ascolta',
     soundPreviewLabel: 'Ascolta il suono di avvio',
