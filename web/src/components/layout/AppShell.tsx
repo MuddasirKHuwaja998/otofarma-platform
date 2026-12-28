@@ -36,6 +36,7 @@ import {
   Users,
   UsersRound,
   Video,
+  Mic,
 } from 'lucide-react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -44,6 +45,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { get, post } from '@/lib/api';
 import { relative } from '@/lib/format';
 import { message } from '@/lib/messages';
+import { greetName } from '@oto/shared';
+import { introReady } from '@/lib/intro';
+import { canListen } from '@/components/assistant/speech';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -439,7 +443,8 @@ function UserMenu() {
 /** Shown for the moment a screen's code is loading. */
 function PageFallback() {
   return (
-    <div className="grid gap-5" aria-busy="true">
+    // data-page-loading: the opening screen waits for the real page before lifting (see /intro.js).
+    <div className="grid gap-5" aria-busy="true" data-page-loading="">
       <Skeleton className="h-9 w-64" />
       <Skeleton className="h-4 w-96 max-w-full" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -558,6 +563,13 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
+  // The shell is on screen: the opening screen can finish (it also waits for the page itself and its fonts).
+  const signedIn = !!session?.user;
+  const firstName = greetName(session?.user?.name);
+  useEffect(() => {
+    if (signedIn) introReady({ signedIn: true, name: firstName });
+  }, [signedIn, firstName]);
+
   return (
     <div className="flex h-full">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lg">
@@ -601,6 +613,13 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <div className="max-sm:hidden">
               <ThemeToggle />
             </div>
+            {session?.owner && canListen() && (
+              <Tooltip content={t('assistant.talk')}>
+                <Button variant="ghost" size="icon" onClick={() => window.dispatchEvent(new Event('oto:talk'))} aria-label={t('assistant.talk')}>
+                  <Mic />
+                </Button>
+              </Tooltip>
+            )}
             <Notifications />
             <div className="mx-1 hidden h-6 w-px bg-line sm:block" />
             <UserMenu />

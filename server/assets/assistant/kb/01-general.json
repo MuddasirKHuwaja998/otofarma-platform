@@ -696,5 +696,31 @@
    "hq.users_invite"
   ],
   "aud": []
+ },
+ {
+  "id": "bot.commands",
+  "area": "assistant",
+  "aud": [
+   "owner"
+  ],
+  "title": "I comandi vocali del Titolare",
+  "q": [
+   "comandi vocali",
+   "come uso i comandi vocali",
+   "parlare con oto per aprire le pagine",
+   "usare la voce per comandare la piattaforma",
+   "voice commands",
+   "come do un comando a oto",
+   "posso dare ordini a oto",
+   "come funziona parla con oto",
+   "il microfono in alto",
+   "cosa vuol dire it en accanto al microfono"
+  ],
+  "a": "Come **Titolare** puoi dire a Oto cosa fare, a voce o per scritto, in italiano o in inglese:\n- **aprire una pagina**: «apri le trattative»\n- **entrare in un negozio**: «entra nel negozio San Gennaro», poi «torna in sede»\n- **numeri di adesso**: «cosa devo approvare?», «quanto abbiamo incassato questo mese?»\n- **il punto del giorno**: «com’è andata oggi?»\n- **cercare** e **preparare**: «cerca Esposito», «nuova trattativa»\nIl **microfono in alto** (accanto alla campanella) apre Oto e ti ascolta subito. Il pulsante **IT / EN** accanto al microfono sceglie la lingua in cui ti ascolto. Le decisioni (approvare, pagare) restano tue: Oto ti porta alla pagina giusta.",
+  "rel": [
+   "bot.capabilities",
+   "bot.voice",
+   "hq.shop_view"
+  ]
  }
 ]

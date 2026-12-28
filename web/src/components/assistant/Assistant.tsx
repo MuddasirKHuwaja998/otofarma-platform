@@ -1,11 +1,13 @@
 import { AnimatePresence, m as motion } from 'motion/react';
 import { greetName } from '@oto/shared';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronRight, Mic, RotateCcw, Search, Send, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, Mic, RotateCcw, Search, Send, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { get, post } from '@/lib/api';
+import { message as notifMessage } from '@/lib/messages';
+import { useTheme, type Appearance } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { canListen, canSpeak, isSpeaking, listen, primeSpeech, speak, stopSpeaking, type Listening } from './speech';
@@ -21,8 +23,32 @@ interface Choice {
   id: string;
   title: string;
 }
+type Tone = 'danger' | 'warning' | 'success' | 'accent' | 'neutral';
+/** An Owner's command, done or answered by the server (server/src/modules/assistant/commands.ts). */
+interface CommandReply {
+  intent: string;
+  lang: 'it' | 'en';
+  text: string;
+  cards?: { label: string; value: string; tone?: Tone; to?: string }[];
+  items?: { title: string; sub?: string; right?: string; tone?: Tone; to?: string; send?: string }[];
+  notes?: { id: string; kind: string | null; params: Record<string, unknown> | null; title: string; link: string | null; createdAt: string; readAt: string | null }[];
+  more?: { label: string; to: string };
+  confirm?: { token: string; title: string; detail?: string; confirmLabel: string; cancelLabel: string };
+  effects?: ({ type: 'navigate'; to: string } | { type: 'session' } | { type: 'appearance'; patch: Record<string, string> } | { type: 'back' } | { type: 'close' })[];
+  suggest?: string[];
+}
+const TONE_TEXT: Record<Tone, string> = { danger: 'text-danger', warning: 'text-warning', success: 'text-success', accent: 'text-accent-text', neutral: 'text-muted' };
+
+/** What the Owner can say, shown first in "Argomenti". */
+const COMMAND_EXAMPLES = {
+  it: ['Com’è andata oggi?', 'Cosa devo approvare?', 'Trattative in ritardo', 'Quante trattative abbiamo?', 'Quanto abbiamo incassato questo mese?', 'Entra nel negozio San Gennaro', 'Apri l’agenda di San Gennaro', 'Torna in sede', 'Cerca Esposito', 'Nuova trattativa', 'Contratti da controllare', 'Ci sono consulti da programmare?', 'Ho notifiche?', 'Tema scuro', 'Cosa puoi fare?'],
+  en: ['How did today go?', 'What do I need to approve?', 'Overdue deals', 'How many deals do we have?', 'How much did we take this month?', 'Go into the San Gennaro shop', 'Open the agenda of San Gennaro', 'Back to head office', 'Find Esposito', 'New deal', 'Contracts to review', 'Any consultations to schedule?', 'Any new notifications?', 'Dark mode', 'What can you do?'],
+};
+const YES = /^(si|sì|yes|ok|okay|conferma|confermo|procedi|vai pure|fallo|certo|sure|do it|go ahead|yep|yeah|confirm)\b/i;
+const NO = /^(no|annulla|lascia stare|lascia perdere|cancel|stop|non farlo|nope|niente)\b/i;
+
 interface Reply {
-  kind: 'answer' | 'clarify' | 'suggest' | 'none' | 'out_of_scope' | 'smalltalk' | 'more' | 'related';
+  kind: 'answer' | 'clarify' | 'suggest' | 'none' | 'out_of_scope' | 'smalltalk' | 'more' | 'related' | 'command';
   text: string;
   entryId?: string;
   options?: Choice[];
@@ -31,6 +57,8 @@ interface Reply {
   feedback: boolean;
   corrected?: [string, string][];
   more?: boolean;
+  suggest?: string[];
+  command?: CommandReply;
 }
 interface TopicSection {
   id: string;
@@ -46,6 +74,8 @@ interface Msg {
   rated?: boolean | null;
   /** The first message: its suggestions are shown as a list. */
   welcome?: boolean;
+  /** A confirmation card already answered. */
+  answered?: 'yes' | 'no';
 }
 
 const MUTE_KEY = 'oto-assistant-muted';
@@ -69,6 +99,13 @@ const store = {
 
 let seq = 0;
 const nextKey = () => ++seq;
+
+/**
+ * The conversation outlives the page frame: entering a shop or going back to head office swaps the whole app shell
+ * (and Oto with it), so the chat, open or closed, its messages and its context are kept here and picked up again.
+ */
+type Turn = { last?: string | null; options?: string[]; cmd?: { intent: string; items: string[] } };
+const kept: { userId: string | null; open: boolean; msgs: Msg[]; greeted: boolean; ctx: { current: Turn } } = { userId: null, open: false, msgs: [], greeted: false, ctx: { current: {} } };
 
 /** Lower case, no accents: "Già" and "gia" match in the topics search. */
 const fold = (v: string) => v.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -145,13 +182,102 @@ function BotFace({ size = 36 }: { size?: number }) {
   return <img src="/assistant/oto-bot.png" alt="" width={size} height={size} className="shrink-0 select-none object-contain" style={{ width: size, height: size }} draggable={false} />;
 }
 
+/** An Owner's command, answered: number tiles, a list to tap, notifications, a confirmation card, a link to the page. */
+function CommandView({ c, m, busy, go, say, confirm }: { c: CommandReply; m: Msg; busy: boolean; go: (to: string) => void; say: (text: string) => void; confirm: (yes: boolean) => void }) {
+  const { t, i18n } = useTranslation();
+  const when = (iso: string) => {
+    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    const en = i18n.language === 'en';
+    if (mins < 60) return en ? `${Math.max(1, mins)} min ago` : `${Math.max(1, mins)} min fa`;
+    const h = Math.round(mins / 60);
+    if (h < 24) return en ? `${h} h ago` : `${h} h fa`;
+    return new Date(iso).toLocaleDateString(en ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' });
+  };
+  return (
+    <>
+      {!!c.cards?.length && (
+        <div className={cn('grid gap-1.5', c.cards.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+          {c.cards.map((k) => (
+            <button key={k.label} type="button" onClick={() => k.to && go(k.to)} disabled={!k.to} className="grid min-h-[64px] content-between gap-1 rounded-xl border border-line bg-surface px-3 py-2 text-left transition-colors hover:border-accent/50 hover:bg-surface-2 disabled:cursor-default">
+              <span className="text-[11.5px] leading-tight text-muted">{k.label}</span>
+              <span className={cn('text-[17px] font-semibold tabular-nums leading-tight', k.tone ? TONE_TEXT[k.tone] : 'text-fg')}>{k.value}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!!c.items?.length && (
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          {c.items.map((it, i) => (
+            <li key={`${it.title}-${i}`}>
+              <button type="button" onClick={() => (it.to ? go(it.to) : it.send && say(it.send))} disabled={busy && !it.to} className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left hover:bg-surface-2 disabled:opacity-60">
+                <span className="grid min-w-0 flex-1 leading-tight">
+                  <span className="truncate text-[13.5px] font-medium">{it.title}</span>
+                  {it.sub && <span className="truncate text-[11.5px] text-muted">{it.sub}</span>}
+                </span>
+                {it.right && <span className={cn('shrink-0 text-[12px] tabular-nums', it.tone ? TONE_TEXT[it.tone] : 'text-muted')}>{it.right}</span>}
+                <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!!c.notes?.length && (
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          {c.notes.map((n) => (
+            <li key={n.id}>
+              <button type="button" onClick={() => n.link && go(n.link)} disabled={!n.link} className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-surface-2 disabled:cursor-default">
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
+                <span className="grid min-w-0 flex-1 leading-snug">
+                  <span className="text-[13px] font-medium">{notifMessage('notif', n.kind ?? undefined, (n.params ?? {}) as Parameters<typeof notifMessage>[2], n.title)}</span>
+                  <span className="text-[11px] text-subtle">{when(n.createdAt)}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {c.confirm && (
+        <div className="grid gap-2 rounded-xl border border-accent/40 bg-accent-soft/40 p-3">
+          <div className="grid gap-0.5">
+            <span className="text-[13.5px] font-semibold">{c.confirm.title}</span>
+            {c.confirm.detail && <span className="text-[12px] text-muted">{c.confirm.detail}</span>}
+          </div>
+          {m.answered ? (
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
+              {m.answered === 'yes' ? <Check className="size-3.5 text-success" aria-hidden /> : <X className="size-3.5" aria-hidden />}
+              {m.answered === 'yes' ? t('assistant.confirmed') : t('assistant.cancelled')}
+            </span>
+          ) : (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => confirm(true)} disabled={busy} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-accent px-4 text-[13.5px] font-medium text-accent-fg hover:bg-accent-hover disabled:opacity-60">
+                <Check className="size-4" aria-hidden />
+                {c.confirm.confirmLabel}
+              </button>
+              <button type="button" onClick={() => confirm(false)} disabled={busy} className="inline-flex min-h-10 flex-1 items-center justify-center rounded-full border border-line bg-surface px-4 text-[13.5px] font-medium hover:bg-surface-2 disabled:opacity-60">
+                {c.confirm.cancelLabel}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {c.more && (
+        <button type="button" onClick={() => go(c.more!.to)} className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[13.5px] font-medium text-accent-fg shadow-sm hover:bg-accent-hover">
+          {c.more.label}
+          <ArrowRight className="size-3.5" aria-hidden />
+        </button>
+      )}
+    </>
+  );
+}
+
 export function Assistant() {
   const { t } = useTranslation();
   const { data: s } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const sameUser = kept.userId === (s?.user?.id ?? null);
+  const [open, setOpen] = useState(() => sameUser && kept.open);
+  const [msgs, setMsgs] = useState<Msg[]>(() => (sameUser ? kept.msgs : []));
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -161,11 +287,17 @@ export function Assistant() {
   const [muted, setMuted] = useState(() => store.get(MUTE_KEY) === '1');
   const [tip, setTip] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
-  const ctx = useRef<{ last?: string | null; options?: string[] }>({});
+  const ctx = kept.ctx;
+  const qc = useQueryClient();
+  const { update: updateAppearance } = useTheme();
+  const { i18n } = useTranslation();
+  const owner = !!(s as { owner?: boolean } | undefined)?.owner;
+  const [micLang, setMicLang] = useState<'it' | 'en'>(() => (store.get('oto-mic-lang') === 'en' ? 'en' : store.get('oto-mic-lang') === 'it' ? 'it' : i18n.language === 'en' ? 'en' : 'it'));
+  const listenLang: 'it' | 'en' = owner ? micLang : 'it';
   const rec = useRef<Listening | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const greeted = useRef(false);
+  const greeted = useRef(sameUser && kept.greeted);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const firstName = greetName(s?.user?.name);
   const voiceOk = canListen();
@@ -183,12 +315,27 @@ export function Assistant() {
     staleTime: 5 * 60_000,
   });
   const shownSections = useMemo(() => {
-    const all = topicsQ.data?.sections ?? [];
+    const lang = i18n.language === 'en' ? 'en' : 'it';
+    // The Owner's commands first: tapping one says it to Oto.
+    const commands: TopicSection[] = owner ? [{ id: 'commands', label: t('assistant.commandsSection'), topics: COMMAND_EXAMPLES[lang].map((x, i) => ({ id: `cmd:${i}`, title: x })) }] : [];
+    const all = [...commands, ...(topicsQ.data?.sections ?? [])];
     const f = fold(filter.trim());
     if (!f) return all;
     const words = f.split(/\s+/);
     return all.map((x) => ({ ...x, topics: x.topics.filter((tp) => words.every((w) => fold(`${tp.title} ${x.label}`).includes(w))) })).filter((x) => x.topics.length);
-  }, [topicsQ.data, filter]);
+  }, [topicsQ.data, filter, owner, i18n.language, t]);
+
+  // Kept for the next frame (and forgotten when someone else signs in).
+  useEffect(() => {
+    const id = s?.user?.id ?? null;
+    if (kept.userId !== id) {
+      kept.userId = id;
+      kept.ctx.current = {};
+    }
+    kept.open = open;
+    kept.msgs = msgs;
+    kept.greeted = greeted.current;
+  });
 
   // A small "Ciao Miko! Serve aiuto?" once per session, a few seconds after arriving.
   useEffect(() => {
@@ -207,7 +354,64 @@ export function Assistant() {
   useEffect(scrollDown, [msgs, busy, scrollDown]);
 
   const remember = (r: Reply) => {
+    if (r.command) {
+      ctx.current = { last: ctx.current.last ?? null, options: [], cmd: { intent: r.command.intent, items: (r.command.items ?? []).map((i) => i.to ?? `say:${i.send ?? ''}`) } };
+      return;
+    }
     ctx.current = { last: r.entryId ?? ctx.current.last ?? null, options: r.options?.map((o) => o.id) ?? [] };
+  };
+
+  /** What an Owner's command does on screen: opens the page, refreshes after entering a shop, changes the look. */
+  const applyEffects = async (c: CommandReply) => {
+    // Entering or leaving a shop: like the shop-view buttons, every list starts clean and the new page opens at once.
+    const switching = (c.effects ?? []).some((e) => e.type === 'session');
+    for (const e of c.effects ?? []) {
+      if (e.type === 'session') {
+        qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' });
+        await qc.invalidateQueries({ queryKey: ['session'] });
+      }
+      else if (e.type === 'appearance') updateAppearance(e.patch as Partial<Appearance>);
+      else if (e.type === 'back') window.setTimeout(() => navigate(-1), 350);
+      else if (e.type === 'close') window.setTimeout(() => close(), 700);
+      else if (e.type === 'navigate') {
+        // On a phone the page is the answer: the chat steps aside (still speaking) once it has said where it goes.
+        const onPhone = window.innerWidth < 640;
+        window.setTimeout(
+          () => {
+            if (onPhone) {
+              kept.open = false;
+              setOpen(false);
+            }
+            navigate(e.to);
+          },
+          switching ? 0 : onPhone ? 1100 : 450,
+        );
+      }
+    }
+  };
+
+  const say = (text: string, lang: 'it' | 'en') => {
+    if (muted || !canSpeak()) return;
+    speak(text, { lang, onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false) });
+  };
+
+  /** "Sì" / "No" on a confirmation card (tapped, typed or said). */
+  const answerConfirm = async (m: Msg, yes: boolean, via: 'text' | 'voice') => {
+    const c = m.reply?.command?.confirm;
+    if (!c || m.answered) return;
+    setMsgs((all) => all.map((x) => (x.key === m.key ? { ...x, answered: yes ? 'yes' : 'no' } : x)));
+    setBusy(true);
+    try {
+      const r = await post<{ reply: Reply }>('/api/assistant/confirm', { token: c.token, yes });
+      setMsgs((all) => [...all, { key: nextKey(), from: 'bot', text: r.reply.text, reply: r.reply }]);
+      remember(r.reply);
+      if (r.reply.command) await applyEffects(r.reply.command);
+      if (via === 'voice') say(r.reply.text, r.reply.command?.lang ?? 'it');
+    } catch {
+      setMsgs((all) => [...all, { key: nextKey(), from: 'bot', text: t('assistant.offline') }]);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const openChat = async () => {
@@ -247,6 +451,17 @@ export function Assistant() {
       delete document.documentElement.dataset.scrolling;
     };
   }, [location.pathname]);
+
+  // "Parla con Oto" in the header (the Owner): opens the chat and listens straight away, in the same tap.
+  useEffect(() => {
+    const onTalk = () => {
+      void openChat();
+      setView('chat');
+      if (voiceOk && !listening) toggleMic();
+    };
+    window.addEventListener('oto:talk', onTalk);
+    return () => window.removeEventListener('oto:talk', onTalk);
+  });
 
   // Leaving the page or the app (phone locked, another tab) releases the microphone and the voice.
   useEffect(() => {
@@ -301,11 +516,24 @@ export function Assistant() {
 
   const pickTopic = (c: Choice) => {
     setView('chat');
-    void ask({ pick: c.id }, c.title, 'text');
+    if (c.id.startsWith('cmd:')) void ask({ message: c.title }, c.title, 'text');
+    else void ask({ pick: c.id }, c.title, 'text');
   };
+
+  const sayToOto = (text: string) => void ask({ message: text }, text, 'text');
 
   const ask = async (body: { message?: string; pick?: string }, shown: string, via: 'text' | 'voice') => {
     if (busyRef.current) return;
+    // A pending confirmation answered in words: "sì", "annulla", "go ahead".
+    if (body.message) {
+      const waiting = [...msgs].reverse().find((m) => m.from === 'bot' && m.reply?.command?.confirm && !m.answered);
+      const said = body.message.trim();
+      if (waiting && (YES.test(said) || NO.test(said))) {
+        setMsgs((m) => [...m, { key: nextKey(), from: 'me', text: shown }]);
+        void answerConfirm(waiting, YES.test(said), via);
+        return;
+      }
+    }
     busyRef.current = true;
     stopSpeaking();
     setSpeaking(false);
@@ -320,7 +548,8 @@ export function Assistant() {
       if (wait && !reduced) await new Promise((res) => setTimeout(res, wait));
       setMsgs((m) => [...m, { key: nextKey(), from: 'bot', text: r.reply.text, reply: r.reply, messageId: r.messageId, rated: null }]);
       remember(r.reply);
-      if (via === 'voice' && !muted && canSpeak()) speak(r.reply.text, { onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false) });
+      if (r.reply.command) void applyEffects(r.reply.command);
+      if (via === 'voice') say(r.reply.text, r.reply.command?.lang ?? (owner && r.reply.kind !== 'answer' ? listenLang : 'it'));
     } catch {
       setMsgs((m) => [...m, { key: nextKey(), from: 'bot', text: t('assistant.offline') }]);
     } finally {
@@ -389,7 +618,7 @@ export function Assistant() {
         setListening(false);
         rec.current = null;
       },
-    });
+    }, listenLang);
     if (r) rec.current = r;
     else if (mine()) {
       setListening(false);
@@ -613,7 +842,7 @@ export function Assistant() {
                         >
                           <span className="min-w-0 flex-1">
                             <span className="block text-[14px] font-semibold">{x.label}</span>
-                            {idx === 0 && !searching && x.id !== 'general' && <span className="block text-[11.5px] text-subtle">{t('assistant.topicsHere')}</span>}
+                            {idx === (owner ? 1 : 0) && !searching && x.id !== 'general' && x.id !== 'commands' && <span className="block text-[11.5px] text-subtle">{t('assistant.topicsHere')}</span>}
                           </span>
                           <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11.5px] tabular-nums text-muted">{x.topics.length}</span>
                           <ChevronDown className={cn('size-4 shrink-0 text-subtle transition-transform', expanded && 'rotate-180')} aria-hidden />
@@ -652,6 +881,32 @@ export function Assistant() {
                             <p className="mt-1.5 text-[11.5px] text-subtle">{t('assistant.readAs', { words: m.reply.corrected.map(([a, b]) => `“${a}” → “${b}”`).join(', ') })}</p>
                           ) : null}
                         </div>
+                        {m.reply?.command && <CommandView c={m.reply.command} m={m} busy={busy} go={go} say={sayToOto} confirm={(yes) => void answerConfirm(m, yes, 'text')} />}
+                        {m.welcome && !!m.reply?.suggest?.length && (
+                          <div className="grid gap-1.5">
+                            {m.reply.suggest.map((x) => (
+                              <button key={x} type="button" onClick={() => sayToOto(x)} disabled={busy} className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-left text-[14px] font-medium hover:border-accent/50 hover:bg-accent-soft hover:text-accent-text disabled:opacity-60">
+                                <Sparkles className="size-4 shrink-0 text-accent-text" aria-hidden />
+                                <span className="min-w-0 flex-1">{x}</span>
+                                <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+                              </button>
+                            ))}
+                            <button type="button" onClick={openTopics} className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-left text-[14px] text-muted hover:border-accent/50 hover:bg-surface-2 hover:text-fg">
+                              <BookOpen className="size-4 shrink-0" aria-hidden />
+                              <span className="min-w-0 flex-1">{t('assistant.allTopics')}</span>
+                              <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+                            </button>
+                          </div>
+                        )}
+                        {!m.welcome && !!(m.reply?.suggest?.length || m.reply?.command?.suggest?.length) && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {(m.reply?.command?.suggest ?? m.reply?.suggest ?? []).map((x) => (
+                              <button key={x} type="button" onClick={() => sayToOto(x)} disabled={busy} className="min-h-9 rounded-full border border-accent/40 bg-surface px-3 py-1.5 text-left text-[13.5px] font-medium text-accent-text hover:bg-accent-soft disabled:opacity-60">
+                                {x}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {!!m.reply?.actions?.length && (
                           <div className="flex flex-wrap gap-1.5">
                             {m.reply.actions.map((a) => (
@@ -765,10 +1020,25 @@ export function Assistant() {
                     rows={1}
                     maxLength={500}
                     enterKeyHint="send"
-                    placeholder={listening ? t('assistant.listening') : t('assistant.placeholder')}
+                    placeholder={listening ? t('assistant.listening') : owner ? t('assistant.placeholderOwner') : t('assistant.placeholder')}
                     aria-label={t('assistant.placeholder')}
                     className="max-h-[140px] min-h-[44px] flex-1 resize-none rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5 text-base outline-none focus:border-accent sm:text-[14px]"
                   />
+                  {owner && voiceOk && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = micLang === 'it' ? 'en' : 'it';
+                        setMicLang(v);
+                        store.set('oto-mic-lang', v);
+                      }}
+                      className="grid h-11 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-[12px] font-semibold tracking-wide text-muted hover:bg-accent-soft hover:text-accent-text"
+                      aria-label={t('assistant.micLang', { lang: micLang === 'it' ? 'italiano' : 'English' })}
+                      title={t('assistant.micLangHint')}
+                    >
+                      {micLang.toUpperCase()}
+                    </button>
+                  )}
                   {voiceOk && (
                     <button
                       type="button"
@@ -786,7 +1056,7 @@ export function Assistant() {
                     <Send className="size-[18px]" />
                   </button>
                 </div>
-                <p className="px-1.5 pt-1.5 text-[11px] text-subtle">{voiceOk ? t('assistant.footnoteVoice') : t('assistant.footnote')}</p>
+                <p className="px-1.5 pt-1.5 text-[11px] text-subtle">{owner ? t('assistant.footnoteOwner') : voiceOk ? t('assistant.footnoteVoice') : t('assistant.footnote')}</p>
               </footer>
             )}
           </motion.section>

@@ -163,6 +163,87 @@ describe('assistant: API', () => {
     expect(who.body.reply.text).not.toMatch(/muddsir_|khuwaja\b/);
   });
 
+  it('lets the Owner run the platform by commands, in Italian and English, with the same numbers as the screens', async () => {
+    const h = await miko.get('/api/assistant/hello?page=/hq');
+    expect(h.body.commands).toBe(true);
+    expect(h.body.reply.suggest.length).toBeGreaterThanOrEqual(3);
+    const ask = (message: string, context?: unknown) => miko.post('/api/assistant/ask', { message, via: 'voice', page: '/hq', context });
+
+    const home = (await miko.get('/api/home')).body;
+    const appr = await ask('cosa devo approvare?');
+    expect(appr.body.reply.kind).toBe('command');
+    expect(appr.body.reply.command.intent).toBe('status.approvals');
+    if (home.awaiting.length) expect(appr.body.reply.command.items.length).toBe(Math.min(6, home.awaiting.length));
+    else expect(appr.body.reply.text).toMatch(/Nessuna approvazione/);
+
+    const deals = await ask('how many deals do we have?');
+    expect(deals.body.reply.command.intent).toBe('status.deals');
+    expect(deals.body.reply.command.lang).toBe('en');
+    const buying = (await miko.get('/api/buying')).body;
+    expect(deals.body.reply.command.cards[0].value).toBe(String(buying.counts.active));
+
+    const nav = await ask('apri le trattative');
+    expect(nav.body.reply.command.effects).toEqual([{ type: 'navigate', to: '/hq/deals' }]);
+    const typo = await ask('apri le tratative');
+    expect(typo.body.reply.command.effects[0].to).toBe('/hq/deals');
+
+    const takings = await ask('quanto abbiamo incassato questo mese?');
+    expect(takings.body.reply.command.intent).toBe('status.takings');
+    const last = await ask('e il mese scorso?', { cmd: { intent: 'status.takings', items: [] } });
+    expect(last.body.reply.command.intent).toBe('status.takings');
+
+    const brief = await ask('com’è andata oggi?');
+    expect(brief.body.reply.command.intent).toBe('brief');
+    expect(brief.body.reply.command.cards.length).toBeGreaterThanOrEqual(2);
+
+    // Entering a shop by voice, then back to head office.
+    const enter = await ask('entra nel negozio San Gennaro');
+    expect(enter.body.reply.command.intent).toBe('shop.enter');
+    expect(enter.body.reply.command.effects).toContainEqual({ type: 'session' });
+    expect((await miko.get('/api/auth/session')).body.shopView?.name).toBe('Farmacia San Gennaro');
+    const agenda = await miko.post('/api/assistant/ask', { message: 'apri l’agenda', page: '/centre' });
+    expect(agenda.body.reply.command.effects).toContainEqual({ type: 'navigate', to: '/centre/agenda' });
+    const back = await ask('torna in sede');
+    expect(back.body.reply.command.intent).toBe('shop.exit');
+    expect((await miko.get('/api/auth/session')).body.shopView ?? null).toBeNull();
+
+    // A shop page without a shop: Oto asks which one.
+    const which = await ask('apri l’agenda');
+    expect(which.body.reply.command.intent).toBe('shop.choose');
+    expect(which.body.reply.command.items[0].send).toMatch(/agenda/);
+
+    // Search, and a choice from the list ("il primo").
+    const found = await ask('cerca San Gennaro');
+    expect(found.body.reply.command.intent).toBe('search');
+
+    // A change that cannot be undone asks first.
+    const read = await ask('segna tutte le notifiche come lette');
+    if (read.body.reply.command.confirm) {
+      const done = await miko.post('/api/assistant/confirm', { token: read.body.reply.command.confirm.token, yes: true });
+      expect(done.body.reply.command.intent).toBe('notifications.readAll.done');
+      expect((await miko.get('/api/notifications')).body.unread).toBe(0);
+      const again = await miko.post('/api/assistant/confirm', { token: read.body.reply.command.confirm.token, yes: true });
+      expect(again.body.reply.command.intent).toBe('confirm.expired');
+    } else expect(read.body.reply.text).toMatch(/già tutte lette/);
+
+    // Not understood: a kind "did you mean…?" with commands to try.
+    const lost = await ask('flurbo zanzibar quindici');
+    expect(lost.body.reply.kind).not.toBe('command');
+    expect(lost.body.reply.suggest.length).toBeGreaterThan(0);
+    expect(lost.body.reply.text).toMatch(/Ho sentito «flurbo zanzibar quindici»|I heard "flurbo zanzibar quindici"/);
+
+    // How-to questions still get the knowledge base's explanation.
+    const howto = await ask('come funzionano le approvazioni?');
+    expect(howto.body.reply.kind).not.toBe('command');
+  });
+
+  it('keeps commands for the Owner only', async () => {
+    const r = await anna.post('/api/assistant/ask', { message: 'apri le trattative' });
+    expect(r.body.reply.kind).not.toBe('command');
+    expect((await anna.post('/api/assistant/confirm', { token: '00000000-0000-4000-8000-000000000000', yes: true })).status).toBe(403);
+    expect((await anna.get('/api/assistant/hello?page=/centre')).body.commands).toBe(false);
+  });
+
   it('gives each person the list of topics for their role', async () => {
     const a = await anna.get('/api/assistant/topics?page=/centre/patients');
     expect(a.status).toBe(200);

@@ -98,7 +98,9 @@
   }
 
   function carillon(c) {
-    var t = c.currentTime + 0.04;
+    // Audio that has only just been opened (a tap a moment ago) gets a quarter of a second: speakers and Bluetooth
+    // headphones that were asleep would otherwise swallow the first notes.
+    var t = c.currentTime + (c.currentTime < 0.3 ? 0.25 : 0.04);
     var comp = c.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.ratio.value = 3;
@@ -161,6 +163,8 @@
   var leaving = false;
   var pendingWelcome = false;
   var timer = 0;
+  var leaveTimer = 0;
+  var entered = false; // "Entra" was pressed
   var events = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 
   function context() {
@@ -229,6 +233,9 @@
     if (prompting) {
       if (e && e.type === 'keydown' && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
       prompting = false;
+      entered = true;
+      var btn = el('pl-enter');
+      if (btn) btn.blur();
       leave();
     }
   }
@@ -256,39 +263,78 @@
     var btn = el('pl-enter');
     if (btn) {
       btn.tabIndex = 0;
-      try {
-        btn.focus({ preventScroll: true });
-      } catch (e) {
-        /* fine */
-      }
+      // Focused once it is visible (next frames), and again if the app behind took the focus meanwhile.
+      var focusIt = function () {
+        if (!prompting) return;
+        try {
+          btn.focus({ preventScroll: true });
+        } catch (e) {
+          /* fine */
+        }
+      };
+      requestAnimationFrame(function () {
+        requestAnimationFrame(focusIt);
+      });
+      setTimeout(focusIt, 450);
     }
   }
 
+  /**
+   * The page behind is really there: not a loading placeholder, and its fonts in place (a font arriving later would
+   * make the text jump just after the screen lifts).
+   */
+  function settled() {
+    if (document.querySelector('[data-page-loading]')) return false;
+    if (document.fonts && document.fonts.status === 'loading') return false;
+    return true;
+  }
+
+  var readyAt = 0;
   function leave() {
     if (leaving) return;
-    leaving = true;
     clearTimeout(timer);
+    clearTimeout(leaveTimer);
+    // Wait for the page (at most 3 seconds after the app said it was ready, then go anyway).
+    if (!settled() && Date.now() - readyAt < 3000) {
+      leaveTimer = setTimeout(leave, 60);
+      return;
+    }
+    leaving = true;
+    prompting = false;
     var pre = el('oto-preloader');
     var app = el('root');
     if (app) app.inert = false;
     if (!pre) return;
-    root.setAttribute('data-intro-leaving', '');
+    var full = root.getAttribute('data-intro') === 'full';
+    var gone = false;
+    var remove = function () {
+      if (gone) return;
+      gone = true;
+      if (pre.parentNode) pre.parentNode.removeChild(pre);
+    };
+    // Removed exactly when the lift has finished (with a safety net if the animation never reports its end).
+    // (Only the screen's own lift or fade: the green line on its edge reports its own transition on the same element.)
+    pre.addEventListener('animationend', function (e) {
+      if (e.target === pre && !e.pseudoElement && e.animationName === 'pl-lift') remove();
+    });
+    pre.addEventListener('transitionend', function (e) {
+      if (e.target === pre && !e.pseudoElement && e.propertyName === 'opacity' && !full) remove();
+    });
+    setTimeout(remove, full ? 1600 : 700);
     pre.classList.add('is-leaving');
-    setTimeout(
-      function () {
-        if (pre.parentNode) pre.parentNode.removeChild(pre);
-        root.removeAttribute('data-intro-leaving');
-      },
-      root.getAttribute('data-intro') === 'full' ? 1300 : 450,
-    );
   }
 
   function next() {
     clearTimeout(timer);
-    if (leaving || prompting || !readyInfo) return;
+    if (leaving || prompting || entered || !readyInfo) return;
     var waited = Date.now() - started;
     if (waited < MIN_SHOW) {
       timer = setTimeout(next, MIN_SHOW - waited);
+      return;
+    }
+    // Opening the app's pages straight away is pointless while they are still arriving: the bar stays full meanwhile.
+    if (!settled() && Date.now() - readyAt < 3000 && !(wantSound && !played && readyInfo.signedIn)) {
+      timer = setTimeout(next, 60);
       return;
     }
     if (wantSound && !played && !readyInfo.quiet) {
@@ -326,17 +372,34 @@
     if (pre) pre.setAttribute('aria-label', TEXT.loading);
   });
 
+  // Still loading after the bar has filled (a slow connection): the bar keeps moving, so the screen never looks stuck.
+  setTimeout(function () {
+    var pre = el('oto-preloader');
+    if (pre && !leaving && !prompting && !entered) pre.classList.add('is-waiting');
+  }, MIN_SHOW + 400);
+
+  // Safety net: if the app never reports in (it failed to load), the screen still lifts so its error page shows.
+  setTimeout(function () {
+    if (!readyInfo && !leaving) {
+      readyAt = Date.now() - 3000;
+      leave();
+    }
+  }, 45000);
+
   window.otoIntro = {
     /** Called by the app when it is ready to be shown, and again when someone signs in. */
     ready: function (info) {
       info = info || {};
+      if (!readyAt) readyAt = Date.now();
       var wasOut = !!readyInfo && !readyInfo.signedIn;
       readyInfo = { signedIn: !!info.signedIn, name: info.name || '', quiet: quietPath(location.pathname) };
       if (!leaving) return next();
       // Entering after the sign-in page: the chime of the opening rings now.
+      // (Only if the sign-in was done here with a click or key: a late chime at some later click would feel random.)
       if (wasOut && readyInfo.signedIn && pendingWelcome && !played && !readyInfo.quiet && soundOn()) {
         pendingWelcome = false;
-        ringWhenAllowed();
+        if (ctx && ctx.state === 'running') ring();
+        else stopListening();
       }
     },
     /** For "Ascolta" in Account → Aspetto: plays the chime now (called from a tap). */

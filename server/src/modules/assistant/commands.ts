@@ -1,0 +1,1088 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyRequest } from 'fastify';
+import type { App } from '../../context.js';
+import { editDistance, fold } from './nlp.js';
+
+/**
+ * Oto's commands for the Owner (December 2026): spoken or typed, in Italian or English, Oto opens pages, finds deals
+ * and shops, enters a shop, answers with live numbers (approvals, deals, takings, clinical, materials, contracts,
+ * commissions, notifications) and gives a spoken summary of the day.
+ *
+ * Free and private: understood here, with rules written for the platform (concepts in both languages, typo and
+ * mishearing tolerance, names of shops and deals found in the database), no outside service. Every number comes from
+ * the platform's own pages, asked as the Owner (app.inject with the same session), so it always matches the screen and
+ * the permissions are the very same. Changes that cannot be undone ask for a confirmation first; approvals and money
+ * decisions are never taken by voice: Oto opens the right page for the decision.
+ */
+
+export type Lang = 'it' | 'en';
+export type Tone = 'danger' | 'warning' | 'success' | 'accent' | 'neutral';
+
+export interface CommandCard {
+  label: string;
+  value: string;
+  tone?: Tone;
+  to?: string;
+}
+export interface CommandItem {
+  title: string;
+  sub?: string;
+  right?: string;
+  tone?: Tone;
+  /** Opens a page… */
+  to?: string;
+  /** …or says this to Oto (a choice: "entra nel negozio Farmacia San Gennaro"). */
+  send?: string;
+}
+export interface CommandNote {
+  id: string;
+  kind: string | null;
+  params: Record<string, unknown> | null;
+  title: string;
+  link: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+export type CommandEffect =
+  | { type: 'navigate'; to: string }
+  | { type: 'session' }
+  | { type: 'appearance'; patch: Record<string, string> }
+  | { type: 'back' }
+  | { type: 'close' };
+export interface CommandReply {
+  intent: string;
+  lang: Lang;
+  /** Shown (with **bold**, "- " bullets). */
+  text: string;
+  cards?: CommandCard[];
+  items?: CommandItem[];
+  notes?: CommandNote[];
+  more?: { label: string; to: string };
+  confirm?: { token: string; title: string; detail?: string; confirmLabel: string; cancelLabel: string };
+  effects?: CommandEffect[];
+  /** Follow-ups offered as chips (said to Oto when tapped). */
+  suggest?: string[];
+}
+
+export interface CommandPerson {
+  firstName: string;
+  inShopView: boolean;
+  shopName: string | null;
+}
+export interface CommandContext {
+  intent?: string | null;
+  /** The pages of the last list, in order ("il secondo", "aprilo"). */
+  items?: string[];
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Language
+
+const EN_WORDS = new Set('the what how many much show open go to my me is are any do does please can you find search take bring deals approvals shops stores today this month last week there we our need have waiting for of all into back home settings sales give tell new add create mark read'.split(' '));
+const IT_WORDS = new Set('il lo la le gli un una che cosa come quanti quante quanto mostra mostrami apri vai mi miei mio di del della delle dei negozi oggi questo mese scorso per favore cerca trova portami ci sono devo nel nella entra torna sede trattative approvazioni incassi abbiamo ho fammi dimmi nuova nuovo aggiungi segna tutte'.split(' '));
+
+export function detectLang(text: string, fallback: Lang = 'it'): Lang {
+  let en = 0;
+  let it = 0;
+  for (const w of fold(text).split(' ')) {
+    if (EN_WORDS.has(w)) en++;
+    if (IT_WORDS.has(w)) it++;
+  }
+  if (en > it) return 'en';
+  if (it > en) return 'it';
+  return fallback;
+}
+
+const tr = (lang: Lang, it: string, en: string) => (lang === 'en' ? en : it);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Concepts and places (both languages). Phrases are matched on folded text, whole words only.
+
+const CONCEPTS = {
+  open: ['apri', 'aprimi', 'apra', 'aprire', 'riapri', 'vai', 'andiamo', 'portami', 'porta', 'mostrami', 'mostra', 'mi mostri', 'fammi vedere', 'fai vedere', 'visualizza', 'voglio vedere', 'vorrei vedere', 'posso vedere', 'voglio aprire', 'vorrei aprire', 'fammi aprire', 'open', 'go to', 'go', 'show', 'show me', 'take me', 'bring up', 'navigate', 'display', 'view', 'pull up', 'let me see', 'i want to see'],
+  search: ['cerca', 'cercami', 'cercare', 'trova', 'trovami', 'ricerca', 'search', 'search for', 'find', 'look for', 'look up', 'lookup'],
+  enter: ['entra', 'entrare', 'entriamo', 'lavora come', 'vista negozio', 'enter', 'go into', 'get into', 'switch to', 'shop view', 'work as', 'log into'],
+  exit: ['esci dal negozio', 'esci dalla vista', 'esci dalla vista negozio', 'torna in sede', 'torna alla sede', 'tornare in sede', 'ritorna in sede', 'chiudi vista negozio', 'chiudi la vista negozio', 'back to head office', 'go back to head office', 'return to head office', 'exit the shop', 'exit shop', 'leave the shop', 'leave shop view', 'exit shop view'],
+  count: ['quanti', 'quante', 'quanto', 'numero di', 'ci sono', 'c e', 'ce', 'ce ne sono', 'how many', 'how much', 'count', 'totale', 'total', 'any', 'are there', 'is there', 'do i have', 'do we have', 'abbiamo', 'ho'],
+  todo: ['da decidere', 'da controllare', 'da approvare', 'da spedire', 'da pagare', 'da programmare', 'da guardare', 'to review', 'to approve', 'to decide', 'to ship', 'to pay', 'to schedule', 'cosa devo', 'che devo', 'cosa c e da', 'cosa ce da', 'cosa mi aspetta', 'che mi aspetta', 'cosa aspetta', 'in attesa', 'da fare', 'cosa resta', 'what do i need', 'what do i have', 'what s waiting', 'waiting for me', 'waiting', 'pending', 'to do', 'todo', 'needs my', 'need my', 'what should i do', 'what is waiting'],
+  late: ['in ritardo', 'ritardo', 'ritardi', 'scadute', 'scaduta', 'scaduti', 'scadute', 'overdue', 'late', 'behind', 'delayed', 'running late'],
+  expiring: ['in scadenza', 'scadono', 'stanno scadendo', 'che scadono', 'expiring', 'expire', 'about to expire', 'expiring soon'],
+  create: ['nuovo', 'nuova', 'nuovi', 'nuove', 'aggiungi', 'aggiungere', 'crea', 'creare', 'inserisci', 'registra', 'new', 'add', 'create'],
+  brief: ['riepilogo', 'riassunto', 'briefing', 'situazione', 'panoramica', 'com e andata', 'come e andata', 'come va la rete', 'come vanno i negozi', 'come va oggi', 'come stiamo andando', 'come sta andando', 'aggiornami', 'fammi il punto', 'il punto della situazione', 'how are we doing', 'how is it going', 'how s it going', 'overview', 'summary', 'recap', 'status report', 'give me an update', 'update me', 'daily summary', 'how did today go', 'how was today'],
+  money: ['did we take', 'have we taken', 'we took', 'did we make', 'did we earn', 'we made', 'incassato', 'incassati', 'incassi', 'incasso', 'guadagnato', 'fatturato', 'entrate', 'soldi', 'ricavi', 'revenue', 'takings', 'earned', 'made', 'income', 'collected', 'money'],
+  notif: ['notifiche', 'notifica', 'novita', 'notifications', 'notification', 'anything new', 'messaggi nuovi'],
+  readAll: ['segna come lette', 'segna tutte come lette', 'segnale come lette', 'segnale tutte come lette', 'segna le notifiche come lette', 'segna tutto come letto', 'mark as read', 'mark all as read', 'mark them as read', 'mark notifications as read', 'mark all notifications as read', 'clear notifications', 'clear all notifications'],
+  back: ['torna indietro', 'indietro', 'pagina precedente', 'go back', 'back'],
+  help: ['cosa puoi fare', 'cosa sai fare', 'che comandi', 'quali comandi', 'i comandi', 'comandi vocali', 'cosa posso dire', 'cosa posso chiederti', 'what can you do', 'commands', 'voice commands', 'what can i say', 'what can i ask', 'help me'],
+  themeDark: ['tema scuro', 'modalita scura', 'modalita notte', 'sfondo scuro', 'dark mode', 'dark theme', 'night mode'],
+  themeLight: ['tema chiaro', 'modalita chiara', 'sfondo chiaro', 'light mode', 'light theme', 'day mode'],
+  langEn: ['in inglese', 'passa all inglese', 'english'],
+  langIt: ['in italiano', 'passa all italiano', 'italian'],
+  soundOff: ['spegni il suono', 'spegni il carillon', 'togli il suono', 'togli il carillon', 'disattiva il suono', 'senza suono', 'turn off the sound', 'turn the sound off', 'mute the sound', 'sound off', 'disable the sound', 'mute the chime', 'turn off the chime'],
+  soundOn: ['accendi il suono', 'riattiva il suono', 'attiva il suono', 'rimetti il suono', 'accendi il carillon', 'turn on the sound', 'turn the sound on', 'sound on', 'enable the sound', 'turn on the chime'],
+  alerts: ['allarmi', 'allarme', 'avvisi rossi', 'avviso rosso', 'alert', 'alerts', 'warnings', 'warning', 'segnalazioni cliniche', 'red flags'],
+  close: ['chiudi la chat', 'chiudi oto', 'chiudi l assistente', 'close the chat', 'close chat', 'close oto'],
+  howto: ['come si', 'come faccio', 'come posso', 'come funziona', 'come funzionano', 'cos e', 'cosa e', 'che cos', 'che cosa e', 'perche', 'a cosa serve', 'spiegami', 'how do', 'how does', 'how can', 'how to', 'what is', 'what are', 'why', 'explain'],
+  deal: ['trattativa', 'trattative', 'deal', 'deals', 'negoziazione'],
+  shopWord: ['negozio', 'negozi', 'farmacia', 'shop', 'store', 'pharmacy'],
+} satisfies Record<string, string[]>;
+type Concept = keyof typeof CONCEPTS;
+
+interface Place {
+  id: string;
+  it: string;
+  en: string;
+  /** Head-office page. */
+  hq?: string;
+  /** Shop page (needs a shop: shop view). */
+  shop?: string;
+  words: string[];
+}
+
+const PLACES: Place[] = [
+  { id: 'home', it: 'la Home della sede', en: 'the head-office home', hq: '/hq', shop: '/centre', words: ['home', 'pagina iniziale', 'dashboard', 'inizio', 'homepage', 'home page', 'cruscotto', 'pagina principale'] },
+  { id: 'buying', it: 'Acquisizioni', en: "Shops we're buying", hq: '/hq/buying', words: ['acquisizioni', 'acquisizione', 'acquisendo', 'acquistando', 'comprando', 'acquiring', 'negozi che sto comprando', 'negozi che stiamo comprando', 'negozi da comprare', 'acquisitions', 'acquisition', 'buying', 'shops we re buying', 'shops i m buying'] },
+  { id: 'deals', it: 'Trattative', en: 'Deals', hq: '/hq/deals', words: ['trattative', 'trattativa', 'pipeline', 'deals', 'deal', 'negotiations', 'negoziazioni', 'tabellone'] },
+  { id: 'approvals', it: 'Approvazioni', en: 'Approvals', hq: '/hq/approvals', words: ['approvazioni', 'approvazione', 'approvare', 'approvals', 'approval', 'approve'] },
+  { id: 'locations', it: 'Negozi', en: 'Shops', hq: '/hq/locations', words: ['negozi', 'rete', 'elenco dei negozi', 'elenco negozi', 'punti vendita', 'farmacie', 'shops', 'stores', 'network', 'locations', 'shop list'] },
+  { id: 'requests', it: 'Richieste dei negozi', en: 'Shop requests', hq: '/hq/requests', shop: '/centre/requests', words: ['richieste dei negozi', 'richieste', 'richieste di materiale', 'materiale', 'materiali', 'ordini di materiale', 'toner', 'shop requests', 'requests', 'supplies', 'supply requests', 'materials'] },
+  { id: 'catalogues', it: 'Catalogo e magazzino', en: 'Catalogue and warehouse', hq: '/hq/catalogues', words: ['catalogo', 'magazzino', 'articoli', 'catalogue', 'catalog', 'warehouse', 'inventory'] },
+  { id: 'tele', it: 'lo Sportello teleaudiologia', en: 'the teleaudiology desk', hq: '/hq/tele', shop: '/centre/tele', words: ['sportello teleaudiologia', 'teleaudiologia', 'consulti', 'consulto', 'televisite', 'televisita', 'teleaudiology', 'tele desk', 'consults', 'consultations', 'video visits'] },
+  { id: 'screenings', it: 'gli Screening dell’udito', en: 'hearing screenings', hq: '/hq/screenings', shop: '/centre/audiotest', words: ['screening dell udito', 'screening udito', 'audiotest', 'audio test', 'risultati audiotest', 'test dell udito', 'test udito', 'hearing screenings', 'hearing tests', 'hearing test', 'screenings', 'screening'] },
+  { id: 'vision', it: 'gli Screening della vista', en: 'vision screenings', hq: '/hq/vision', shop: '/centre/vista', words: ['screening vista', 'screening della vista', 'vistatest', 'vista test', 'test della vista', 'test vista', 'vision screenings', 'eye tests', 'eye test', 'vision tests', 'vision'] },
+  { id: 'checkups', it: 'Screening 112', en: 'Screening 112', hq: '/hq/screening112', shop: '/centre/screening112', words: ['screening 112', 'screening112', 'check up', 'checkup', 'check-up', 'percorsi', '112'] },
+  { id: 'clinical', it: 'le Impostazioni cliniche', en: 'clinical settings', hq: '/hq/clinical', words: ['impostazioni cliniche', 'protocollo clinico', 'clinical settings', 'protocol'] },
+  { id: 'contracts', it: 'i Contratti', en: 'contracts', hq: '/hq/reservations', shop: '/centre/reservations', words: ['contratti', 'contratto', 'prenotazioni', 'ufficio contratti', 'odiens', 'contracts', 'contract', 'reservations'] },
+  { id: 'sales', it: 'le Vendite', en: 'sales', hq: '/hq/sales', shop: '/centre/sales', words: ['vendite', 'venduto', 'sales'] },
+  { id: 'deliveries', it: 'le Consegne', en: 'deliveries', hq: '/hq/deliveries', shop: '/centre/deliveries', words: ['consegne', 'consegna', 'deliveries', 'delivery'] },
+  { id: 'commissions', it: 'le Provvigioni', en: 'commissions', hq: '/hq/commissions', shop: '/centre/commissions', words: ['provvigioni', 'provvigione', 'ufficio finanza', 'commissions', 'commission'] },
+  { id: 'payments', it: 'i Pagamenti delle provvigioni', en: 'commission payments', hq: '/hq/commissions/payments', words: ['pagamenti', 'bonifici', 'pagamenti delle provvigioni', 'payments', 'transfers', 'payouts'] },
+  { id: 'rules', it: 'Regole e accordi', en: 'rules and agreements', hq: '/hq/commissions/rules', words: ['regole e accordi', 'accordi', 'promozioni', 'regole delle provvigioni', 'commission rules', 'agreements', 'promotions'] },
+  { id: 'takings', it: 'gli Incassi della telemedicina', en: 'telemedicine takings', hq: '/hq/telemedicina', shop: '/centre/incassi', words: ['incassi', 'incassi telemedicina', 'telemedicina', 'prezzi e incassi', 'takings', 'telemedicine takings', 'telemedicine', 'revenue'] },
+  { id: 'shopview', it: 'Vista negozio', en: 'shop view', hq: '/hq/shop-view', words: ['vista negozio', 'shop view', 'entra in un negozio'] },
+  { id: 'users', it: 'Utenti e accessi', en: 'users and access', hq: '/hq/users', words: ['utenti', 'utenti e accessi', 'persone', 'accessi', 'users', 'people', 'team', 'staff', 'colleghi'] },
+  { id: 'settings', it: 'le Impostazioni', en: 'settings', hq: '/hq/settings', words: ['impostazioni', 'settings', 'regole di approvazione', 'poteri di firma'] },
+  { id: 'audit', it: 'il Registro attività', en: 'the activity log', hq: '/hq/audit', words: ['registro attivita', 'registro', 'audit', 'log', 'activity log'] },
+  { id: 'assistant', it: 'le Domande all’assistente', en: 'assistant questions', hq: '/hq/assistant', words: ['domande all assistente', 'domande a oto', 'domande di oto', 'assistant questions'] },
+  { id: 'account', it: 'il tuo Account', en: 'your account', hq: '/account', words: ['account', 'profilo', 'il mio account', 'my account', 'profile'] },
+  { id: 'appearance', it: 'Aspetto', en: 'Appearance', hq: '/account#appearance', words: ['aspetto', 'appearance'] },
+  { id: 'security', it: 'Sicurezza', en: 'Security', hq: '/account#security', words: ['sicurezza', 'password', 'security'] },
+  // Shop pages only.
+  { id: 'agenda', it: 'l’Agenda', en: 'the Agenda', shop: '/centre/agenda', words: ['agenda', 'appuntamenti', 'appuntamento', 'calendario', 'appointments', 'appointment', 'calendar', 'schedule', 'diary', 'bookings'] },
+  { id: 'patients', it: 'i Pazienti', en: 'patients', shop: '/centre/patients', words: ['pazienti', 'paziente', 'clienti', 'patients', 'patient', 'clients'] },
+  { id: 'stock', it: 'le Scorte del negozio', en: 'the shop stock', shop: '/centre/stock', words: ['scorte', 'scorte del negozio', 'giacenze', 'shop stock'] },
+  { id: 'pricelist', it: 'il Listino vendita', en: 'the selling list', shop: '/centre/listino', words: ['listino', 'listino vendita', 'prezzi di vendita', 'price list', 'selling list', 'pricelist'] },
+];
+
+// ---------------------------------------------------------------------------------------------------------------
+// Text helpers
+
+const WORD_VOCAB = new Set<string>();
+for (const list of Object.values(CONCEPTS)) for (const p of list) for (const w of p.split(' ')) WORD_VOCAB.add(w);
+for (const pl of PLACES) for (const p of pl.words) for (const w of p.split(' ')) WORD_VOCAB.add(w);
+
+/** Folded, with small slips corrected against the commands' own words ("approvazzioni" → "approvazioni"). */
+export function normalise(text: string, keep: Set<string> = new Set()): string {
+  const words = fold(text).split(' ').filter(Boolean);
+  return words
+    .map((w) => {
+      if (WORD_VOCAB.has(w) || keep.has(w) || w.length < 5 || /\d/.test(w)) return w;
+      let best = w;
+      let bestD = w.length >= 8 ? 2 : 1;
+      for (const v of WORD_VOCAB) {
+        if (Math.abs(v.length - w.length) > bestD) continue;
+        const d = editDistance(w, v, bestD);
+        if (d <= bestD && (d < bestD || best === w)) {
+          best = v;
+          bestD = d;
+        }
+      }
+      return best;
+    })
+    .join(' ');
+}
+
+const has = (f: string, phrase: string) => ` ${f} `.includes(` ${phrase} `);
+const LEAD = /^(?:(?:oto|ok|okay|dai|allora|ora|adesso|per favore|please|can you|could you|would you|puoi|potresti|mi|me|ehi|hey|e|and|then|poi)\s+)*/;
+const hasConcept = (f: string, c: Concept) => {
+  // "Open" is an order only at the start ("apri le trattative", "can you show me…"), not "how many shops are open".
+  if (c === 'open') {
+    const head = f.replace(LEAD, '');
+    return CONCEPTS.open.some((p) => head === p || head.startsWith(`${p} `));
+  }
+  return CONCEPTS[c].some((p) => has(f, p));
+};
+/** "Turn off the opening sound", "spegni per favore il suono": a verb and a noun, anywhere in the sentence. */
+const SOUND_NOUN = /\b(suono|suoni|carillon|musica|musichetta|sound|chime|jingle)\b/;
+const soundOff = (f: string) => SOUND_NOUN.test(f) && /\b(spegni|togli|disattiva|disabilita|silenzia|muta|turn off|switch off|mute|disable|silence|stop)\b/.test(f);
+/** "Segna tutte le notifiche come lette", "mark everything as read", "svuota le notifiche". */
+const readAll = (f: string) => (/\b(segna|segnale|segnami|metti|mark)\b/.test(f) && /\b(lett[aeio]|letto|read)\b/.test(f)) || /\b(clear|cancella|svuota|azzera)\b.*\b(notifiche|notifications)\b/.test(f);
+const soundOn = (f: string) => SOUND_NOUN.test(f) && /\b(accendi|riattiva|attiva|rimetti|abilita|turn on|switch on|enable|unmute)\b/.test(f);
+
+function placeIn(f: string): Place | null {
+  let best: { place: Place; len: number } | null = null;
+  for (const pl of PLACES) {
+    for (const w of pl.words) {
+      if (has(f, w) && (!best || w.length > best.len)) best = { place: pl, len: w.length };
+    }
+  }
+  return best?.place ?? null;
+}
+
+/** All the words of a sentence belong to one place ("trattative", "le approvazioni"): just a page name. */
+const FILLER = new Set('il lo la le gli i un una di del della delle dei degli al alla alle ai a in nel nella per the my our to please per favore ora adesso subito grazie oto ok okay allora dai su e and then pagina page sezione section'.split(' '));
+function onlyPlace(f: string, place: Place): boolean {
+  let rest = ` ${f} `;
+  const words = [...place.words].sort((a, b) => b.length - a.length);
+  for (const w of words) rest = rest.split(` ${w} `).join(' ');
+  return rest
+    .split(' ')
+    .filter(Boolean)
+    .every((w) => FILLER.has(w));
+}
+
+/** Money as people say it: € 1.240 / €1,240. */
+function money(cents: number, lang: Lang): string {
+  const v = Math.round(cents / 100);
+  return lang === 'en' ? `€${v.toLocaleString('en-GB')}` : `€ ${v.toLocaleString('it-IT')}`;
+}
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const MONTHS_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const MONTHS_EN = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/** "questo mese", "mese scorso", "a novembre", "in march 2026" → YYYY-MM (today's month when not said). */
+export function monthOf(f: string, today: string): { month: string; said: boolean } {
+  const [y, m] = today.split('-').map(Number) as [number, number];
+  const shift = (k: number) => {
+    const d = new Date(Date.UTC(y, m - 1 + k, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  };
+  if (/\b(mese scorso|scorso mese|last month|previous month|il mese prima)\b/.test(f)) return { month: shift(-1), said: true };
+  if (/\b(questo mese|mese corrente|this month|current month|del mese|nel mese)\b/.test(f)) return { month: shift(0), said: true };
+  for (let i = 0; i < 12; i++) {
+    const re = new RegExp(`\\b(${MONTHS_IT[i]}|${MONTHS_EN[i]})(?: (\\d{4}))?\\b`);
+    const hit = re.exec(f);
+    if (hit) {
+      const year = hit[2] ? Number(hit[2]) : i + 1 > m ? y - 1 : y;
+      return { month: `${year}-${String(i + 1).padStart(2, '0')}`, said: true };
+    }
+  }
+  return { month: shift(0), said: false };
+}
+function monthName(month: string, lang: Lang): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const name = (lang === 'en' ? MONTHS_EN : MONTHS_IT)[m - 1]!;
+  const cap = lang === 'en' ? name[0]!.toUpperCase() + name.slice(1) : name;
+  return `${cap} ${y}`;
+}
+
+function relativeDays(iso: string | null | undefined, lang: Lang): string {
+  if (!iso) return '';
+  const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (days <= 0) return tr(lang, 'oggi', 'today');
+  if (days === 1) return tr(lang, 'da ieri', 'since yesterday');
+  return tr(lang, `da ${days} giorni`, `${days} days`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Names in the database: shops (for shop view and shop pages).
+
+interface Shop {
+  id: string;
+  code: string;
+  name: string;
+  town: string | null;
+  status: string;
+}
+const GENERIC = new Set(['farmacia', 'parafarmacia', 'otofarma', 'centro', 'negozio', 'punto', 'store', 'shop', 'pharmacy', 'dott', 'dottor', 'dr', 'sanitaria', 'studio', 'acustico', 'srl', 'snc', 'sas', 'spa', 'di', 'del', 'della', 'dei', 'the', 'la', 'il']);
+
+/** How well a sentence names a shop (0–1): its own words (not "farmacia"), its code or its town. */
+export function shopScore(f: string, shop: { code: string; name: string; town: string | null }): number {
+  const words = ` ${f} `;
+  if (shop.code && words.includes(` ${fold(shop.code)} `)) return 1;
+  const key = fold(shop.name)
+    .split(' ')
+    .filter((w) => w && !GENERIC.has(w));
+  if (!key.length) return 0;
+  const said = f.split(' ');
+  let got = 0;
+  let total = 0;
+  for (const k of key) {
+    total += k.length;
+    if (said.some((s) => s === k || (k.length >= 5 && s.length >= 4 && editDistance(s, k, 1) <= 1))) got += k.length;
+  }
+  let score = got / total;
+  if (score < 0.6 && shop.town && words.includes(` ${fold(shop.town)} `)) score = Math.max(score, 0.62);
+  return score;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Confirmations (kept a few minutes, for the person who asked only).
+
+interface Pending {
+  userId: string;
+  action: 'notifications.readAll';
+  lang: Lang;
+  expires: number;
+}
+const pending = new Map<string, Pending>();
+function ask(userId: string, action: Pending['action'], lang: Lang): string {
+  const now = Date.now();
+  for (const [k, v] of pending) if (v.expires < now) pending.delete(k);
+  const token = randomUUID();
+  pending.set(token, { userId, action, lang, expires: now + 5 * 60_000 });
+  return token;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The platform's own pages, asked as the person (same session, same permissions).
+
+type Call = <T>(method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown) => Promise<{ ok: boolean; status: number; data: T }>;
+export function caller(app: App, req: FastifyRequest): Call {
+  return async (method, url, body) => {
+    const res = await app.inject({
+      method,
+      url,
+      headers: { cookie: req.headers.cookie ?? '', 'x-requested-with': 'oto', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
+      payload: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    let data: unknown = null;
+    try {
+      data = res.body ? JSON.parse(res.body) : null;
+    } catch {
+      data = null;
+    }
+    return { ok: res.statusCode < 400, status: res.statusCode, data: data as never };
+  };
+}
+
+interface Home {
+  myActions: { id: string; name: string; nextActionText: string | null; nextActionDue: string | null }[];
+  overdue: { id: string; name: string; number: string; nextActionText: string | null; nextActionDue: string | null; ownerName: string | null }[];
+  expiring: { id: string; name: string; number: string; versionNo: number; validUntil: string }[];
+  awaiting: { id: string; dealId: string; name: string; number: string; versionId: string; versionNo: number; amountCents: number | null; createdAt: string }[];
+  totals: { working: number; newRegistrations: number; suspended: number; completed: number };
+  supplies: { toDecide: number; toShip: number; issues: number } | null;
+  shops: Record<string, number> | null;
+  care: { teleWaiting: number; teleScheduled: number; teleInProgress: number; screeningsMonth: number; referMonth: number } | null;
+  contracts: { toReview: number; docsRequired: number; inProgress: number; readyToShip: number; delayed: number } | null;
+  commissions: { toApprove: number; toApproveCents: number; readyToPay: number; readyCents: number; awaitingCents: number } | null;
+}
+interface Buying {
+  counts: { active: number; attention: number; paused: number; done: number; doneThisYear: number; byStep: Record<string, number> };
+}
+interface Takings {
+  month: string;
+  rows: { locationId: string; name: string; totalCents: number }[];
+  totals: { tests: number; areas: number; bundles: number; consults: number; totalCents: number; paidCents: number; dueCents: number };
+}
+interface SearchResult {
+  type: string;
+  id: string;
+  title: string;
+  subtitle: string;
+  link: string;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Understanding
+
+export interface Understood {
+  intent: string;
+  lang: Lang;
+  f: string;
+  place: Place | null;
+  /** What is left after the command words: a name to look for. */
+  rest: string;
+}
+
+const REMOVE_FOR_NAME = new Set(
+  [
+    ...CONCEPTS.open,
+    ...CONCEPTS.search,
+    ...CONCEPTS.enter,
+    ...CONCEPTS.deal,
+    ...CONCEPTS.shopWord,
+    'per favore',
+    'please',
+    'il',
+    'lo',
+    'la',
+    'le',
+    'i',
+    'gli',
+    'di',
+    'del',
+    'della',
+    'nel',
+    'nella',
+    'nei',
+    'in',
+    'a',
+    'al',
+    'alla',
+    'the',
+    'for',
+    'me',
+    'mi',
+    'chiamata',
+    'chiamato',
+    'called',
+    'named',
+    'scheda',
+    'details',
+    'oto',
+    'dati',
+    'una',
+    'un',
+    'qualcosa',
+    'something',
+    'on',
+    'of',
+    'su',
+  ].flatMap((p) => p.split(' ')),
+);
+
+/** The name in a sentence ("apri la trattativa Farmacia Esposito" → "Farmacia Esposito"), in the person's own spelling. */
+export function nameIn(text: string): string {
+  const out: string[] = [];
+  for (const raw of text.replace(/[?!.,;:"«»“”]/g, ' ').split(/\s+/)) {
+    if (!raw) continue;
+    const f = fold(raw);
+    if (!f || REMOVE_FOR_NAME.has(f) || REMOVE_FOR_NAME.has(normalise(f))) continue;
+    out.push(raw.replace(/^['’]+|['’]+$/g, ''));
+  }
+  return out.join(' ').trim();
+}
+
+/** What a sentence asks, by rules (null: not a command; the knowledge base answers it). */
+export function understand(text: string, opts: { uiLang?: Lang; ctx?: CommandContext; shopWords?: Set<string> } = {}): Understood | null {
+  const lang = detectLang(text, opts.uiLang ?? 'it');
+  const f = normalise(text, opts.shopWords);
+  if (!f) return null;
+  const c = (k: Concept) => hasConcept(f, k);
+  const place = placeIn(f);
+  const rest = nameIn(text);
+  const u = (intent: string): Understood => ({ intent, lang, f, place, rest });
+
+  // A choice from the last list: "aprilo", "il secondo", "open the first one".
+  if (opts.ctx?.items?.length) {
+    const ord: [RegExp, number][] = [
+      [/^(apri(lo|la)?|aprilo|aprila|open it|that one|quello|quella|si apri|vai|go)$/, 0],
+      [/^(apri )?(il |la |the )?(primo|prima|first|1)( one)?$/, 0],
+      [/^(apri )?(il |la |the )?(secondo|seconda|second|2)( one)?$/, 1],
+      [/^(apri )?(il |la |the )?(terzo|terza|third|3)( one)?$/, 2],
+      [/^(apri )?(il |la |the )?(quarto|quarta|fourth|4)( one)?$/, 3],
+      [/^(apri )?(l |the )?(ultimo|ultima|last)( one)?$/, -1],
+    ];
+    const hit = ord.find(([re]) => re.test(f));
+    if (hit) return { ...u('pick'), rest: String(hit[1]) };
+  }
+
+  if (c('help')) return u('help');
+  // "How do I…", "what is…": an explanation, not an order (the knowledge base answers).
+  if (c('howto')) return null;
+  if (c('readAll') || readAll(f)) return u('notifications.readAll');
+  if (c('themeDark')) return u('theme.dark');
+  if (c('themeLight')) return u('theme.light');
+  if (c('soundOff') || soundOff(f)) return u('sound.off');
+  if (c('soundOn') || soundOn(f)) return u('sound.on');
+  if ((c('langEn') || c('langIt')) && /\b(passa|metti|cambia|imposta|switch|change|set|lingua|language)\b/.test(f)) return u(c('langEn') ? 'lang.en' : 'lang.it');
+  if (c('exit')) return u('shop.exit');
+  if (c('close')) return u('close');
+  if (/^(torna indietro|indietro|go back|back|pagina precedente)$/.test(f)) return u('back');
+  if (c('brief')) return u('brief');
+
+  // A follow-up on the takings: "e il mese scorso?", "and in November?".
+  if (opts.ctx?.intent === 'status.takings' && monthOf(f, '2000-06-01').said) return u('status.takings');
+
+  // Entering a shop ("entra nel negozio San Gennaro", "apri la farmacia San Gennaro", "go into the Esposito shop").
+  const namesShop = !!opts.shopWords && f.split(' ').some((w) => opts.shopWords!.has(w));
+  if (c('enter') && (!place || place.id === 'locations' || place.id === 'shopview' || namesShop)) return u(place && place.shop && place.id !== 'locations' && namesShop ? 'navigate' : 'shop.enter');
+  if (c('open') && namesShop && !c('deal') && (!place || place.id === 'locations' || place.id === 'shopview')) return u('shop.enter');
+  // "Dove sono le trattative?": the page itself.
+  if (place && /\b(dove|where)\b/.test(f) && !c('count')) return u('navigate');
+
+  if (c('notif')) return u('notifications');
+
+  // Numbers and lists.
+  const asking = c('count') || c('todo') || /\?$/.test(text.trim());
+  if (c('expiring')) return u('status.expiring');
+  if (c('late')) {
+    if (place && ['contracts', 'deliveries'].includes(place.id)) return u('status.contracts');
+    return u('status.overdue');
+  }
+  if (c('alerts')) return u('status.clinical');
+  if (c('money') && !(c('open') && place)) return u('status.takings');
+  if (place?.id === 'approvals' && (asking || !c('open'))) {
+    if (asking || /approvare|approve/.test(f)) return u('status.approvals');
+  }
+  if (c('todo') && (!place || place.id === 'home')) return u('status.today');
+  if (asking && place) {
+    const byPlace: Record<string, string> = {
+      approvals: 'status.approvals',
+      deals: 'status.deals',
+      buying: 'status.deals',
+      locations: 'status.shops',
+      requests: 'status.supplies',
+      contracts: 'status.contracts',
+      deliveries: 'status.contracts',
+      commissions: 'status.commissions',
+      payments: 'status.commissions',
+      takings: 'status.takings',
+      tele: 'status.clinical',
+      screenings: 'status.clinical',
+      checkups: 'status.clinical',
+      vision: 'status.clinical',
+    };
+    const k = byPlace[place.id];
+    if (k && !c('open')) return u(k);
+  }
+
+  // Creating: opens the right form, ready.
+  if (c('create') && !c('search')) {
+    if (c('deal') || place?.id === 'buying') return u('create.deal');
+    if (place?.id === 'users' || /\b(utente|persona|collega|user|person|colleague|account)\b/.test(f)) return u('create.user');
+    if (place?.id === 'requests') return u('create.request');
+    if (c('shopWord') || place?.id === 'locations') return u('create.shop');
+  }
+
+  if (c('search')) return u('search');
+  if (c('open') && c('deal') && rest.length >= 3) return u('open.deal');
+
+  if (place && (c('open') || onlyPlace(f, place) || (opts.shopWords && [...opts.shopWords].some((w) => has(f, w))))) return u('navigate');
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Acting
+
+export interface RunInput {
+  text: string;
+  person: CommandPerson;
+  userId: string;
+  uiLang: Lang;
+  today: string;
+  /** Hour of the day where the platform works (for "Buongiorno"). */
+  hour: number;
+  ctx?: CommandContext;
+  call: Call;
+}
+
+const greetingFor = (lang: Lang, hour: number) => (lang === 'en' ? (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening') : hour < 13 ? 'Buongiorno' : hour < 18 ? 'Buon pomeriggio' : 'Buonasera');
+
+let shopCache: { at: number; list: Shop[] } | null = null;
+async function shopsOf(call: Call): Promise<Shop[]> {
+  if (shopCache && Date.now() - shopCache.at < 60_000) return shopCache.list;
+  const r = await call<{ items: Shop[] }>('GET', '/api/shop-view/shops');
+  const list = r.ok ? r.data.items : [];
+  shopCache = { at: Date.now(), list };
+  return list;
+}
+export function forgetShops() {
+  shopCache = null;
+}
+
+function bestShops(f: string, shops: Shop[]): { shop: Shop; score: number }[] {
+  return shops
+    .map((shop) => ({ shop, score: shopScore(f, shop) }))
+    .filter((x) => x.score >= 0.6)
+    .sort((a, b) => b.score - a.score);
+}
+
+/** Words that belong to shop names (so they are not "corrected" into command words). */
+async function shopWordsOf(call: Call): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const s of await shopsOf(call)) for (const w of fold(`${s.name} ${s.town ?? ''}`).split(' ')) if (w.length >= 3 && !GENERIC.has(w)) out.add(w);
+  return out;
+}
+
+export async function runCommand(input: RunInput): Promise<CommandReply | null> {
+  const shopWords = await shopWordsOf(input.call);
+  const un = understand(input.text, { uiLang: input.uiLang, ctx: input.ctx, shopWords });
+  if (!un) return null;
+  return act(un, input);
+}
+
+function shopChoices(shops: Shop[], lang: Lang, say: (s: Shop) => string): CommandItem[] {
+  return shops
+    .filter((s) => s.status !== 'closed')
+    .slice(0, 6)
+    .map((s) => ({ title: s.name, sub: [s.code, s.town].filter(Boolean).join(' · '), send: say(s), tone: s.status === 'active' ? undefined : ('neutral' as Tone), right: s.status === 'onboarding' ? tr(lang, 'in apertura', 'opening') : undefined }));
+}
+
+async function act(un: Understood, input: RunInput): Promise<CommandReply | null> {
+  const { lang, f, place } = un;
+  const { person, call } = input;
+  const name = person.firstName;
+  const T = (it: string, en: string) => tr(lang, it, en);
+  const hour = input.hour;
+  const base = { intent: un.intent, lang };
+
+  switch (un.intent) {
+    case 'pick': {
+      const items = input.ctx?.items ?? [];
+      const i = Number(un.rest);
+      const to = i < 0 ? items[items.length - 1] : items[i];
+      if (!to) return { ...base, text: T('Non trovo quella voce nell’elenco: dimmi il nome e la apro.', "I can't find that one in the list: tell me the name and I'll open it.") };
+      if (to.startsWith('say:')) return runCommand({ ...input, text: to.slice(4), ctx: {} });
+      return { ...base, text: T('Ecco, te la apro.', 'Here it is.'), effects: [{ type: 'navigate', to }] };
+    }
+
+    case 'help':
+      return {
+        ...base,
+        text: T(
+          `Ecco cosa puoi chiedermi, ${name || 'Miko'}, a voce o per scritto, in italiano o in inglese:\n- **Aprire una pagina**: «apri le trattative», «portami alle approvazioni»\n- **Entrare in un negozio**: «entra nel negozio San Gennaro», «torna in sede»\n- **Numeri di adesso**: «cosa devo approvare?», «quante trattative abbiamo?», «quanto abbiamo incassato questo mese?»\n- **Il punto della giornata**: «com’è andata oggi?»\n- **Cercare**: «cerca Esposito», «apri la trattativa Farmacia Rossi»\n- **Preparare**: «nuova trattativa», «aggiungi un negozio», «aggiungi una persona»\n- **Aspetto**: «tema scuro», «spegni il suono di avvio»\nLe decisioni (approvare, pagare) le prendi tu: io ti porto alla pagina giusta.`,
+          `Here's what you can ask me, ${name || 'Miko'}, by voice or typing, in English or Italian:\n- **Open a page**: "open the deals", "take me to approvals"\n- **Enter a shop**: "go into the San Gennaro shop", "back to head office"\n- **Live numbers**: "what do I need to approve?", "how many deals do we have?", "how much did we take this month?"\n- **Today's summary**: "how did today go?"\n- **Search**: "find Esposito", "open the Farmacia Rossi deal"\n- **Get things ready**: "new deal", "add a shop", "add a person"\n- **Appearance**: "dark mode", "turn off the opening sound"\nDecisions (approving, paying) stay with you: I take you to the right page.`,
+        ),
+        suggest: [T('Com’è andata oggi?', 'How did today go?'), T('Cosa devo approvare?', 'What do I need to approve?'), T('Entra in un negozio', 'Go into a shop')],
+      };
+
+    case 'close':
+      return { ...base, text: T('A dopo!', 'See you later!'), effects: [{ type: 'close' }] };
+    case 'back':
+      return { ...base, text: T('Torno alla pagina di prima.', 'Going back.'), effects: [{ type: 'back' }] };
+
+    case 'theme.dark':
+    case 'theme.light': {
+      const dark = un.intent === 'theme.dark';
+      return { ...base, text: dark ? T('Fatto: tema scuro. 🌙', 'Done: dark mode. 🌙') : T('Fatto: tema chiaro. ☀️', 'Done: light mode. ☀️'), effects: [{ type: 'appearance', patch: { theme: dark ? 'dark' : 'light' } }] };
+    }
+    case 'sound.off':
+    case 'sound.on': {
+      const on = un.intent === 'sound.on';
+      return {
+        ...base,
+        text: on ? T('Ho riacceso il suono di avvio: lo sentirai alla prossima apertura.', 'The opening sound is back on: you will hear it next time.') : T('Ho spento il suono di avvio: da ora entri senza carillon e senza il pulsante Entra.', 'Opening sound off: from now on you go straight in, no chime and no Enter button.'),
+        effects: [{ type: 'appearance', patch: { sound: on ? 'on' : 'off' } }],
+      };
+    }
+    case 'lang.en':
+    case 'lang.it': {
+      const en = un.intent === 'lang.en';
+      return { ...base, lang: en ? 'en' : 'it', text: en ? 'Done: the platform is now in English.' : 'Fatto: la piattaforma ora è in italiano.', effects: [{ type: 'appearance', patch: { locale: en ? 'en' : 'it' } }] };
+    }
+
+    case 'shop.exit': {
+      if (!person.inShopView) return { ...base, text: T('Sei già in sede. 🙂', "You're already at head office. 🙂"), effects: [{ type: 'navigate', to: '/hq' }] };
+      const r = await call('DELETE', '/api/shop-view');
+      if (!r.ok) return { ...base, text: T('Non sono riuscito a farti tornare in sede: riprova tra un attimo.', "I couldn't take you back to head office: try again in a moment.") };
+      return { ...base, text: T(`Fatto: sei di nuovo in sede${person.shopName ? `, fuori da **${person.shopName}**` : ''}.`, `Done: you're back at head office${person.shopName ? `, out of **${person.shopName}**` : ''}.`), effects: [{ type: 'session' }, { type: 'navigate', to: '/hq' }] };
+    }
+
+    case 'shop.enter':
+    case 'navigate': {
+      const shops = await shopsOf(call);
+      const found = bestShops(f, shops);
+      const wantsShop = un.intent === 'shop.enter' || (place && !place.hq && !!place.shop) || (place?.shop && found.length > 0);
+      if (un.intent === 'navigate' && place && !wantsShop) {
+        const to = person.inShopView && place.shop ? place.shop : place.hq!;
+        return { ...base, text: T(`Ecco ${place.it}.`, `Here's ${place.en}.`), effects: [{ type: 'navigate', to }] };
+      }
+      // A shop page, or entering a shop.
+      const target = place?.shop && place.id !== 'locations' && place.id !== 'shopview' ? place : null;
+      if (!found.length) {
+        if (person.inShopView && target) return { ...base, text: T(`Ecco ${target.it} di **${person.shopName}**.`, `Here's ${target.en} for **${person.shopName}**.`), effects: [{ type: 'navigate', to: target.shop! }] };
+        const said = un.intent === 'shop.enter' ? nameIn(input.text) : '';
+        const lead = said
+          ? T(`Non trovo un negozio che si chiami «${said}». In quale vuoi entrare?`, `I can't find a shop called "${said}". Which one do you want?`)
+          : target
+            ? T(`Per aprire ${target.it} scegli prima il negozio:`, `To open ${target.en}, pick the shop first:`)
+            : T('In quale negozio vuoi entrare?', 'Which shop do you want to go into?');
+        const say = (s: Shop) => (target ? `${T('apri', 'open')} ${target.words[0]} ${T('di', 'of')} ${s.name}` : T(`entra nel negozio ${s.name}`, `go into the shop ${s.name}`));
+        return { ...base, intent: 'shop.choose', text: lead, items: shopChoices(shops, lang, say), more: { label: T('Tutti i negozi', 'All shops'), to: '/hq/shop-view' } };
+      }
+      if (found.length > 1 && found[0]!.score - found[1]!.score < 0.15) {
+        const say = (s: Shop) => (target ? `${T('apri', 'open')} ${target.words[0]} ${T('di', 'of')} ${s.name}` : T(`entra nel negozio ${s.name}`, `go into the shop ${s.name}`));
+        return { ...base, intent: 'shop.choose', text: T('Ho trovato più negozi con quel nome. Quale?', 'I found more than one shop with that name. Which one?'), items: shopChoices(found.map((x) => x.shop), lang, say) };
+      }
+      const shop = found[0]!.shop;
+      const to = target?.shop ?? '/centre';
+      if (person.inShopView && person.shopName === shop.name) {
+        return { ...base, text: target ? T(`Ecco ${target.it} di **${shop.name}**.`, `Here's ${target.en} for **${shop.name}**.`) : T(`Sei già in **${shop.name}**.`, `You're already in **${shop.name}**.`), effects: [{ type: 'navigate', to }] };
+      }
+      const r = await call<{ ok: boolean }>('POST', '/api/shop-view', { locationId: shop.id });
+      if (!r.ok) return { ...base, text: T(`Non riesco a entrare in **${shop.name}** in questo momento. Riprova tra poco.`, `I can't get into **${shop.name}** right now. Try again shortly.`) };
+      return {
+        ...base,
+        intent: 'shop.enter',
+        text: target
+          ? T(`Fatto: sei in **${shop.name}** e ti apro ${target.it}. Per tornare dimmi «torna in sede».`, `Done: you're in **${shop.name}** and here's ${target.en}. Say "back to head office" to return.`)
+          : T(`Fatto: sei in **${shop.name}** e lavori come il suo personale. Per tornare dimmi «torna in sede».`, `Done: you're in **${shop.name}**, working as its staff. Say "back to head office" to return.`),
+        effects: [{ type: 'session' }, { type: 'navigate', to }],
+        suggest: [T('Torna in sede', 'Back to head office'), T('Apri l’agenda', 'Open the agenda')],
+      };
+    }
+
+    case 'search':
+    case 'open.deal': {
+      const q = un.rest;
+      if (q.length < 2) return { ...base, intent: 'search.ask', text: T('Cosa cerco? Dimmi un nome: un negozio, una trattativa, un comune o un numero.', 'What should I look for? Give me a name: a shop, a deal, a town or a number.') };
+      const r = await call<{ results: SearchResult[] }>('GET', `/api/search?q=${encodeURIComponent(q.slice(0, 100))}`);
+      let results = r.ok ? r.data.results : [];
+      if (un.intent === 'open.deal') results = results.filter((x) => x.type === 'deal');
+      if (!results.length) {
+        return {
+          ...base,
+          text: T(
+            `Non trovo niente per «${q}». Prova con il nome del negozio, il comune o il numero della trattativa.`,
+            `Nothing found for "${q}". Try the shop's name, the town or the deal number.`,
+          ),
+          suggest: [T('Apri le trattative', 'Open the deals'), T('Apri i negozi', 'Open the shops')],
+        };
+      }
+      if (results.length === 1 || (un.intent === 'open.deal' && fold(results[0]!.title) === fold(q))) {
+        const x = results[0]!;
+        return { ...base, text: T(`Ecco **${x.title}**.`, `Here's **${x.title}**.`), effects: [{ type: 'navigate', to: x.link }] };
+      }
+      const kind: Record<string, [string, string]> = { deal: ['Trattativa', 'Deal'], party: ['Persona o società', 'Party'], site: ['Sede di una trattativa', 'Site'], location: ['Negozio', 'Shop'], supply: ['Richiesta', 'Request'], user: ['Persona', 'Person'] };
+      return {
+        ...base,
+        text: T(`Ho trovato **${results.length}** risultati per «${q}». Quale apro?`, `I found **${results.length}** results for "${q}". Which one?`),
+        items: results.slice(0, 6).map((x) => ({ title: x.title, sub: `${(kind[x.type] ?? ['', ''])[lang === 'en' ? 1 : 0]} · ${x.subtitle}`, to: x.link })),
+      };
+    }
+
+    case 'create.deal':
+      return { ...base, text: T('Ti apro il modulo per una nuova trattativa: bastano nome, comune e tipo di attività.', 'Opening the form for a new deal: name, town and type of business are enough.'), effects: [{ type: 'navigate', to: '/hq/deals?new=1' }] };
+    case 'create.shop':
+      return { ...base, text: T('Ti apro **Nuovo negozio**: scegli se aggiungerlo tu o mandargli un invito.', 'Opening **New shop**: add it yourself or send them an invitation.'), effects: [{ type: 'navigate', to: '/hq/locations?new=1' }] };
+    case 'create.user':
+      return { ...base, text: T('Ti apro **Aggiungi una persona** in Utenti e accessi.', 'Opening **Add a person** in Users and access.'), effects: [{ type: 'navigate', to: '/hq/users?new=1' }] };
+    case 'create.request':
+      return { ...base, text: T('Ti apro una nuova richiesta di materiale per un negozio.', 'Opening a new materials request for a shop.'), effects: [{ type: 'navigate', to: '/hq/requests?new=1' }] };
+
+    case 'notifications': {
+      const r = await call<{ items: CommandNote[]; unread: number }>('GET', '/api/notifications');
+      if (!r.ok) return null;
+      const unread = r.data.items.filter((n) => !n.readAt);
+      if (!unread.length) return { ...base, text: T('Nessuna notifica nuova: sei in pari. ✅', 'No new notifications: you are all caught up. ✅') };
+      return {
+        ...base,
+        text: T(`Hai **${plural(r.data.unread, 'notifica nuova', 'notifiche nuove')}**. Le più recenti:`, `You have **${plural(r.data.unread, 'new notification', 'new notifications')}**. The latest:`),
+        notes: unread.slice(0, 5),
+        suggest: [T('Segna tutte come lette', 'Mark all as read')],
+      };
+    }
+
+    case 'notifications.readAll': {
+      const r = await call<{ unread: number }>('GET', '/api/notifications');
+      const n = r.ok ? r.data.unread : 0;
+      if (!n) return { ...base, text: T('Non ci sono notifiche da segnare: sono già tutte lette.', 'Nothing to mark: they are all read already.') };
+      return {
+        ...base,
+        text: T(`Segno come lette **${plural(n, 'notifica', 'notifiche')}**?`, `Mark **${plural(n, 'notification', 'notifications')}** as read?`),
+        confirm: { token: ask(input.userId, 'notifications.readAll', lang), title: T('Segna tutte come lette', 'Mark all as read'), detail: T('Restano nella campanella, solo senza il pallino.', 'They stay in the bell, just without the dot.'), confirmLabel: T('Sì, segna', 'Yes, mark them'), cancelLabel: T('No', 'No') },
+      };
+    }
+
+    case 'status.approvals': {
+      const home = await call<Home>('GET', '/api/home');
+      if (!home.ok) return null;
+      const a = home.data.awaiting;
+      if (!a.length) return { ...base, text: T(`Nessuna approvazione ti aspetta, ${name || 'Miko'}: tutto in ordine. ✅`, `Nothing is waiting for your approval, ${name || 'Miko'}. All clear. ✅`), more: { label: T('Apri le approvazioni', 'Open approvals'), to: '/hq/approvals' } };
+      const oldest = a[0]!;
+      const many = a.length >= 8 ? T('almeno 8', 'at least 8') : String(a.length);
+      return {
+        ...base,
+        text: T(
+          `Hai **${many} ${a.length === 1 ? 'approvazione' : 'approvazioni'}** in attesa. La più vecchia è **${oldest.name}** (versione ${oldest.versionNo}${oldest.amountCents ? `, ${money(oldest.amountCents, lang)}` : ''}), in attesa ${relativeDays(oldest.createdAt, lang)}.`,
+          `You have **${many} ${a.length === 1 ? 'approval' : 'approvals'}** waiting. The oldest is **${oldest.name}** (version ${oldest.versionNo}${oldest.amountCents ? `, ${money(oldest.amountCents, lang)}` : ''}), waiting ${relativeDays(oldest.createdAt, lang)}.`,
+        ),
+        items: a.slice(0, 6).map((x) => ({ title: `${x.name} · v${x.versionNo}`, sub: x.number, right: x.amountCents ? money(x.amountCents, lang) : undefined, to: `/hq/approvals?version=${x.versionId}` })),
+        more: { label: T('Apri le approvazioni', 'Open approvals'), to: '/hq/approvals' },
+        suggest: [T('Trattative in ritardo', 'Overdue deals'), T('Com’è andata oggi?', 'How did today go?')],
+      };
+    }
+
+    case 'status.overdue': {
+      const home = await call<Home>('GET', '/api/home');
+      if (!home.ok) return null;
+      const o = home.data.overdue;
+      if (!o.length) return { ...base, text: T('Nessuna trattativa in ritardo: tutte le prossime azioni sono in tempo. 👍', 'No overdue deals: every next action is on time. 👍'), more: { label: T('Apri le acquisizioni', 'Open acquisitions'), to: '/hq/buying' } };
+      return {
+        ...base,
+        text:
+          o.length === 1
+            ? T('C’è **1 trattativa in ritardo** sulla prossima azione:', '**1 deal is overdue** on its next action:')
+            : T(`Ci sono **${o.length} trattative in ritardo** sulla prossima azione. Eccole, dalla più indietro:`, `**${o.length} deals are overdue** on their next action. Most overdue first:`),
+        items: o.slice(0, 6).map((d) => ({ title: d.name, sub: [d.nextActionText, d.ownerName].filter(Boolean).join(' · '), right: relativeDays(d.nextActionDue, lang), tone: 'danger' as Tone, to: `/hq/deals/${d.id}` })),
+        more: { label: T('Apri le acquisizioni', 'Open acquisitions'), to: '/hq/buying' },
+        suggest: [T('Cosa devo approvare?', 'What do I need to approve?')],
+      };
+    }
+
+    case 'status.expiring': {
+      const home = await call<Home>('GET', '/api/home');
+      if (!home.ok) return null;
+      const e = home.data.expiring;
+      if (!e.length) return { ...base, text: T('Nessuna offerta in scadenza nei prossimi giorni.', 'No offers expiring in the coming days.') };
+      return {
+        ...base,
+        text: T(`**${plural(e.length, 'offerta scade', 'offerte scadono')}** a breve:`, `**${plural(e.length, 'offer expires', 'offers expire')}** soon:`),
+        items: e.map((x) => ({ title: `${x.name} · v${x.versionNo}`, sub: x.number, right: new Date(x.validUntil).toLocaleDateString(lang === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' }), tone: 'warning' as Tone, to: `/hq/deals/${x.id}?tab=offers` })),
+      };
+    }
+
+    case 'status.today': {
+      const home = await call<Home>('GET', '/api/home');
+      if (!home.ok) return null;
+      const h = home.data;
+      const parts: string[] = [];
+      if (h.awaiting.length) parts.push(T(`**${plural(h.awaiting.length, 'approvazione', 'approvazioni')}** da decidere`, `**${plural(h.awaiting.length, 'approval', 'approvals')}** to decide`));
+      if (h.overdue.length) parts.push(T(`**${plural(h.overdue.length, 'trattativa', 'trattative')}** in ritardo`, `**${plural(h.overdue.length, 'deal', 'deals')}** overdue`));
+      if (h.contracts?.toReview) parts.push(T(`**${plural(h.contracts.toReview, 'contratto', 'contratti')}** da controllare`, `**${plural(h.contracts.toReview, 'contract', 'contracts')}** to review`));
+      if (h.supplies?.toDecide) parts.push(T(`**${plural(h.supplies.toDecide, 'richiesta', 'richieste')}** di materiale da decidere`, `**${plural(h.supplies.toDecide, 'materials request', 'materials requests')}** to decide`));
+      const lead = parts.length ? T(`Oggi ti aspettano ${parts.join(', ')}.`, `Today you have ${parts.join(', ')}.`) : T('Niente di urgente oggi: nessuna decisione in attesa. ✅', 'Nothing urgent today: no decisions waiting. ✅');
+      const next = h.myActions.slice(0, 5);
+      return {
+        ...base,
+        text: next.length ? `${lead}\n${T('Le tue prossime azioni:', 'Your next actions:')}` : lead,
+        items: next.map((d) => ({ title: d.nextActionText ?? d.name, sub: d.name, right: d.nextActionDue ? new Date(d.nextActionDue).toLocaleDateString(lang === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' }) : undefined, tone: d.nextActionDue && new Date(d.nextActionDue).getTime() < Date.now() ? ('danger' as Tone) : undefined, to: `/hq/deals/${d.id}` })),
+        suggest: [T('Cosa devo approvare?', 'What do I need to approve?'), T('Com’è andata oggi?', 'How did today go?')],
+      };
+    }
+
+    case 'status.deals': {
+      const [buy, home] = await Promise.all([call<Buying>('GET', '/api/buying'), call<Home>('GET', '/api/home')]);
+      if (!buy.ok) return null;
+      const c = buy.data.counts;
+      const s = c.byStep;
+      const steps = [
+        [s.registration, T('nuovi da guardare', 'new to look at')],
+        [s.evaluation, T('in valutazione', 'in evaluation')],
+        [s.mandate, T('al mandato', 'at the mandate')],
+        [s.financial, T('sui numeri', 'on the numbers')],
+        [s.agreement, T('all’accordo', 'at the agreement')],
+      ].filter(([n]) => Number(n) > 0) as [number, string][];
+      const overdue = home.ok ? home.data.overdue.length : 0;
+      return {
+        ...base,
+        text: T(
+          `Stai acquisendo **${plural(c.active, 'negozio', 'negozi')}**${steps.length ? `: ${steps.map(([n, l]) => `${n} ${l}`).join(', ')}` : ''}.${c.attention ? ` **${c.attention}** ${c.attention === 1 ? 'chiede' : 'chiedono'} attenzione.` : ''}${c.doneThisYear ? ` Quest’anno ne hai già chiusi **${c.doneThisYear}**. 🎉` : ''}`,
+          `You're acquiring **${plural(c.active, 'shop', 'shops')}**${steps.length ? `: ${steps.map(([n, l]) => `${n} ${l}`).join(', ')}` : ''}.${c.attention ? ` **${c.attention}** need${c.attention === 1 ? 's' : ''} attention.` : ''}${c.doneThisYear ? ` You've already closed **${c.doneThisYear}** this year. 🎉` : ''}`,
+        ),
+        cards: [
+          { label: T('In corso', 'In progress'), value: String(c.active), to: '/hq/buying' },
+          { label: T('Da guardare', 'Need attention'), value: String(c.attention), tone: c.attention ? 'warning' : undefined, to: '/hq/buying?view=attention' },
+          { label: T('In ritardo', 'Overdue'), value: String(overdue), tone: overdue ? 'danger' : undefined, to: '/hq/buying?view=attention' },
+          { label: T('Conclusi quest’anno', 'Closed this year'), value: String(c.doneThisYear), tone: c.doneThisYear ? 'success' : undefined, to: '/hq/buying?view=done' },
+        ],
+        more: { label: T('Apri le acquisizioni', 'Open acquisitions'), to: '/hq/buying' },
+        suggest: overdue ? [T('Quali sono in ritardo?', 'Which are overdue?')] : undefined,
+      };
+    }
+
+    case 'status.shops': {
+      const home = await call<Home>('GET', '/api/home');
+      if (!home.ok || !home.data.shops) return null;
+      const s = home.data.shops;
+      const active = s.active ?? 0;
+      const opening = s.onboarding ?? 0;
+      const suspended = s.suspended ?? 0;
+      return {
+        ...base,
+        text: T(
+          `Nella rete ci sono **${plural(active, 'negozio aperto', 'negozi aperti')}**${opening ? ` e **${opening} in apertura**` : ''}${suspended ? `; ${suspended} ${suspended === 1 ? 'è sospeso' : 'sono sospesi'}` : ''}.`,
+          `The network has **${plural(active, 'open shop', 'open shops')}**${opening ? ` and **${opening} opening**` : ''}${suspended ? `; ${suspended} suspended` : ''}.`,
+        ),
+        cards: [
+          { label: T('Aperti', 'Open'), value: String(active), tone: 'success', to: '/hq/locations' },
+          { label: T('In apertura', 'Opening'), value: String(opening), tone: opening ? 'accent' : undefined, to: '/hq/locations' },
+        ],
+        more: { label: T('Apri i negozi', 'Open shops'), to: '/hq/locations' },
+        suggest: [T('Entra in un negozio', 'Go into a shop')],
+      };
+    }
+
+    case 'status.supplies': {
+      const home = await call<Home>('GET', '/api/home');
+      if (!home.ok || !home.data.supplies) return null;
+      const s = home.data.supplies;
+      const total = s.toDecide + s.toShip + s.issues;
+      return {
+        ...base,
+        text: total
+          ? T(
+              `Richieste di materiale: **${s.toDecide} da decidere**, **${s.toShip} da spedire**${s.issues ? ` e **${s.issues} con un problema** di consegna` : ''}.`,
+              `Materials requests: **${s.toDecide} to decide**, **${s.toShip} to ship**${s.issues ? ` and **${s.issues} with a delivery problem**` : ''}.`,
+            )
+          : T('Nessuna richiesta di materiale in attesa. ✅', 'No materials requests waiting. ✅'),
+        cards: [
+          { label: T('Da decidere', 'To decide'), value: String(s.toDecide), tone: s.toDecide ? 'accent' : undefined, to: '/hq/requests' },
+          { label: T('Da spedire', 'To ship'), value: String(s.toShip), to: '/hq/requests' },
+          { label: T('Problemi', 'Problems'), value: String(s.issues), tone: s.issues ? 'danger' : undefined, to: '/hq/requests' },
+        ],
+        more: { label: T('Apri le richieste', 'Open requests'), to: '/hq/requests' },
+      };
+    }
+
+    case 'status.contracts': {
+      const home = await call<Home>('GET', '/api/home');
+      if (!home.ok || !home.data.contracts) return null;
+      const c = home.data.contracts;
+      return {
+        ...base,
+        text: T(
+          `Contratti ODIENS: **${c.toReview} da controllare**${c.docsRequired ? `, ${c.docsRequired} in attesa di documenti` : ''}, ${c.inProgress} in lavorazione${c.delayed ? ` e **${plural(c.delayed, 'consegna', 'consegne')} in ritardo**` : ''}.`,
+          `ODIENS contracts: **${c.toReview} to review**${c.docsRequired ? `, ${c.docsRequired} waiting for documents` : ''}, ${c.inProgress} in progress${c.delayed ? ` and **${plural(c.delayed, 'late delivery', 'late deliveries')}**` : ''}.`,
+        ),
+        cards: [
+          { label: T('Da controllare', 'To review'), value: String(c.toReview), tone: c.toReview ? 'accent' : undefined, to: '/hq/reservations' },
+          { label: T('In lavorazione', 'In progress'), value: String(c.inProgress), to: '/hq/deliveries' },
+          { label: T('Consegne in ritardo', 'Late deliveries'), value: String(c.delayed), tone: c.delayed ? 'danger' : undefined, to: '/hq/deliveries' },
+        ],
+        more: { label: T('Apri l’ufficio contratti', 'Open the contracts office'), to: '/hq/reservations' },
+      };
+    }
+
+    case 'status.commissions': {
+      const home = await call<Home>('GET', '/api/home');
+      if (!home.ok || !home.data.commissions) return null;
+      const c = home.data.commissions;
+      return {
+        ...base,
+        text: T(
+          `Provvigioni: **${c.toApprove} da approvare** (${money(c.toApproveCents, lang)})${c.readyToPay ? `, **${money(c.readyCents, lang)} pronti da pagare** a ${plural(c.readyToPay, 'negozio', 'negozi')}` : ''}${c.awaitingCents ? ` e ${money(c.awaitingCents, lang)} in attesa del bonifico` : ''}. Le approvi tu dalla pagina.`,
+          `Commissions: **${c.toApprove} to approve** (${money(c.toApproveCents, lang)})${c.readyToPay ? `, **${money(c.readyCents, lang)} ready to pay** to ${plural(c.readyToPay, 'shop', 'shops')}` : ''}${c.awaitingCents ? ` and ${money(c.awaitingCents, lang)} waiting for the transfer` : ''}. You approve them on the page.`,
+        ),
+        cards: [
+          { label: T('Da approvare', 'To approve'), value: money(c.toApproveCents, lang), tone: c.toApprove ? 'accent' : undefined, to: '/hq/commissions' },
+          { label: T('Pronti da pagare', 'Ready to pay'), value: money(c.readyCents, lang), to: '/hq/commissions/payments' },
+        ],
+        more: { label: T('Apri le provvigioni', 'Open commissions'), to: '/hq/commissions' },
+      };
+    }
+
+    case 'status.takings': {
+      const { month, said } = monthOf(f, input.today);
+      const r = await call<Takings>('GET', `/api/hq/telemed/summary?month=${month}`);
+      if (!r.ok) return null;
+      const t = r.data.totals;
+      const when = said ? monthName(month, lang) : T('questo mese', 'this month');
+      if (!t.totalCents) return { ...base, text: T(`Per ${when} non c’è ancora nessun incasso di telemedicina registrato.`, `No telemedicine takings recorded for ${when} yet.`), more: { label: T('Apri gli incassi', 'Open takings'), to: '/hq/telemedicina' } };
+      const top = r.data.rows.filter((x) => x.totalCents > 0).slice(0, 3);
+      const list = (xs: [number, string, string][]) => {
+        const parts = xs.filter(([n]) => n > 0).map(([n, one, many]) => plural(n, one, many));
+        return parts.length ? `${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} ${lang === 'en' ? 'and' : 'e'} ${parts[parts.length - 1]}` : parts[0]}.` : '';
+      };
+      const what = {
+        it: list([[t.tests, 'test', 'test'], [t.bundles, 'test con consulto', 'test con consulto'], [t.areas, 'area di Screening 112', 'aree di Screening 112'], [t.consults, 'consulto', 'consulti']]).replace(/^./, (c) => c.toUpperCase()),
+        en: list([[t.tests, 'test', 'tests'], [t.bundles, 'test with consultation', 'tests with consultation'], [t.areas, 'Screening 112 area', 'Screening 112 areas'], [t.consults, 'consultation', 'consultations']]).replace(/^./, (c) => c.toUpperCase()),
+      };
+      return {
+        ...base,
+        text: T(
+          `${said ? `A ${when}` : 'Questo mese'} la telemedicina vale **${money(t.totalCents, lang)}**: **${money(t.paidCents, lang)} incassati**${t.dueCents ? ` e ${money(t.dueCents, lang)} ancora da incassare` : ', tutto incassato'}. ${what.it}${top[0] ? ` Il negozio più attivo è **${top[0].name}** (${money(top[0].totalCents, lang)}).` : ''}`,
+          `${said ? `In ${when}` : 'This month'} telemedicine is worth **${money(t.totalCents, lang)}**: **${money(t.paidCents, lang)} collected**${t.dueCents ? ` and ${money(t.dueCents, lang)} still to collect` : ', all collected'}. ${what.en}${top[0] ? ` The busiest shop is **${top[0].name}** (${money(top[0].totalCents, lang)}).` : ''}`,
+        ),
+        cards: [
+          { label: T('Totale', 'Total'), value: money(t.totalCents, lang), to: '/hq/telemedicina' },
+          { label: T('Incassato', 'Collected'), value: money(t.paidCents, lang), tone: 'success', to: '/hq/telemedicina' },
+          { label: T('Da incassare', 'To collect'), value: money(t.dueCents, lang), tone: t.dueCents ? 'warning' : undefined, to: '/hq/telemedicina' },
+        ],
+        items: top.length > 1 ? top.map((x, i) => ({ title: `${i + 1}. ${x.name}`, right: money(x.totalCents, lang), to: '/hq/telemedicina' })) : undefined,
+        more: { label: T('Apri gli incassi', 'Open takings'), to: '/hq/telemedicina' },
+        suggest: said ? undefined : [T('E il mese scorso?', 'And last month?')],
+      };
+    }
+
+    case 'status.clinical': {
+      const [home, alerts] = await Promise.all([call<Home>('GET', '/api/home'), call<{ items?: unknown[] }>('GET', '/api/hq/checkups?alerts=only')]);
+      if (!home.ok || !home.data.care) return null;
+      const c = home.data.care;
+      const list = alerts.ok ? ((alerts.data as { items?: unknown[] }).items ?? []) : [];
+      const n = list.length;
+      return {
+        ...base,
+        text: T(
+          `Area clinica: **${plural(c.teleWaiting, 'consulto', 'consulti')} da programmare**${c.teleScheduled ? `, ${c.teleScheduled} in programma` : ''}. Questo mese **${plural(c.screeningsMonth, 'AUDIOTEST', 'AUDIOTEST')}** completati${c.referMonth ? `, ${c.referMonth} da approfondire` : ''}.${n ? ` **${plural(n, 'Screening 112', 'Screening 112')}** con avvisi rossi da guardare.` : ''}`,
+          `Clinical area: **${plural(c.teleWaiting, 'consultation', 'consultations')} to schedule**${c.teleScheduled ? `, ${c.teleScheduled} scheduled` : ''}. This month **${plural(c.screeningsMonth, 'AUDIOTEST', 'AUDIOTESTs')}** completed${c.referMonth ? `, ${c.referMonth} to look into` : ''}.${n ? ` **${plural(n, 'Screening 112 check-up', 'Screening 112 check-ups')}** with red warnings to look at.` : ''}`,
+        ),
+        cards: [
+          { label: T('Consulti da programmare', 'Consults to schedule'), value: String(c.teleWaiting), tone: c.teleWaiting ? 'accent' : undefined, to: '/hq/tele' },
+          { label: T('AUDIOTEST del mese', 'AUDIOTESTs this month'), value: String(c.screeningsMonth), to: '/hq/screenings' },
+          { label: T('Avvisi Screening 112', 'Screening 112 warnings'), value: String(n), tone: n ? 'danger' : undefined, to: '/hq/screening112' },
+        ],
+        more: { label: T('Apri l’area clinica', 'Open the clinical area'), to: '/hq/tele' },
+      };
+    }
+
+    case 'brief': {
+      const { month } = monthOf('', input.today);
+      const [home, buy, takings] = await Promise.all([call<Home>('GET', '/api/home'), call<Buying>('GET', '/api/buying'), call<Takings>('GET', `/api/hq/telemed/summary?month=${month}`)]);
+      if (!home.ok) return null;
+      const h = home.data;
+      const lines: string[] = [];
+      const hello = `${greetingFor(lang, hour)}${name ? `, ${name}` : ''}! ${T('Ecco il punto di oggi:', "Here's today's picture:")}`;
+      const decisions = h.awaiting.length;
+      lines.push(
+        decisions
+          ? T(`**${plural(decisions, 'approvazione', 'approvazioni')}** ${decisions === 1 ? 'aspetta' : 'aspettano'} una tua decisione.`, `**${plural(decisions, 'approval', 'approvals')}** ${decisions === 1 ? 'is' : 'are'} waiting for your decision.`)
+          : T('Nessuna approvazione in attesa.', 'No approvals waiting.'),
+      );
+      if (buy.ok) {
+        const c = buy.data.counts;
+        lines.push(T(`Stai acquisendo **${plural(c.active, 'negozio', 'negozi')}**${h.overdue.length ? `, **${h.overdue.length}** con un’azione in ritardo` : ', tutti in tempo'}.`, `You're acquiring **${plural(c.active, 'shop', 'shops')}**${h.overdue.length ? `, **${h.overdue.length}** with an overdue action` : ', all on time'}.`));
+      }
+      if (h.contracts && (h.contracts.toReview || h.contracts.delayed)) lines.push(T(`Ufficio contratti: **${h.contracts.toReview} da controllare**${h.contracts.delayed ? `, ${plural(h.contracts.delayed, 'consegna', 'consegne')} in ritardo` : ''}.`, `Contracts office: **${h.contracts.toReview} to review**${h.contracts.delayed ? `, ${plural(h.contracts.delayed, 'late delivery', 'late deliveries')}` : ''}.`));
+      if (h.care?.teleWaiting) lines.push(T(`**${plural(h.care.teleWaiting, 'consulto', 'consulti')}** di teleaudiologia da programmare.`, `**${plural(h.care.teleWaiting, 'teleaudiology consultation', 'teleaudiology consultations')}** to schedule.`));
+      if (h.supplies?.toDecide) lines.push(T(`**${plural(h.supplies.toDecide, 'richiesta', 'richieste')}** di materiale da decidere.`, `**${plural(h.supplies.toDecide, 'materials request', 'materials requests')}** to decide.`));
+      if (takings.ok && takings.data.totals.totalCents) lines.push(T(`Telemedicina questo mese: **${money(takings.data.totals.totalCents, lang)}**, di cui ${money(takings.data.totals.paidCents, lang)} già incassati.`, `Telemedicine this month: **${money(takings.data.totals.totalCents, lang)}**, ${money(takings.data.totals.paidCents, lang)} already collected.`));
+      return {
+        ...base,
+        text: `${hello}\n${lines.map((l) => `- ${l}`).join('\n')}`,
+        cards: [
+          { label: T('Da approvare', 'To approve'), value: String(decisions), tone: decisions ? 'accent' : undefined, to: '/hq/approvals' },
+          { label: T('In ritardo', 'Overdue'), value: String(h.overdue.length), tone: h.overdue.length ? 'danger' : undefined, to: '/hq/buying?view=attention' },
+          ...(h.contracts ? [{ label: T('Contratti da controllare', 'Contracts to review'), value: String(h.contracts.toReview), tone: h.contracts.toReview ? ('accent' as Tone) : undefined, to: '/hq/reservations' }] : []),
+          ...(takings.ok ? [{ label: T('Telemedicina del mese', 'Telemedicine this month'), value: money(takings.data.totals.totalCents, lang), to: '/hq/telemedicina' }] : []),
+        ],
+        suggest: [decisions ? T('Cosa devo approvare?', 'What do I need to approve?') : T('Quante trattative abbiamo?', 'How many deals do we have?'), h.overdue.length ? T('Trattative in ritardo', 'Overdue deals') : T('Quanto abbiamo incassato?', 'How much did we take?')],
+      };
+    }
+  }
+  return null;
+}
+
+/** "Sì" to a confirmation card: does it, as the person (same session, same permissions). */
+export async function confirmCommand(token: string, userId: string, yes: boolean, call: Call): Promise<CommandReply> {
+  const p = pending.get(token);
+  const lang: Lang = p?.lang ?? 'it';
+  const T = (it: string, en: string) => tr(lang, it, en);
+  if (!p || p.userId !== userId || p.expires < Date.now()) {
+    return { intent: 'confirm.expired', lang, text: T('Questa richiesta è scaduta: ridimmela e la rifaccio.', 'That request has expired: ask me again and I will do it.') };
+  }
+  pending.delete(token);
+  if (!yes) return { intent: 'confirm.no', lang, text: T('Va bene, non faccio niente.', "Okay, I won't do anything.") };
+  if (p.action === 'notifications.readAll') {
+    const r = await call('POST', '/api/notifications/read', {});
+    if (!r.ok) return { intent: 'confirm.failed', lang, text: T('Non ci sono riuscito, riprova tra un attimo.', "That didn't work, try again in a moment.") };
+    return { intent: 'notifications.readAll.done', lang, text: T('Fatto: tutte le notifiche sono segnate come lette. ✅', 'Done: all notifications are marked as read. ✅'), effects: [{ type: 'session' }] };
+  }
+  return { intent: 'confirm.unknown', lang, text: T('Non so più cosa dovevo fare: ridimmelo.', 'I lost track of that: ask me again.') };
+}
+
+/** The closest commands to a sentence nobody understood (for a kind "did you mean…?"). */
+export function nearCommands(text: string, lang: Lang): string[] {
+  const f = fold(text);
+  const out: string[] = [];
+  const add = (it: string, en: string) => out.push(tr(lang, it, en));
+  const place = placeIn(normalise(text));
+  if (place) {
+    if (place.hq || place.shop) add(`Apri ${place.it}`, `Open ${place.en}`);
+    if (['deals', 'buying'].includes(place.id)) add('Quante trattative abbiamo?', 'How many deals do we have?');
+    if (place.id === 'approvals') add('Cosa devo approvare?', 'What do I need to approve?');
+    if (place.id === 'takings') add('Quanto abbiamo incassato questo mese?', 'How much did we take this month?');
+  }
+  if (/negozi|shop|store|farmacia/.test(f)) add('Entra in un negozio', 'Go into a shop');
+  for (const [it, en] of [
+    ['Com’è andata oggi?', 'How did today go?'],
+    ['Cosa devo approvare?', 'What do I need to approve?'],
+    ['Cosa puoi fare?', 'What can you do?'],
+  ] as const)
+    if (out.length < 3 && !out.includes(tr(lang, it, en))) add(it, en);
+  return out.slice(0, 3);
+}

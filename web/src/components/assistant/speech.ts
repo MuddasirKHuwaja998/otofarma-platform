@@ -50,7 +50,10 @@ let active: { rec: Recognition; finish: (keep: boolean) => void } | null = null;
  * heard so far count when the person stops before the browser marks them final (common on phones); a start refused
  * because the last one is still closing is tried again once.
  */
-export function listen(handlers: { onPartial: (text: string) => void; onFinal: (text: string) => void; onError: (code: string) => void; onEnd: () => void }): Listening | null {
+export function listen(
+  handlers: { onPartial: (text: string) => void; onFinal: (text: string) => void; onError: (code: string) => void; onEnd: () => void },
+  lang: 'it' | 'en' = 'it',
+): Listening | null {
   const C = ctor();
   if (!C) return null;
   active?.rec.abort();
@@ -76,7 +79,7 @@ export function listen(handlers: { onPartial: (text: string) => void; onFinal: (
 
   const make = () => {
     const r = new C();
-    r.lang = 'it-IT';
+    r.lang = lang === 'en' ? 'en-GB' : 'it-IT';
     r.interimResults = true;
     r.continuous = false;
     r.maxAlternatives = 1;
@@ -161,17 +164,25 @@ export function listen(handlers: { onPartial: (text: string) => void; onFinal: (
   };
 }
 
-let voice: SpeechSynthesisVoice | null = null;
-function italianVoice(): SpeechSynthesisVoice | null {
-  if (voice) return voice;
+const voices: Partial<Record<'it' | 'en', SpeechSynthesisVoice | null>> = {};
+/** The device's nicest voice for the language (natural voices first when the device has them). */
+function voiceFor(lang: 'it' | 'en'): SpeechSynthesisVoice | null {
+  if (voices[lang] !== undefined) return voices[lang]!;
   const all = window.speechSynthesis.getVoices();
-  const it = all.filter((v) => v.lang?.toLowerCase().startsWith('it'));
-  // The nicer, natural voices first when the device has them.
-  const pref = ['Google italiano', 'Alice', 'Federica', 'Elsa', 'Isabella', 'Paola', 'Microsoft Elsa', 'Microsoft Isabella', 'Luca', 'Diego'];
-  voice = pref.map((n) => it.find((v) => v.name.includes(n))).find(Boolean) ?? it.find((v) => v.localService) ?? it[0] ?? null;
-  return voice;
+  const mine = all.filter((v) => v.lang?.toLowerCase().startsWith(lang));
+  const pref =
+    lang === 'en'
+      ? ['Google UK English Female', 'Google US English', 'Serena', 'Kate', 'Samantha', 'Daniel', 'Microsoft Sonia', 'Microsoft Libby', 'Microsoft Aria', 'Microsoft Jenny']
+      : ['Google italiano', 'Alice', 'Federica', 'Elsa', 'Isabella', 'Paola', 'Microsoft Elsa', 'Microsoft Isabella', 'Luca', 'Diego'];
+  const v = pref.map((n) => mine.find((x) => x.name.includes(n))).find(Boolean) ?? mine.find((x) => x.localService) ?? mine[0] ?? null;
+  if (all.length) voices[lang] = v;
+  return v;
 }
-if (canSpeak()) window.speechSynthesis.onvoiceschanged = () => (voice = null);
+if (canSpeak())
+  window.speechSynthesis.onvoiceschanged = () => {
+    delete voices.it;
+    delete voices.en;
+  };
 
 /** Plain words for the voice: no formatting, no emoji, arrows read as "poi". */
 export function speakable(text: string): string {
@@ -244,7 +255,7 @@ export function primeSpeech() {
  * cancelling the last one, so after a cancel it waits a moment; an answer interrupted by a newer one never reports
  * the end of the newer one.
  */
-export function speak(text: string, handlers: { onStart?: () => void; onEnd?: () => void } = {}) {
+export function speak(text: string, handlers: { onStart?: () => void; onEnd?: () => void; lang?: 'it' | 'en' } = {}) {
   if (!canSpeak()) return;
   const synth = window.speechSynthesis;
   const id = ++speech;
@@ -252,7 +263,8 @@ export function speak(text: string, handlers: { onStart?: () => void; onEnd?: ()
   if (busy) synth.cancel();
   const parts = pieces(text);
   if (!parts.length) return;
-  const v = italianVoice();
+  const lang = handlers.lang ?? 'it';
+  const v = voiceFor(lang);
   let started = false;
   const done = () => {
     if (id === speech) handlers.onEnd?.();
@@ -261,7 +273,7 @@ export function speak(text: string, handlers: { onStart?: () => void; onEnd?: ()
     if (id !== speech) return;
     if (k >= parts.length) return done();
     const u = new SpeechSynthesisUtterance(parts[k]!);
-    u.lang = 'it-IT';
+    u.lang = lang === 'en' ? 'en-GB' : 'it-IT';
     if (v) u.voice = v;
     u.rate = 1.02;
     u.pitch = 1.05;

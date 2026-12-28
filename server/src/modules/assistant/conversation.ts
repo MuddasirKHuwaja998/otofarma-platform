@@ -1,6 +1,7 @@
 import type { Engine, Hit } from './engine.js';
 import { decide, LINES, say, sayOne, THRESHOLDS } from './fallback.js';
 import type { Audience, KbEntry } from './knowledge.js';
+import type { CommandReply, Lang } from './commands.js';
 import { fold } from './nlp.js';
 import { fillSmallTalk, greetingNow, matchSmallTalk, stripGreeting } from './smalltalk.js';
 
@@ -35,7 +36,7 @@ export interface Choice {
   title: string;
 }
 
-export type ReplyKind = 'answer' | 'clarify' | 'suggest' | 'none' | 'out_of_scope' | 'smalltalk' | 'more' | 'related';
+export type ReplyKind = 'answer' | 'clarify' | 'suggest' | 'none' | 'out_of_scope' | 'smalltalk' | 'more' | 'related' | 'command';
 
 export interface Reply {
   kind: ReplyKind;
@@ -51,6 +52,10 @@ export interface Reply {
   corrected?: [string, string][];
   /** There is a longer explanation ("Spiegami meglio" is offered). */
   more?: boolean;
+  /** Things to say next, offered as chips (the Owner's commands). */
+  suggest?: string[];
+  /** An Owner's command, done or answered (commands.ts). */
+  command?: CommandReply;
 }
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -143,8 +148,30 @@ const suits = (e: KbEntry, p: Person) => p.isOwner || !e.aud.length || e.aud.inc
 
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
 
+/** The Owner's first message: what Oto can do for him, by voice or typing, in his language. */
+function ownerHello(person: Person, now: Date, lang: Lang): Reply {
+  const name = person.firstName;
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', hour12: false }).format(now));
+  if (lang === 'en') {
+    const g = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    return {
+      kind: 'smalltalk',
+      text: [`${g}${name ? `, ${name}` : ''}! 👋 I'm **Oto**.`, 'Tell me what you need, by voice 🎤 or typing, in English or Italian: I open pages, go into shops, find deals and give you the numbers of the moment.', person.inShopView && person.shopName ? `You're in **${person.shopName}** right now.` : ''].filter(Boolean).join('\n'),
+      suggest: ['How did today go?', 'What do I need to approve?', 'Go into a shop', 'What can you do?'],
+      feedback: false,
+    };
+  }
+  return {
+    kind: 'smalltalk',
+    text: [`${greetingNow(now)}${name ? `, ${name}` : ''}! 👋 Sono **Oto**.`, 'Dimmi cosa ti serve, a voce 🎤 o per scritto, in italiano o in inglese: apro le pagine, entro nei negozi, trovo le trattative e ti do i numeri del momento.', person.inShopView && person.shopName ? `Adesso sei in **${person.shopName}**.` : ''].filter(Boolean).join('\n'),
+    suggest: ['Com’è andata oggi?', 'Cosa devo approvare?', 'Entra in un negozio', 'Cosa puoi fare?'],
+    feedback: false,
+  };
+}
+
 /** The first message when the chat opens: by name, by role, and with what people ask most on this page. */
-export function hello(engine: Engine, person: Person, page?: string | null, now = new Date()): Reply {
+export function hello(engine: Engine, person: Person, page?: string | null, now = new Date(), lang?: Lang): Reply {
+  if (person.isOwner && lang) return ownerHello(person, now, lang);
   const area = areaOf(page);
   const name = person.firstName;
   const lines = [`${greetingNow(now)}${name ? `, ${name}` : ''}! 👋 Sono **Oto**, l’assistente della piattaforma.`];

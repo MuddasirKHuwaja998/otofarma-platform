@@ -14,8 +14,8 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { greetName } from "@oto/shared";
 import { setAuthProblemHandler } from "./lib/api";
+import { introReady } from "./lib/intro";
 import { useSession } from "./lib/session";
 import { useTheme } from "./lib/theme";
 import { InvitePage } from "./pages/auth/InvitePage";
@@ -198,24 +198,6 @@ const ClientFormPage = named(
   "ClientFormPage",
 );
 
-/**
- * Tells the opening screen (/intro.js) that the app is ready to be shown, and who is here: it finishes its sequence,
- * shows "Ciao, Miko! · Entra" when the chime needs a click, and lifts away. Called again after signing in, when the
- * chime of the opening rings.
- */
-function hidePreloader(info: { signedIn?: boolean; name?: string } = {}) {
-  if (window.otoIntro?.ready) {
-    window.otoIntro.ready(info);
-    return;
-  }
-  const el = document.getElementById("oto-preloader");
-  if (!el || el.dataset.leaving) return;
-  el.dataset.leaving = "1";
-  el.style.transition = "opacity .35s ease";
-  el.style.opacity = "0";
-  setTimeout(() => el.remove(), 400);
-}
-
 /** Routes auth problems from any request (MFA required, signed out) to the right screen. */
 function AuthEvents() {
   const navigate = useNavigate();
@@ -243,10 +225,10 @@ function RequireAuth({
   const ready = !isLoading;
   const mfaPending = !!data?.user && ((data.mfa?.enabled && !data.mfa.verified) || !!data.mfa?.enrolmentRequired);
   const signedIn = !!data?.user && !mfaPending;
-  const firstName = greetName(data?.user?.name);
+  // Signed in, the app shell tells the opening screen when it is on screen; here only the ways out (sign-in, MFA).
   useEffect(() => {
-    if (ready) hidePreloader({ signedIn, name: firstName });
-  }, [ready, signedIn, firstName]);
+    if (ready && !signedIn) introReady({ signedIn: false });
+  }, [ready, signedIn]);
   useEffect(() => {
     if (!data?.user) return;
     // Bring the account's appearance to this device once signed in.
@@ -287,10 +269,9 @@ function RequireAuth({
 function Landing() {
   const { data, isLoading } = useSession();
   const signedIn = !!data?.user && !((data.mfa?.enabled && !data.mfa.verified) || data.mfa?.enrolmentRequired);
-  const firstName = greetName(data?.user?.name);
   useEffect(() => {
-    if (!isLoading) hidePreloader({ signedIn, name: firstName });
-  }, [isLoading, signedIn, firstName]);
+    if (!isLoading && !signedIn) introReady({ signedIn: false });
+  }, [isLoading, signedIn]);
   if (isLoading) return null;
   if (!data?.user) return <Navigate to="/signin" replace />;
   return (
@@ -306,14 +287,14 @@ function Landing() {
 /** Shown while the signed-in shell loads for the first time (normally a fraction of a second). */
 function ShellFallback() {
   return (
-    <div className="grid min-h-dvh place-items-center" aria-busy="true">
+    <div className="grid min-h-dvh place-items-center" aria-busy="true" data-page-loading="">
       <span className="size-8 animate-spin rounded-full border-2 border-line border-t-accent" />
     </div>
   );
 }
 
 function PublicPage({ children }: { children: ReactNode }) {
-  useEffect(() => hidePreloader({ signedIn: false }), []);
+  useEffect(() => introReady({ signedIn: false }), []);
   return <>{children}</>;
 }
 

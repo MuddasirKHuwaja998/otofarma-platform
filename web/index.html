@@ -3,40 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b1220" />
+    <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b111c" media="(prefers-color-scheme: dark)" />
+    <link rel="preload" as="image" href="/brand/otofarma-logo.png" />
+    <link rel="preload" as="image" href="/brand/otofarma-logo-dark.png" />
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Otofarma Platform</title>
-    <script src="/theme-init.js"></script>
-    <script src="/intro.js"></script>
     <style>
       /*
        * Opening screen (see /intro.js): painted before the app loads. On every opening: the ring draws itself around the
        * Otofarma cross, the logo rises, the bar fills; then either "Ciao, Miko! · Entra" (when the browser waits for a
        * click before playing the chime) or straight in: the screen lifts like a curtain and the app fades in under it.
        */
+      html { background: #f6f8fb; }
+      html[data-mode="dark"] { background: #0b111c; }
       #oto-preloader {
         position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
         background: var(--pl-bg, #f6f8fb); color: var(--pl-fg, #0f1729);
         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         --pl-green: #008f3f; --pl-blue: #0084ad; --pl-muted: #5b6676; --pl-track: rgba(127, 140, 160, .2);
-        will-change: transform;
+        will-change: transform; transform: translate3d(0, 0, 0); contain: layout paint;
       }
       html[data-mode="dark"] #oto-preloader { --pl-bg: #0b111c; --pl-fg: #e7ecf3; --pl-green: #2bc46a; --pl-muted: #a3aebd; --pl-track: rgba(160, 172, 190, .18); }
       .pl-stack { display: grid; justify-items: center; gap: clamp(18px, 3.6vh, 28px); }
       /* The cross inside a ring that draws itself, with sound waves leaving it: hearing care, in the brand green. */
       .pl-mark { --pl-size: clamp(92px, 24vw, 124px); position: relative; width: var(--pl-size); height: var(--pl-size); display: grid; place-items: center; }
-      .pl-mark > .pl-cross { position: relative; width: 42%; height: 42%; fill: var(--pl-green); filter: drop-shadow(0 6px 14px rgba(0, 143, 63, .3)); }
+      .pl-mark { will-change: transform, opacity; backface-visibility: hidden; }
+      .pl-mark > .pl-cross { position: relative; width: 42%; height: 42%; fill: var(--pl-green); }
       .pl-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
       .pl-ring circle { fill: none; stroke-width: 2.4; }
       .pl-ring .track { stroke: var(--pl-track); }
       .pl-ring .draw { stroke: var(--pl-green); stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 0; }
-      .pl-mark .wave { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(0, 143, 63, .42); opacity: 0; }
+      .pl-mark .wave { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(0, 143, 63, .42); opacity: 0; will-change: transform, opacity; }
       .pl-mark .wave + .wave { border-color: rgba(0, 132, 173, .38); }
-      .pl-logo { height: clamp(26px, 7vw, 34px); width: auto; }
+      .pl-logo { height: clamp(26px, 7vw, 34px); width: auto; will-change: transform, opacity; }
       .pl-logo.dark, html[data-mode="dark"] .pl-logo.light { display: none; }
       html[data-mode="dark"] .pl-logo.dark { display: block; }
       /* Under the logo, one place for the bar and, when needed, the welcome. */
@@ -52,9 +56,10 @@
         appearance: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 10px;
         height: 50px; padding: 0 30px; border-radius: 999px; background: #007a36; color: #fff;
         font: 600 16px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: .01em;
-        box-shadow: 0 10px 26px -10px rgba(0, 122, 54, .75); transition: transform .15s ease, background-color .15s ease;
-        -webkit-tap-highlight-color: transparent;
+        position: relative; box-shadow: 0 10px 26px -10px rgba(0, 122, 54, .75); transition: transform .15s ease, background-color .15s ease;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
       }
+      .pl-enter::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgba(0, 143, 63, .55); opacity: 0; pointer-events: none; }
       .pl-enter:hover { background: #006a2f; transform: translateY(-1px); }
       .pl-enter:active { transform: scale(.97); }
       .pl-enter:focus-visible { outline: 3px solid rgba(0, 143, 63, .45); outline-offset: 4px; }
@@ -69,19 +74,19 @@
       html[data-intro="full"] .pl-logo { animation: pl-rise .8s .3s cubic-bezier(.2, .8, .2, 1) both; }
       html[data-intro="full"] .pl-bar { animation: pl-fade .5s .55s ease both; }
       html[data-intro="full"] .pl-bar > span { transform: scaleX(0); animation: pl-fill 1.4s .55s cubic-bezier(.65, 0, .35, 1) forwards; }
-      html[data-intro="full"] #oto-preloader.is-prompt .pl-enter { animation: pl-breathe 2.6s 1s ease-in-out infinite; }
+      html[data-intro="full"] #oto-preloader.is-prompt .pl-enter::after { animation: pl-halo 2.4s .9s ease-out infinite; }
       html[data-intro] #oto-preloader.is-prompt .pl-bar { animation: none; opacity: 0; }
+      #oto-preloader.is-waiting:not(.is-prompt) .pl-bar > span { width: 40%; transform: none; animation: pl-slide 1.15s ease-in-out infinite; }
       /* A step inside the app, or a background tab: no show, just a short fade when ready. */
       html[data-intro="quick"] .pl-bar > span, html[data-intro="still"] .pl-bar > span { width: 100%; }
       html[data-intro="quick"] .pl-bar > span { width: 40%; animation: pl-slide 1.15s ease-in-out infinite; }
+      html[data-intro="quick"] .pl-stack { animation: pl-fade .4s .7s ease both; }
 
       /* Leaving: the content steps back, then the whole screen lifts away with a thin brand line on its edge. */
-      #oto-preloader.is-leaving { pointer-events: none; }
       #oto-preloader::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--pl-green), var(--pl-blue)); opacity: 0; }
-      html[data-intro="full"] #oto-preloader.is-leaving { animation: pl-lift .9s .3s cubic-bezier(.76, 0, .24, 1) forwards; box-shadow: 0 18px 40px -12px rgba(15, 23, 41, .28); }
+      html[data-intro="full"] #oto-preloader.is-leaving { animation: pl-lift .9s .28s cubic-bezier(.76, 0, .24, 1) forwards; box-shadow: 0 18px 40px -12px rgba(15, 23, 41, .28); }
       html[data-intro="full"] #oto-preloader.is-leaving::after { opacity: 1; transition: opacity .2s .3s; }
       html[data-intro="full"] #oto-preloader.is-leaving .pl-stack { animation: pl-out .45s cubic-bezier(.5, 0, .75, 0) forwards; }
-      html[data-intro="full"][data-intro-leaving] #root { animation: pl-app 1s .45s ease both; }
       html[data-intro="quick"] #oto-preloader.is-leaving, html[data-intro="still"] #oto-preloader.is-leaving { opacity: 0; transition: opacity .35s ease; }
 
       @keyframes pl-pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
@@ -91,14 +96,15 @@
       @keyframes pl-fill { to { transform: scaleX(1); } }
       @keyframes pl-wave { 0% { transform: scale(.72); opacity: .75; } 100% { transform: scale(1.5); opacity: 0; } }
       @keyframes pl-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
-      @keyframes pl-breathe { 0%, 100% { box-shadow: 0 10px 26px -10px rgba(0, 122, 54, .75), 0 0 0 0 rgba(0, 143, 63, .32); } 50% { box-shadow: 0 10px 26px -10px rgba(0, 122, 54, .75), 0 0 0 12px rgba(0, 143, 63, 0); } }
+      @keyframes pl-halo { 0% { opacity: .9; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.28, 1.5); } }
       @keyframes pl-out { to { opacity: 0; transform: translateY(-18px) scale(.95); } }
-      @keyframes pl-lift { to { transform: translateY(-100%); } }
-      @keyframes pl-app { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes pl-lift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -100%, 0); } }
       @media (orientation: landscape) and (max-height: 480px) {
         .pl-stack { gap: 12px; } .pl-mark { --pl-size: 74px; } .pl-foot { min-height: 108px; } .pl-enter { height: 44px; }
       }
     </style>
+    <script src="/theme-init.js"></script>
+    <script src="/intro.js"></script>
   </head>
   <body>
     <div id="oto-preloader" role="status" aria-live="polite" aria-label="Apertura della piattaforma Otofarma">

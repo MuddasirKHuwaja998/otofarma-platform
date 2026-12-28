@@ -214,6 +214,13 @@ export async function buildApp(db: Db, config: AppConfig, deps: { mailer?: Maile
           res.header('cache-control', 'public, max-age=604800');
         }
         if (filePath.endsWith('index.html')) res.header('cache-control', 'no-cache');
+        // Plain scripts keep their names: index.html asks for them with a stamp of their content (?v=…), which can be
+        // kept for good; asked for without it, and for the app manifest, browsers always check for a newer copy.
+        if (/[\\/](intro|theme-init)\.js$|manifest\.webmanifest$/.test(filePath)) {
+          const r = res as unknown as { request?: { url?: string }; req?: { url?: string } };
+          const url = r.request?.url ?? r.req?.url ?? '';
+          res.header('cache-control', /[?&]v=[0-9a-f]{6,}/.test(url) ? 'public, max-age=31536000, immutable' : 'no-cache');
+        }
       },
     });
     const indexHtml = fs.readFileSync(path.join(webDist, 'index.html'), 'utf8');
